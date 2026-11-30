@@ -27,6 +27,7 @@ import org.apache.velocity.tools.generic.EscapeTool;
 import nl.inl.corpuswebsite.config.GlobalConfig;
 import nl.inl.corpuswebsite.config.WebsiteConfig;
 import nl.inl.corpuswebsite.config.GlobalConfig.Keys;
+import nl.inl.corpuswebsite.utils.BlackLabApi;
 import nl.inl.corpuswebsite.utils.HttpException;
 import nl.inl.corpuswebsite.utils.ReturnToClientException;
 
@@ -139,6 +140,9 @@ public abstract class BaseResponse {
         // The config setting never ends in a slash, but in the past it did,
         // Preserve this as clientside js/user scripts might rely on this.
         model.put("BLS_URL_ON_CLIENT", globalCfg.get(Keys.BLS_URL_ON_CLIENT) + "/");
+
+        model.put("BLACKLAB_VERSION", Optional.ofNullable(globalCfg.get(Keys.BLACKLAB_VERSION))
+                .orElseGet(() -> BlackLabApi.getDetectedVersion(globalCfg.get(Keys.BLS_URL_ON_SERVER))));
 
         // OIDC
         model.put("OIDC_AUTHORITY", globalCfg.get(Keys.OIDC_AUTHORITY));

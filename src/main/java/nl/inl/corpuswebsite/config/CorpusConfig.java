@@ -39,7 +39,7 @@ public class CorpusConfig {
 
         this.corpusId = corpusId;
         this.jsonUnescaped = configAsJson;
-        this.displayName = xp.evaluate("/blacklabResponse/displayName", doc).stream().findFirst().map(XdmItem::getStringValue).or(() -> Optional.of(corpusId));
+        this.displayName = xp.evaluate("/blacklabResponse/(displayName | custom/entry[key='displayName']/value)", doc).stream().findFirst().map(XdmItem::getStringValue).or(() -> Optional.of(corpusId));
         this.corpusDataFormat = xp.evaluate("//documentFormat", doc).stream().findFirst().map(XdmItem::getStringValue);
         this.mainAnnotatedField = xp.evaluate("/blacklabResponse/mainAnnotatedField", doc).stream().findFirst().map(XdmItem::getStringValue).orElse("");
 

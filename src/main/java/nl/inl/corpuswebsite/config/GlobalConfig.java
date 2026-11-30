@@ -100,6 +100,8 @@ public class GlobalConfig implements ServletContextListener {
         BLS_URL_ON_SERVER("blsUrl"),
         /** Url to reach blacklab-server from the browser. Never ends with a slash. */
         BLS_URL_ON_CLIENT("blsUrlExternal"),
+        /** BlackLab major version (4 or 5). If absent, we'll get it from BlackLab on first contact. */
+        BLACKLAB_VERSION("blacklabVersion"),
         /** Where static content, custom xslt and other per-corpus data is stored. Never ends with a slash. */
         CORPUS_CONFIG_DIR("corporaInterfaceDataDir"),
         /** Name of the default fallback directory/corpus in the PROP_DATA_PATH. Never ends with a slash. */
@@ -363,6 +365,7 @@ public class GlobalConfig implements ServletContextListener {
         }
 
         // perform some final checks, such as removing any trailing slash (just to be consistent)
+        if (!StringUtils.defaultString(get(instanceProps, Keys.BLACKLAB_VERSION)).matches("[45]")) remove(instanceProps, Keys.BLACKLAB_VERSION);
         if (StringUtils.isBlank(get(instanceProps, Keys.BANNER_MESSAGE))) remove(instanceProps, Keys.BANNER_MESSAGE);
         if (StringUtils.isBlank(get(instanceProps, Keys.FOOTER_MESSAGE))) remove(instanceProps, Keys.FOOTER_MESSAGE);
         set(instanceProps, Keys.BLS_URL_ON_SERVER, StringUtils.stripEnd(get(instanceProps, Keys.BLS_URL_ON_SERVER), "/\\"));

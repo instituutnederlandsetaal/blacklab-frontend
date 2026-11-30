@@ -89,6 +89,7 @@ public class Result<R, E extends Exception> {
     /**
      * Begin a chain of operations on the result of gen.
      * Exceptions within the generator will be caught.
+     * @param c The class of the exception type to catch and wrap in the Result. If the generator throws an exception of this type, it will be captured and stored in the Result. Any other exception types will be rethrown as a RuntimeException.
      */
     public static <R, ErrorClass extends Exception> Result<R, Exception> attempt(Class<ErrorClass> c, ThrowableSupplier<R, Exception> gen) {
         try {

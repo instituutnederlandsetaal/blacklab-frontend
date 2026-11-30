@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema">
 	<xsl:output encoding="utf-8" method="html" omit-xml-declaration="yes" />
+	<xsl:param name="mainAnnotatedField" select="''"/>
 	
 	<!-- ignore illegal HTML characters (prevent breaking output entirely when a single character is somehow broken) -->
 	<xsl:template match="text()">
@@ -21,7 +22,7 @@
 	
 	<xsl:template match="docInfo">
 		<h2 id="meta-title" style="word-break:break-all;">
-			<xsl:value-of select="*[name()=/*//titleField]" />
+			<xsl:value-of select="(*[name()=/*//titleField], metadata/entry[key='title']/value/value)[1]" />
 			<span id="parallel-version"></span>
 		</h2>
 		
@@ -30,6 +31,11 @@
 				<xsl:variable name="groups" select="/blacklabResponse/metadataFieldGroups/metadataFieldGroup" />
 				
 				<xsl:choose>
+					<xsl:when test="metadata/entry">
+						<xsl:for-each select="metadata/entry[key != 'fromInputFile']">
+							<tr><td style="padding-left: 0.5em"><xsl:value-of select="key"/></td><td><xsl:value-of select="value/value" separator=", "/></td></tr>
+						</xsl:for-each>
+					</xsl:when>
 					<xsl:when test="$groups">
 						<xsl:for-each select="$groups">
 							<tr><td colspan="2"><b><xsl:value-of select="name"/>:</b></td></tr>
@@ -48,7 +54,7 @@
 						</xsl:for-each>
 					</xsl:otherwise>
 				</xsl:choose>
-				<tr><td>Document length (tokens)</td><td id="docLengthTokens"><xsl:value-of select="lengthInTokens"/></td></tr>
+				<tr><td>Document length (tokens)</td><td id="docLengthTokens"><xsl:value-of select="(lengthInTokens, tokenCounts/tokenCount[fieldName=$mainAnnotatedField]/(tokens | tokenCount))[1]"/></td></tr>
 			</tbody>
 		</table>
 	</xsl:template>

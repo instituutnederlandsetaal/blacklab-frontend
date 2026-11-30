@@ -1,10 +1,10 @@
-import axios from 'axios';
 import type { User } from 'oidc-client-ts';
 import { Log, UserManager } from 'oidc-client-ts';
-import type { App } from 'vue';
+import { ref, type App, type ObjectPlugin } from 'vue';
 
-import type { BLServer } from '@/types/blacklabtypes';
+import type { BLFormats, BLServer } from '@/types/blacklabtypes';
 
+import { createEndpoint } from '@/shared/api/lib/api-endpoint';
 import createAppInjection from '@/shared/vue/injection';
 
 export type OidcLoginSystemConfig = {
@@ -18,6 +18,7 @@ export type OidcLoginSystemConfig = {
 type BlackLabLoginSystemConfig = {
 	mode: 'blacklab';
 	blacklabBaseUrl: string;
+	knownVersion: '4' | '5' | null;
 };
 
 export type LoginSystemConfig = OidcLoginSystemConfig | BlackLabLoginSystemConfig;
@@ -82,19 +83,24 @@ async function completeOidcLogin(userManager: UserManager): Promise<User | null>
 	return user ?? null;
 }
 
-async function getBlackLabLoginData(blacklabBaseUrl: string): Promise<{ username: string | null; blacklabVersion: string | null }> {
-	try {
-		const response = await axios.get<BLServer>(blacklabBaseUrl, {
-			headers: { Accept: 'application/json' },
-		});
-		return {
-			username: response.data.user.id ?? null,
-			blacklabVersion: response.data.blacklabVersion ?? null,
-		};
-	} catch (e) {
-		console.error('Failed to get username from BlackLab', e);
-		return { username: null, blacklabVersion: null };
+async function getBlackLabLoginData(config: BlackLabLoginSystemConfig) {
+	const endpoint = createEndpoint({ baseUrl: config.blacklabBaseUrl, user: null });
+	const username = ref<string | null>(null);
+
+	// We have a version; use the input-formats endpoint to get the username without waiting for all corpora to be loaded
+	if (config.knownVersion) {
+		void endpoint
+			.get<BLFormats>('input-formats/', { outputformat: 'json', api: config.knownVersion })
+			.then(data => username.value = data.user.id ?? null)
+			.catch(error => console.error('Failed to get username from BlackLab', error));
+		return { username, blacklabVersion: null };
 	}
+
+	// We don't have the version; query the server-info (root) endpoint to get the username + version in one go.
+	// Also return the version so the rest of the app can reuse it and doesn't need to perform a duplicate (potentially slow!) request.
+	const data = await endpoint.get<BLServer>('./', { outputformat: 'json' });
+	username.value = data.user.id ?? null;
+	return { username, blacklabVersion: data.blacklabVersion };
 }
 
 export async function createLoginSystem(config: LoginSystemConfig) {
@@ -102,28 +108,27 @@ export async function createLoginSystem(config: LoginSystemConfig) {
 
 	const userManager = config.mode === 'oidc' ? createUserManager(config) : null;
 	const user = userManager ? await completeOidcLogin(userManager) : null;
-	const blacklabLoginData = config.mode === 'blacklab' ? await getBlackLabLoginData(config.blacklabBaseUrl) : { username: null, blacklabVersion: null };
-	const username = userManager ? user?.profile.preferred_username || user?.profile.email || user?.profile.sub || null : blacklabLoginData.username;
+	const blacklabLogin = config.mode === 'blacklab' ? await getBlackLabLoginData(config) : null;
+	const username = blacklabLogin?.username ?? ref(user?.profile.preferred_username || user?.profile.email || user?.profile.sub || null);
 
-	const context: LoginSystem = {
+	const context: LoginSystem & ObjectPlugin = {
 		userManager,
 		user,
-		username,
-		blacklabVersion: blacklabLoginData.blacklabVersion,
+		get username() {
+			return username.value;
+		},
+		blacklabVersion: blacklabLogin?.blacklabVersion ?? null,
 		login() {
 			void userManager?.signinRedirect({ redirect_uri: window.location.href });
 		},
 		logout() {
 			void userManager?.signoutRedirect({ post_logout_redirect_uri: window.location.href });
 		},
-	};
-
-	return {
-		...context,
 		install(app: App) {
 			provideLoginSystem(app, context);
 		},
 	};
+	return context;
 }
 
 export { useLoginSystem };

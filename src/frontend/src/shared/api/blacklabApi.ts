@@ -100,10 +100,7 @@ function getMajorBlackLabVersion(version: string): '4' | '5' {
 async function getBlackLabRuntimeVersion(settings: BlackLabApiSettings): Promise<string> {
 	if (settings.blacklabVersion) return normalizeBlackLabVersion(settings.blacklabVersion);
 
-	const { origin, pathname, searchParams } = new URL(settings.baseUrl, window.location.origin);
-	searchParams.set('outputformat', 'json');
-	const url = `${origin}${pathname}?${searchParams.toString()}`;
-	const response = await fetch(url, { method: 'GET' }).then<BLServer | BLServerV4>(r => r.json());
+	const response = await createEndpoint(settings).get<BLServer | BLServerV4>('./', { outputformat: 'json' });
 
 	if (!response.blacklabVersion) {
 		throw new Error('Invalid response from BlackLab server: missing blacklabVersion');

@@ -43,14 +43,14 @@ function getLoginSystemConfig(): LoginSystemConfig {
 			contextUrl: CONTEXT_URL,
 		};
 	}
-	return { mode: 'blacklab', blacklabBaseUrl: BLS_URL };
+	return { mode: 'blacklab', blacklabBaseUrl: BLS_URL, knownVersion: BLACKLAB_VERSION };
 }
 
 async function start() {
 	const loginSystem = await createLoginSystem(getLoginSystemConfig());
 	const debugSystem = createDebugSystem({ enabledByDefault: import.meta.env.DEV, visible: DEBUG_INFO_VISIBLE });
 	const api = await createApi({
-		blacklab: { baseUrl: BLS_URL, user: loginSystem.user, blacklabVersion: loginSystem.blacklabVersion },
+		blacklab: { baseUrl: BLS_URL, user: loginSystem.user, blacklabVersion: BLACKLAB_VERSION ?? loginSystem.blacklabVersion },
 		frontend: { baseUrl: CONTEXT_URL, user: loginSystem.user },
 	});
 	installHooksGlobal();

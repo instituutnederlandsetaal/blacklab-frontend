@@ -16,6 +16,7 @@ declare global {
 	const CONTEXT_URL: string;
 	/** Guaranteed to end in a slash. Does not contain the corpus id. */
 	const BLS_URL: string;
+	const BLACKLAB_VERSION: '4' | '5' | null;
 
 	const OIDC_METADATA_URL: string | null;
 	const OIDC_CLIENT_ID: string | null;

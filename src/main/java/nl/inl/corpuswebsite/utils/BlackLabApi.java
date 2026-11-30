@@ -1,10 +1,17 @@
 package nl.inl.corpuswebsite.utils;
 
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,11 +21,15 @@ import nl.inl.corpuswebsite.config.GlobalConfig;
 import nl.inl.corpuswebsite.config.GlobalConfig.Keys;
 
 /**
- * Helper class for talking to BlackLab.
- * Is initialized with the BlackLab server URL once on startup.
- * Has methods for getting various things from BlackLab, with the ability to copy basic auth headers from the client request (which is why it needs the request and response objects).
+ * Request-scoped client for BlackLab, forwarding authentication from the servlet request.
  */
 public class BlackLabApi {
+	// Store version per URL, as it can change over time (globalConfig can be updated while the server is running)
+	private static final Map<String, Version> detectedVersions = new ConcurrentHashMap<>();
+	private static final ObjectMapper json = new ObjectMapper();
+	
+	// NOTE: not static! Each instance of BlackLabApi is tied to a specific server URL and request/response pair.
+	private final String blsUrl;
 	protected final HttpServletRequest request;
 	protected final HttpServletResponse response;
 	protected final GlobalConfig config;
@@ -27,11 +38,11 @@ public class BlackLabApi {
 		this.request = clientRequest;
 		this.response = clientResponse;
 		this.config = config;
+		this.blsUrl = config.get(Keys.BLS_URL_ON_SERVER);
 	}
 
 	private AuthRequest authRequest() {
-		var req = new AuthRequest(request, response)
-			.query("api", "4"); // compat
+		var req = new AuthRequest(request, response);
 
 		readRequestParameter(request, config.get(Keys.AUTH_SOURCE_TYPE), config.get(Keys.AUTH_SOURCE_NAME))
 				.ifPresent(auth -> setParameter(req, config.get(Keys.AUTH_TARGET_TYPE), config.get(Keys.AUTH_TARGET_NAME), auth));
@@ -39,32 +50,45 @@ public class BlackLabApi {
 		return req;
 	}
 
+	private Result<Paths, HttpException> paths() {
+		return version().map(v -> new Paths(blsUrl, v, this::authRequest));
+	}
+
+	/** Return the previously detected API version without contacting BlackLab. */
+	public static String getDetectedVersion(String blsUrl) {
+		Version detected = detectedVersions.get(blsUrl);
+		return detected == null ? null : detected.api;
+	}
+
+	private Result<Version, HttpException> version() {
+		String configured = config.get(Keys.BLACKLAB_VERSION);
+		if (configured != null) return Result.success(Version.forServer(configured));
+		// NOTE: only successful version detections are stored in the cache; failed attempts will be retried on subsequent requests.
+		return Result.attempt(HttpException.class, () -> detectedVersions.computeIfAbsent(blsUrl, url -> detectVersion(url).getOrThrow()))
+				.mapError(HttpException::wrap);
+	}
+
+	private Result<Version, HttpException> detectVersion(String blsUrl) {
+		return authRequest().url(blsUrl, "").query("outputformat", "json").request(true)
+				.mapWithErrorHandling(json::readTree)
+				.mapError(e -> e instanceof JsonProcessingException ? new HttpException(502, "Invalid JSON in BlackLab server info") : HttpException.wrap(e))
+				.map(info -> StringUtils.trimToNull(info.path("blacklabVersion").asText("")))
+				.orError(() -> new HttpException(502, "Missing blacklabVersion in BlackLab server info"))
+				.map(Version::forServer);
+	}
+
 	public Result<String, HttpException> getDocumentMetadata(String corpus, String documentId) {
-		return authRequest()
-				.url(config.get(Keys.BLS_URL_ON_SERVER), corpus, "docs", documentId)
-				.query("outputformat", "xml")
-				.request(true);
+		return paths().flatMap(p -> p.documentMetadata(corpus, documentId).request(true));
 	}
 
 	public Result<CorpusConfig, Exception> getCorpusConfig(String corpus) {
-		return authRequest()
-				.url(config.get(Keys.BLS_URL_ON_SERVER), corpus)
-				.query("outputformat", "xml")
-				.request(true)
-				.flatMapWithErrorHandling(xml ->
-						authRequest()
-							.url(config.get(Keys.BLS_URL_ON_SERVER), corpus)
-							.query("outputformat", "json")
-							.query("listvalues", new CorpusConfig(corpus, xml, "").getListValues())
-							.request(true)
-							.mapWithErrorHandling(json -> new CorpusConfig(corpus, xml, json))
-				);
+		return paths().flatMap(p -> p.corpusMetadataXml(corpus).request(true)
+				.flatMapWithErrorHandling(xml -> p.corpusMetadataJson(corpus, xml).request(true)
+						.mapWithErrorHandling(body -> new CorpusConfig(corpus, xml, body))));
 	}
 
 	public Result<String, HttpException> getStylesheet(String formatName) {
-		return authRequest()
-				.url(config.get(Keys.BLS_URL_ON_SERVER), "input-formats", formatName, "xslt")
-				.request(true);
+		return paths().flatMap(p -> p.formatXslt(formatName).request(true));
 	}
 
 	public Result<String, HttpException> getDocumentContents(
@@ -76,8 +100,7 @@ public class BlackLabApi {
 			Optional<String> pattgapdata,
 			Optional<Integer> pageStart,
 			Optional<Integer> pageEnd) {
-		return authRequest()
-				.url(config.get(Keys.BLS_URL_ON_SERVER), corpus, "docs", docId, "contents")
+		return paths().flatMap(p -> p.documentContents(corpus, docId)
 				.query("field", field)
 				.query("searchfield", searchfield)
 				.query("patt", blacklabQuery)
@@ -85,7 +108,60 @@ public class BlackLabApi {
 				.query("wordstart", pageStart.map(Object::toString))
 				.query("wordend", pageEnd.map(Object::toString))
 				.query("escapexmlfragments", "false")
-				.request(true);
+				.request(true));
+	}
+
+	enum Version {
+		V4("4"), V5("5");
+
+		private final String api;
+
+		Version(String api) {
+			this.api = api;
+		}
+
+		static Version forServer(String version) {
+			// Use the latest supported API for unknown versions, as the browser does.
+			return version.startsWith("4") ? V4 : V5;
+		}
+	}
+
+	/** Maps named paths to fresh authenticated requests, including version-specific query parameters. */
+	record Paths(String serverUrl, Version version, Supplier<AuthRequest> newRequest) {
+		private AuthRequest endpoint(String... path) {
+			return newRequest.get().url(serverUrl, path).query("api", version.api);
+		}
+
+		private AuthRequest corpusEndpoint(String... path) {
+			return endpoint(version == Version.V5 ? ArrayUtils.addFirst(path, "corpora") : path);
+		}
+
+		private AuthRequest corpusMetadata(String corpus) {
+			AuthRequest req = corpusEndpoint(corpus);
+			return version == Version.V5 ? req.query("custom", "true") : req;
+		}
+
+		AuthRequest corpusMetadataXml(String corpus) {
+			return corpusMetadata(corpus).query("outputformat", "xml");
+		}
+
+		AuthRequest corpusMetadataJson(String corpus, String xml) throws Exception {
+			// V4 does not accept a wildcard: enumerate the annotations requested by the UI.
+			String values = version == Version.V4 ? new CorpusConfig(corpus, xml, "").getListValues() : "*";
+			return corpusMetadata(corpus).query("outputformat", "json").query("listvalues", values);
+		}
+
+		AuthRequest documentMetadata(String corpus, String docId) {
+			return corpusEndpoint(corpus, "docs", docId).query("outputformat", "xml");
+		}
+
+		AuthRequest documentContents(String corpus, String docId) {
+			return corpusEndpoint(corpus, "docs", docId, "contents");
+		}
+
+		AuthRequest formatXslt(String format) {
+			return endpoint("input-formats", format, "xslt");
+		}
 	}
 
 	private static boolean warned = false;

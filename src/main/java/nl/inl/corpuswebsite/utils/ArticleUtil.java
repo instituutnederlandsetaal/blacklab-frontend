@@ -236,6 +236,7 @@ public class ArticleUtil {
     public Result<String, HttpException> transformMetadata(CorpusConfig corpus, WebsiteConfig corpusConfig, GlobalConfig config, Result<String, HttpException> metadata) {
         return metadata.flatMap(md ->
             servlet.getStylesheet(corpus,"meta",request, response)
+            .tap(trans -> trans.addParameter("mainAnnotatedField", corpus.getMainAnnotatedField()))
             .tap(trans -> this.addStandardXsltParameters(trans, config, corpusConfig, null))
             .mapWithErrorHandling(trans -> trans.transform(md))
             .mapError(e -> HttpException.wrap(e, "Error transforming metadata: " + e.getMessage()))
