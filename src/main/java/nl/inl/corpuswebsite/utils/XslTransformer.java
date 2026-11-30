@@ -82,7 +82,7 @@ public class XslTransformer {
     /**
      * Shared processor instance (thread-safe).
      */
-    private static final Processor PROCESSOR = new Processor(false);
+    static final Processor PROCESSOR = new Processor(false);
 
     private final Map<String, Object> params = new HashMap<>();
     private final XsltExecutable executable;

@@ -26,6 +26,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import nl.inl.corpuswebsite.utils.BlackLabApi;
 import nl.inl.corpuswebsite.utils.GlobalConfig;
 import nl.inl.corpuswebsite.utils.GlobalConfig.Keys;
 import nl.inl.corpuswebsite.utils.QueryException;
@@ -206,6 +207,8 @@ public abstract class BaseResponse {
      * @param template the xslt template instance
      */
     protected void displayHtmlTemplate(Template template) {
+        BlackLabApi.getKnownApiVersion(servlet.getGlobalConfig())
+                .ifPresent(version -> model.put("BLACKLAB_API_VERSION", version));
         displayTemplate(template, "text/html");
     }
 

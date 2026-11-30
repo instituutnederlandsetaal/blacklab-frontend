@@ -59,7 +59,7 @@ class URLBuilder<T extends URLBuilder<T>> {
             // append a slash if the url does not end with one
             if (b.length() > 0 && b.charAt(b.length() - 1) != '/')
                 b.append('/');
-            b.append(URLEncoder.encode(s, StandardCharsets.UTF_8));
+            b.append(URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20"));
         }
         this.url = b.toString();
         return (T) this;

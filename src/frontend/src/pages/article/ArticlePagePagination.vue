@@ -220,17 +220,19 @@ export default Vue.extend({
 			this.handleHitNavigation(index);
 		}
 
-		const loadHits = () => {
+		const loadHits = async () => {
 
 			// Load all hits in the document (also those outside this page)
-			const { query, field, searchfield }: {
+			const { query, field, searchfield, pattgapdata }: {
 				query?: string,
 				field?: string,
 				searchfield?: string, // override in parallel corpus (e.g. show contents from field a; search starts from field B)
+				pattgapdata?: string,
 			} = new URI().search(true);
 
-			if (!query) { // no hits when no query, abort
-				return Promise.resolve([]);
+			if (!query) {
+				this.hits = [];
+				return;
 			}
 			
 			/**
@@ -248,20 +250,29 @@ export default Vue.extend({
 			const patt = optTargetField(query, searchfield && searchfield !== field ? field : undefined);
 			
 			const spinnerTimeout = setTimeout(() => this.loadingForAwhile = true, 3000);
-			return blacklab
-			.getHits(INDEX_ID, {
-				docpid: DOCUMENT_ID,
-				field: searchfield ?? field,
-				patt,
-				first: 0,
-				number: Math.pow(2, 31)-1,
-				context: 0,
-				includetokencount: false,
-				listvalues: "__do_not_send_anything__", // we don't need this info
-			}).request
-			.then((r: BLHitResults) => r.hits.map(h => [h.start, h.end] as [number, number]))
-			.then(hits => this.hits = hits)
-			.finally(() => {clearTimeout(spinnerTimeout); this.loadingForAwhile = false;})
+			try {
+				const hits: [number, number][] = [];
+				for (let first = 0; ;) {
+					const result = await blacklab.getHits<BLHitResults>(INDEX_ID, {
+						docpid: DOCUMENT_ID,
+						field: searchfield ?? field,
+						patt,
+						pattgapdata,
+						first,
+						number: 2 ** 31 - 1,
+						context: 0,
+						includetokencount: false,
+						listvalues: '__do_not_send_anything__',
+					}).request;
+					for (const hit of result.hits) hits.push([hit.start, hit.end]);
+					if (!result.summary.windowHasNext || !result.hits.length) break;
+					first += result.hits.length;
+				}
+				this.hits = hits;
+			} finally {
+				clearTimeout(spinnerTimeout);
+				this.loadingForAwhile = false;
+			}
 		}
 		
 		// If a hash is present, it takes precedence and can be highlighted immediately.

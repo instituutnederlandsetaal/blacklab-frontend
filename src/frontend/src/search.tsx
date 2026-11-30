@@ -22,7 +22,7 @@ import SearchPageComponent from '@/pages/search/SearchPage.vue';
 
 
 
-import { init as initApi } from '@/api';
+import { initApi } from '@/api';
 import { i18n, init as initI18n } from '@/utils/i18n';
 import * as loginSystem from '@/utils/loginsystem';
 
@@ -154,12 +154,13 @@ $(document).ready(async () => {
 		render: h => h(SearchPageComponent),
 		async mounted() {
 			// we do this after render, so the user has something to look at while we're loading.
-			const user = await loginSystem.awaitInit(); // LOGIN SYSTEM
-			initApi('blacklab', BLS_URL, user);
-			initApi('cf', CONTEXT_URL, user);
-			await runHook('beforeStoreInit');
-			const success = await RootStore.init();
-			if (!success) {
+			try {
+				const user = await loginSystem.awaitInit();
+				await initApi(user);
+				await runHook('beforeStoreInit');
+				await RootStore.init();
+			} catch (error) {
+				RootStore.showStartupError(error);
 				return;
 			}
 			await runHook('beforeStateLoaded')

@@ -20,10 +20,11 @@ import ArticlePageParallelComponent from '@/pages/article/ArticlePageParallel.vu
 import debug from '@/utils/debug';
 import initTooltips from '@/modules/expandable-tooltips';
 import * as loginSystem from '@/utils/loginsystem';
+import { showStartupError } from '@/utils/startup-error';
 
 import '@/global.scss';
 import '@/article.scss';
-import { blacklab, init as initApi } from '@/api';
+import { blacklab, initApi } from '@/api';
 import '@/utils/i18n';
 
 // Article-related functions.
@@ -51,8 +52,12 @@ Vue.use(HighchartsVue);
 
 $(document).ready(async () => {
 	const user = await loginSystem.awaitInit();
-	initApi('blacklab', BLS_URL, user);
-	initApi('cf', CONTEXT_URL, user);
+	try {
+		await initApi(user);
+	} catch (error) {
+		showStartupError(error, '.article');
+		return;
+	}
 	await RootStore.init();
 
 	// Trick to get ui.ts to load (and window.frontend object to be created, for custom.js)
@@ -80,8 +85,9 @@ $(document).ready(async () => {
 		if (debug && document) {
 			// Add the debug tab
 			const rawDocumentUrl = blacklab.getDocumentContentsUrl(INDEX_ID, DOCUMENT_ID, {
+				field: RootStore.getState().field ?? undefined,
 				wordstart: PAGE_START || undefined,
-				wordend: PAGE_END && PAGE_END !== document.docInfo.lengthInTokens ? PAGE_END : undefined,
+				wordend: PAGE_END && PAGE_END !== DOCUMENT_LENGTH ? PAGE_END : undefined,
 			});
 
 			const s =

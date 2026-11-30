@@ -99,6 +99,8 @@ public class GlobalConfig implements ServletContextListener {
         BLS_URL_ON_SERVER("blsUrl"),
         /** Url to reach blacklab-server from the browser. Never ends with a slash. */
         BLS_URL_ON_CLIENT("blsUrlExternal"),
+        /** API major version (4 or 5), detected from BlackLab when unset. */
+        BLACKLAB_VERSION("blacklabVersion"),
         /** Where static content, custom xslt and other per-corpus data is stored. Never ends with a slash. */
         CORPUS_CONFIG_DIR("corporaInterfaceDataDir"),
         /** Name of the default fallback directory/corpus in the PROP_DATA_PATH. Never ends with a slash. */
@@ -352,6 +354,13 @@ public class GlobalConfig implements ServletContextListener {
         }
 
         // perform some final checks, such as removing any trailing slash (just to be consistent)
+        String version = StringUtils.trimToNull(get(instanceProps, Keys.BLACKLAB_VERSION));
+        if ("4".equals(version) || "5".equals(version)) {
+            set(instanceProps, Keys.BLACKLAB_VERSION, version);
+        } else {
+            if (version != null) logger.warning("Invalid value for " + Keys.BLACKLAB_VERSION + ": " + version + ". Detecting the API version.");
+            remove(instanceProps, Keys.BLACKLAB_VERSION);
+        }
         if (StringUtils.isBlank(get(instanceProps, Keys.BANNER_MESSAGE))) remove(instanceProps, Keys.BANNER_MESSAGE);
         set(instanceProps, Keys.BLS_URL_ON_SERVER, StringUtils.stripEnd(get(instanceProps, Keys.BLS_URL_ON_SERVER), "/\\"));
         set(instanceProps, Keys.BLS_URL_ON_CLIENT, StringUtils.stripEnd(get(instanceProps, Keys.BLS_URL_ON_CLIENT), "/\\"));

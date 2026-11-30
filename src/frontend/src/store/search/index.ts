@@ -383,66 +383,52 @@ const store = b.vuexStore({
 });
 
 const init = async () => {
-	// Load the corpus data, so we can derive values, fallbacks and defaults in the following modules
-	// This must happen right at the beginning of the app startup
-	try {
-		await CorpusModule.init();
+	// Load the corpus data first, so the other modules can derive their defaults.
+	await CorpusModule.init();
 
-		// This is user-customizable data, it can be used to override various defaults from other modules,
-		// It needs to determine fallbacks and defaults for settings that haven't been configured,
-		// So initialize it before the other modules.
-		await UIModule.init();
+	// This is user-customizable data, it can be used to override various defaults from other modules,
+	// It needs to determine fallbacks and defaults for settings that haven't been configured,
+	// So initialize it before the other modules.
+	await UIModule.init();
 
-		await FormManager.init();
-		await ViewModule.init();
-		await GlobalResultsModule.init();
+	await FormManager.init();
+	await ViewModule.init();
+	await GlobalResultsModule.init();
 
-		await TagsetModule.init();
-		await HistoryModule.init();
-		await QueryModule.init();
-		privateActions.setLoadingState({loadingState: 'loaded', loadingMessage: ''});
-
-		return true;
-	} catch (e: any) {
-		if (e instanceof ApiError) {
-			if (e.httpCode === 401) {
-				privateActions.setLoadingState({loadingState: 'requiresLogin', loadingMessage: e.message});
-			} else if (e.httpCode === 403) {
-				privateActions.setLoadingState({loadingState: 'unauthorized', loadingMessage: e.message});
-			} else if (e.httpCode === 404) {
-				// Not found. May not be configured correctly.
-				if (e.title === 'CANNOT_OPEN_INDEX' || e.message.indexOf('CANNOT_OPEN_INDEX') !== -1) {
-					// Corpus not found
-					privateActions.setLoadingState({loadingState: 'error', loadingMessage:
-						`Corpus '${INDEX_ID}' not found.<br>` +
-						`Please check the spelling, or go to <a href="${CONTEXT_URL}">${CONTEXT_URL}</a> to get a list of available corpora.<br>` +
-						`If it's not there, refer to the documentation at <a href="https://blacklab.ivdnt.org" target="_blank">https://blacklab.ivdnt.org</a> `+
-						'and check your configuration.'
-					});
-				} else if (e.message.indexOf('blacklabResponse') !== -1) {
-					// Some other blacklab error.
-					privateActions.setLoadingState({loadingState: 'error', loadingMessage: e.message});
-				} else {
-					// No blacklab response; something isn't configured correctly.
-					privateActions.setLoadingState({loadingState: 'error', loadingMessage:
-						'Unable to contact BlackLab Server (or blacklab-frontend\'s own server component). ' +
-						'Make sure both .war applications have been deployed, and your properties file ' +
-						'is in the correct location and has the correct name. ' +
-						'Refer to the documentation at <a href="https://blacklab.ivdnt.org" target="_blank">https://blacklab.ivdnt.org</a>'
-					});
-				}
-			} else {
-				// Some other API error. Show message.
-				privateActions.setLoadingState({loadingState: 'error', loadingMessage: e.message});
-			}
-		} else {
-			// Non-API error. Show message.
-			console.error('Error initializing store', e);
-			privateActions.setLoadingState({loadingState: 'error', loadingMessage: e.message ?? e.toString()});
-		}
-		return false;
-	}
+	await TagsetModule.init();
+	await HistoryModule.init();
+	await QueryModule.init();
+	privateActions.setLoadingState({loadingState: 'loaded', loadingMessage: ''});
 };
+
+export function showStartupError(error: unknown) {
+	if (error instanceof ApiError && error.httpCode === 401) {
+		privateActions.setLoadingState({loadingState: 'requiresLogin', loadingMessage: error.message});
+		return;
+	}
+	if (error instanceof ApiError && error.httpCode === 403) {
+		privateActions.setLoadingState({loadingState: 'unauthorized', loadingMessage: error.message});
+		return;
+	}
+
+	let loadingMessage = error instanceof Error ? error.message : String(error);
+	if (!(error instanceof ApiError)) {
+		console.error('Error starting search page', error);
+	} else if (error.httpCode === 404) {
+		if (error.title === 'CANNOT_OPEN_INDEX' || error.message.includes('CANNOT_OPEN_INDEX')) {
+			loadingMessage = `Corpus '${INDEX_ID}' not found.<br>` +
+				`Please check the spelling, or go to <a href="${CONTEXT_URL}">${CONTEXT_URL}</a> to get a list of available corpora.<br>` +
+				`If it's not there, refer to the documentation at <a href="https://blacklab.ivdnt.org" target="_blank">https://blacklab.ivdnt.org</a> ` +
+				'and check your configuration.';
+		} else if (!error.message.includes('blacklabResponse')) {
+			loadingMessage = 'Unable to contact BlackLab Server (or blacklab-frontend\'s own server component). ' +
+				'Make sure both .war applications have been deployed, and your properties file ' +
+				'is in the correct location and has the correct name. ' +
+				'Refer to the documentation at <a href="https://blacklab.ivdnt.org" target="_blank">https://blacklab.ivdnt.org</a>';
+		}
+	}
+	privateActions.setLoadingState({loadingState: 'error', loadingMessage});
+}
 
 // Debugging helpers.
 (window as any).vuexModules = {

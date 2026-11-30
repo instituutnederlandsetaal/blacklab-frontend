@@ -4,6 +4,9 @@ import * as qs from 'qs';
 import {createEndpoint} from '@/api/apiutils';
 import {normalizeIndex, normalizeFormat, normalizeIndexBase} from '@/utils/blacklabutils';
 import {cachedRequest} from '@/utils/apiCache';
+import {createBlackLabPaths, type BlackLabApiVersion} from './blacklab-paths';
+import {blackLabApiVersion, configuredBlackLabVersion, discoverBlackLab} from './blacklab-version';
+import { blacklabResponses, readVersionedResponse } from './blacklab-responses';
 
 import * as BLTypes from '@/types/blacklabtypes';
 import { ApiError, NormalizedIndex, NormalizedIndexBase } from '@/types/apptypes';
@@ -46,8 +49,7 @@ const endpoints = {
 };
 
 /** Initialize an endpoint. In a function because urls might be set asynchronously (such as from customjs). */
-export function init(which: keyof typeof endpoints, url: string, user: User|null) {
-	if (!(which in endpoints)) throw new Error(`Unknown endpoint ${which}`);
+function initEndpoint(which: keyof typeof endpoints, url: string, user: User|null, version?: BlackLabApiVersion) {
 	if (endpoints[which]) throw new Error(`Endpoint ${which} already initialized`);
 	const headers = {};
 	if (user) {
@@ -63,10 +65,34 @@ export function init(which: keyof typeof endpoints, url: string, user: User|null
 		baseURL: url.replace(/\/*$/, '/'),
 		paramsSerializer: params => qs.stringify(params),
 		headers,
-		params: which === 'blacklab' ? {
-			api: '4' // backward compat
-		} : undefined,
+		params: version ? { api: version } : undefined,
 	});
+}
+
+export function initCustomApi(which: 'gloss' | 'concept', url: string, user: User|null) {
+	initEndpoint(which, url, user);
+}
+
+let blacklabVersion: BlackLabApiVersion;
+let blacklabPaths: ReturnType<typeof createBlackLabPaths>;
+
+export async function initApi(user: User|null) {
+	try {
+		blacklabVersion = configuredBlackLabVersion() ?? blackLabApiVersion((await discoverBlackLab(BLS_URL, user)).blacklabVersion);
+	} catch (error) {
+		console.error('BlackLab API version discovery failed', error);
+		const httpCode = error instanceof ApiError ? error.httpCode : undefined;
+		throw new ApiError('BlackLab version discovery failed', 'Unable to determine the BlackLab API version.', '', httpCode);
+	}
+	blacklabPaths = createBlackLabPaths(blacklabVersion);
+	initEndpoint('blacklab', BLS_URL, user, blacklabVersion);
+	initEndpoint('cf', CONTEXT_URL, user);
+}
+
+function searchParameters(params: BLTypes.BLSearchParameters) {
+	if (blacklabVersion === 4) return params;
+	const { includetokencount, ...rest } = params;
+	return { ...rest, subcorpussize: includetokencount ?? (params.group && !params.viewgroup ? true : undefined) };
 }
 
 export const frontendPaths = {
@@ -85,7 +111,7 @@ export const frontendPaths = {
 		/** Field for which to show the document contents (important when this is a parallel corpus, as there are multiple "copies" of the same document then, e.g. an English and Dutch version) */
 		fieldName?: string;
 	}) => {
-		const url = new URL(`${CONTEXT_URL}/${INDEX_ID}/docs/${p.pid}`, window.location.origin);
+		const url = new URL(`${CONTEXT_URL}/${INDEX_ID}/docs/${encodeURIComponent(p.pid)}`, window.location.origin);
 
 		if (p.patt) url.searchParams.append('query', p.patt); // TODO support patt, like the regular search page.
 		if (p.pattgapdata) url.searchParams.append('pattgapdata', p.pattgapdata);
@@ -97,77 +123,50 @@ export const frontendPaths = {
 
 	// The following paths are only for use with the api endpoint (they don't contain the context url - the endpoint will add it)
 	indexInfo: () => `${INDEX_ID}/api/info`,
-	documentContents: (pid: string) => `${INDEX_ID}/api/docs/${pid}/contents`,
-	documentMetadata: (pid: string) => `${INDEX_ID}/api/docs/${pid}`,
+	documentContents: (pid: string) => `${INDEX_ID}/api/docs/${encodeURIComponent(pid)}/contents`,
+	documentMetadata: (pid: string) => `${INDEX_ID}/api/docs/${encodeURIComponent(pid)}`,
 }
-
-/** Contains url mappings for different requests to blacklab-server */
-export const blacklabPaths = {
-	/*
-		Stupid issue, sending a request to /blacklab-server redirects to /blacklab-server/
-		Problem is, the redirect response is missing the CORS header
-		so the browser doesn't allow the redirect.
-		There doesn't seem to be a way to fix this in the server as the redirect
-		is performed by the servlet container and runs before any application code.
-		So ensure our requests end with a trailing slash to prevent the server from redirecting
-	*/
-	root: () =>                                     './',
-	index: (indexId: string) =>                     `${indexId}/`,
-	indexStatus: (indexId: string) =>               `${indexId}/status/`,
-	field: (indexId: string, fieldName: string) =>  `${indexId}/fields/${fieldName}/`,
-
-	/** Retrieve the relations/inline tags in the corpus. Since 4.0 */
-	relations: (indexId: string) =>                 `${indexId}/relations/`,
-	documentUpload: (indexId: string) =>            `${indexId}/docs/`,
-	shares: (indexId: string) =>                    `${indexId}/sharing/`,
-	formats: () =>                                  `input-formats/`,
-	formatContent: (id: string) =>                  `input-formats/${id}/`,
-	formatXslt: (id: string) =>                     `input-formats/${id}/xslt`,
-
-	docInfo: (indexId: string, docId: string) =>    `${indexId}/docs/${docId}`,
-	hits: (indexId: string) =>                      `${indexId}/hits/`,
-	hitsCsv: (indexId: string) =>                   `${indexId}/hits-csv/`,
-	docs: (indexId: string) =>                      `${indexId}/docs/`,
-	docsCsv: (indexId: string) =>                   `${indexId}/docs-csv/`,
-	snippet: (indexId: string, docId: string) =>    `${indexId}/docs/${docId}/snippet/`,
-	parsePattern: (indexId: string) =>              `${indexId}/parse-pattern/`,
-	termFrequencies: (indexId: string) =>           `${indexId}/termfreq/`,
-	autocompleteAnnotation: (indexId: string, annotatedFieldId: string, annotationId: string) =>
-		`${indexId}/autocomplete/${annotatedFieldId}/${annotationId}/`,
-	autocompleteMetadata: (indexId: string, metadataFieldId: string) => `${indexId}/autocomplete/${metadataFieldId}/`,
-};
 
 /**
  * Blacklab api
  */
 export const blacklab = {
-	getServerInfo: (requestParameters?: AxiosRequestConfig) => endpoints.blacklab
-		.get<BLTypes.BLServer>(blacklabPaths.root(), undefined, requestParameters),
+	getServerInfo: (requestParameters?: AxiosRequestConfig) => readVersionedResponse(
+		blacklabVersion,
+		<T>() => endpoints.blacklab.get<T>(blacklabPaths.root(), blacklabVersion === 5 ? { custom: true } : undefined, requestParameters),
+		blacklabResponses.server
+	),
 
 	getUser: (requestParameters?: AxiosRequestConfig) => endpoints.blacklab
-		.get<BLTypes.BLServer>(blacklabPaths.root(), undefined, requestParameters)
+		.get<Pick<BLTypes.BLFormats, 'user'>>(blacklabVersion === 5 ? blacklabPaths.formats() : blacklabPaths.root(), undefined, requestParameters)
 		.then(r => r.user),
 
-	getCorpora: (requestParameters?: AxiosRequestConfig) => endpoints.blacklab
-		.get<BLTypes.BLServer>(blacklabPaths.root(), undefined, requestParameters)
-		.then(r => Object.entries({...r.corpora, ...r.indices}).map(([id, c]) => normalizeIndexBase(c, id))),
+	getCorpora: (requestParameters?: AxiosRequestConfig) => blacklab.getServerInfo(requestParameters)
+		.then(r => Object.entries(r.corpora).map(([id, c]) => normalizeIndexBase(c, id))),
 
-	getCorpusStatus: (id: string, requestParamers?: AxiosRequestConfig) => endpoints.blacklab
-		.get<BLTypes.BLIndex>(blacklabPaths.indexStatus(id), undefined, requestParamers)
-		.then(r => normalizeIndexBase(r, id)),
+	getCorpusStatus: (id: string, requestParameters?: AxiosRequestConfig) => readVersionedResponse(
+		blacklabVersion,
+		<T>() => endpoints.blacklab.get<T>(blacklabPaths.indexStatus(id), blacklabVersion === 5 ? { custom: true } : undefined, requestParameters),
+		blacklabResponses.index
+	).then(index => normalizeIndexBase(index, id)),
 
 	getCorpus: (id: string, requestParameters?: AxiosRequestConfig) => {
+		const url = blacklabPaths.index(id) + (blacklabVersion === 5 ? '?custom=true&listvalues=*' : '');
 		return Promise.all([
-			cachedRequest(
-				`blacklab-index-${id}`,
-				endpointRequest<BLTypes.BLIndexMetadata>(endpoints.blacklab, blacklabPaths.index(id), requestParameters)
+			readVersionedResponse(
+				blacklabVersion,
+				<T>() => cachedRequest(`blacklab-index-${id}`, endpointRequest<T>(endpoints.blacklab, url, requestParameters)),
+				blacklabResponses.corpus
 			),
 			blacklab.getRelations(id, requestParameters)
 		]).then(([index, relations]) => normalizeIndex(index, relations));
 	},
 
-	getAnnotatedField: (corpusId: string, fieldName: string, requestParameters?: AxiosRequestConfig) => endpoints.blacklab
-		.get<BLTypes.BLAnnotatedField>(blacklabPaths.field(corpusId, fieldName), undefined, requestParameters),
+	getAnnotatedField: (corpusId: string, fieldName: string, requestParameters?: AxiosRequestConfig) => readVersionedResponse(
+		blacklabVersion,
+		<T>() => endpoints.blacklab.get<T>(blacklabPaths.field(corpusId, fieldName), blacklabVersion === 5 ? { custom: true } : undefined, requestParameters),
+		blacklabResponses.annotatedField
+	),
 
 	getShares: (id: string, requestParameters?: AxiosRequestConfig) => endpoints.blacklab
 		.get<{'users[]': BLTypes.BLShareInfo}>(blacklabPaths.shares(id), undefined, requestParameters)
@@ -233,7 +232,7 @@ export const blacklab = {
 
 		const cancelToken = axios.CancelToken.source();
 		return {
-			request: endpoints.blacklab.post<BLTypes.BLResponse>(blacklabPaths.documentUpload(indexId), formData, {
+			request: endpoints.blacklab.post<BLTypes.BLResponse>(blacklabPaths.docs(indexId), formData, {
 				...requestParameters,
 				headers: {
 					...(requestParameters || {}).headers,
@@ -256,13 +255,16 @@ export const blacklab = {
 	deleteCorpus: (id: string) => endpoints.blacklab
 		.delete<BLTypes.BLResponse>(blacklabPaths.index(id)),
 
-	getDocumentInfo: (indexId: string, documentId: string, params: { query?: string; } = {}, requestParameters?: AxiosRequestConfig) => endpoints.blacklab
-		.getOrPost<BLTypes.BLDocument>(blacklabPaths.docInfo(indexId, documentId), params, requestParameters),
+	getDocumentInfo: (indexId: string, documentId: string, params: { query?: string; } = {}, requestParameters?: AxiosRequestConfig) => readVersionedResponse(
+		blacklabVersion,
+		<T>() => endpoints.blacklab.getOrPost<T>(blacklabPaths.docInfo(indexId, documentId), params, requestParameters),
+		blacklabResponses.document
+	),
 
-	getDocumentContentsUrl: (indexId: string, documentId: string, params: { wordstart?: number; wordend?: number }) =>
+	getDocumentContentsUrl: (indexId: string, documentId: string, params: { wordstart?: number; wordend?: number; field?: string }) =>
 		endpoints.blacklab.getUri({
-			url: `${endpoints.blacklab.defaults.baseURL}${blacklabPaths.docInfo(indexId, documentId)}/contents`,
-			params,
+			url: `${endpoints.blacklab.defaults.baseURL}${blacklabPaths.documentContents(indexId, documentId)}`,
+			params: { ...params, api: blacklabVersion },
 		}),
 
 	getRelations: (indexId: string, requestParameters?: AxiosRequestConfig) => cachedRequest(
@@ -291,7 +293,11 @@ export const blacklab = {
 		} else if (!isHitParams(params)) {
 			request = Promise.reject(new ApiError('Info', 'Cannot get hits without pattern.', 'No results', undefined));
 		} else {
-			request = endpoints.blacklab.getOrPost(blacklabPaths.hits(indexId), params, { ...requestParameters, cancelToken });
+			request = readVersionedResponse(
+				blacklabVersion,
+				<Response>() => endpoints.blacklab.getOrPost<Response>(blacklabPaths.hits(indexId), searchParameters(params), { ...requestParameters, cancelToken }),
+				blacklabResponses.hits
+			).then(results => results as T);
 		}
 
 		return {
@@ -314,7 +320,7 @@ export const blacklab = {
 		} else if (!isHitParams(params)) {
 			request = Promise.reject(new ApiError('Info', 'Cannot get hits without pattern.', 'No results', undefined));
 		} else {
-			request = endpoints.blacklab.getOrPost(blacklabPaths.hitsCsv(indexId), csvParams, {
+			request = endpoints.blacklab.getOrPost(blacklabPaths.hitsCsv(indexId), searchParameters(csvParams), {
 				...requestParameters,
 				headers: {
 					...(requestParameters || {}).headers,
@@ -344,7 +350,7 @@ export const blacklab = {
 		if (!indexId) {
 			request = Promise.reject(new ApiError('Error', 'No index specified', 'Internal error', undefined));
 		} else {
-			request = endpoints.blacklab.getOrPost<Blob>(blacklabPaths.docsCsv(indexId), csvParams, {
+			request = endpoints.blacklab.getOrPost<Blob>(blacklabPaths.docsCsv(indexId), searchParameters(csvParams), {
 				...requestParameters,
 				headers: {
 					...(requestParameters || {}).headers,
@@ -369,7 +375,11 @@ export const blacklab = {
 		if (!indexId) {
 			request = Promise.reject(new ApiError('Error', 'No index specified', 'Internal error', undefined));
 		} else {
-			request = endpoints.blacklab.getOrPost<T>(blacklabPaths.docs(indexId), params, { ...requestParameters, cancelToken })
+			request = readVersionedResponse(
+				blacklabVersion,
+				<Response>() => endpoints.blacklab.getOrPost<Response>(blacklabPaths.docs(indexId), searchParameters(params), { ...requestParameters, cancelToken }),
+				blacklabResponses.docs
+			).then(results => results as T);
 		}
 
 		return {
@@ -389,21 +399,11 @@ export const blacklab = {
 	 * @param requestParameters
 	 * @returns
 	 */
-	getSnippet: (indexId: string, docId: string, field: string|undefined, hitstart: number, hitend: number, context?: string|number, requestParameters?: AxiosRequestConfig) => {
-		return endpoints.blacklab.getOrPost<BLTypes.BLHit>(blacklabPaths.snippet(indexId, docId), {
-			hitstart,
-			hitend,
-			context,
-			field,
-		}, requestParameters)
-		.then<BLTypes.BLHit>(r => {
-			// BlackLab doesn't always return the left/right/before/after context fields (at document boundaries)
-			// Fill them in with blanks to simplify rendering code.
-			if (!r.left) r.left = Object.entries(r.match).reduce((acc, [key, value]) => { acc[key] = []; return acc; }, {} as BLTypes.BLHitSnippetPart);
-			if (!r.right) r.right = Object.entries(r.match).reduce((acc, [key, value]) => { acc[key] = []; return acc; }, {} as BLTypes.BLHitSnippetPart);
-			return r;
-		});
-	},
+	getSnippet: (indexId: string, docId: string, field: string|undefined, hitstart: number, hitend: number, context?: string|number, requestParameters?: AxiosRequestConfig) => readVersionedResponse(
+		blacklabVersion,
+		<T>() => endpoints.blacklab.getOrPost<T>(blacklabPaths.snippet(indexId, docId), { hitstart, hitend, context, field }, requestParameters),
+		blacklabResponses.snippet
+	),
 
 	getTermFrequencies: (indexId: string, annotationId: string, values?: string[], filter?: string, number = 20, requestParameters?: AxiosRequestConfig) => {
 		return endpoints.blacklab.getOrPost<BLTypes.BLTermOccurances>(blacklabPaths.termFrequencies(indexId), {
@@ -432,9 +432,10 @@ export function getAutocompleteFromUrl(url: string, prefix: string) {
  * API for blacklab-frontend's own webservice
  */
 export const frontend = {
-	getCorpus: () => cachedRequest(
-		`corpus-info-${INDEX_ID}`,
-		endpointRequest<BLTypes.BLIndexMetadata>(endpoints.cf, frontendPaths.indexInfo())
+	getCorpus: () => readVersionedResponse(
+		blacklabVersion,
+		<T>() => cachedRequest(`corpus-info-${INDEX_ID}`, endpointRequest<T>(endpoints.cf, frontendPaths.indexInfo())),
+		blacklabResponses.corpus
 	),
 
 	getDocumentContents: (pid: string, params: {
@@ -446,7 +447,7 @@ export const frontend = {
 		.get<string>(frontendPaths.documentContents(pid), params),
 
 	getDocumentMetadata: (pid: string) => endpoints.cf
-		.get<BLTypes.BLDocument>(frontendPaths.documentMetadata(pid)),
+		.get<string>(frontendPaths.documentMetadata(pid)),
 }
 
 export const glossPaths = {

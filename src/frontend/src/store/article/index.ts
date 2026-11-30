@@ -97,7 +97,7 @@ const init = () => {
 	const fieldOrVersion = new URLSearchParams(window.location.search).get('field');
 
 	// Fetch document info and determine full annotated field name.
-	blacklab.getDocumentInfo(INDEX_ID, DOCUMENT_ID)
+	return blacklab.getDocumentInfo(INDEX_ID, DOCUMENT_ID)
 	.then(document => {
 		// Store document info
 		actions.document(document);
@@ -105,12 +105,9 @@ const init = () => {
 		// If the field name from the URL was just a version (e.g. nl), find the full field name
 		// (e.g. contents__nl) in the document info and set that.
 		if (fieldOrVersion) {
-			const matchingFieldName = ({ fieldName }: { fieldName: string }) => {
-				return fieldName === fieldOrVersion ||
-					fieldName.length - fieldOrVersion.length - 2 >= 0 &&
-					fieldName.substring(fieldName.length - fieldOrVersion.length - 2) === `__${fieldOrVersion}`;
-			}
-			const fullFieldName = document.docInfo.tokenCounts?.find(matchingFieldName)?.fieldName ?? fieldOrVersion;
+			const fields = document.docInfo.tokenCounts?.map(t => t.fieldName) ?? [];
+			const versions = fields.filter(field => field.endsWith(`__${fieldOrVersion}`));
+			const fullFieldName = !fields.includes(fieldOrVersion) && versions.length === 1 ? versions[0] : fieldOrVersion;
 			internalActions.field(fullFieldName);
 		}
 	});

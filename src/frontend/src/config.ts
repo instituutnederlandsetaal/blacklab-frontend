@@ -7,8 +7,9 @@ import router from '@/pages/config/router';
 
 import ConfigPageComponent from '@/pages/config/ConfigPage.vue'
 import * as loginSystem from '@/utils/loginsystem';
+import { showStartupError } from '@/utils/startup-error';
 
-import { init as initApi } from '@/api/index';
+import { initApi } from '@/api';
 
 import '@/global.scss';
 import '@/utils/i18n';
@@ -17,8 +18,12 @@ import '@/utils/i18n';
 $(document).ready(async () => {
 	// we do this after render, so the user has something to look at while we're loading.
 	const user = await loginSystem.awaitInit(); // LOGIN SYSTEM
-	initApi('blacklab', BLS_URL, user);
-	initApi('cf', CONTEXT_URL, user);
+	try {
+		await initApi(user);
+	} catch (error) {
+		showStartupError(error);
+		return;
+	}
 
 	new Vue({
 		router,

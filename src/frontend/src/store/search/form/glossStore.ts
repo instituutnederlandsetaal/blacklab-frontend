@@ -8,7 +8,7 @@ import { BLHit } from '@/types/blacklabtypes';
 import { RootState } from '@/store/search/';
 import * as PatternStore from '@/store/search/form/patterns';
 
-import {glossApi, init as initGlossEndpoint} from '@/api';
+import {glossApi, initCustomApi} from '@/api';
 import Vue from 'vue';
 import { debugLog } from '@/utils/debug';
 
@@ -225,7 +225,7 @@ const actions = {
 	loadSettings: b.commit((state, payload: Settings) => {
 		state.settings = payload
 		state.settings.gloss_server = state.settings.gloss_server.replace(/\/$/, '');
-		initGlossEndpoint('gloss', state.settings.gloss_server, null);
+		initCustomApi('gloss', state.settings.gloss_server, null);
 	} , 'gloss_load_settings'),
 	replace: b.commit((state, payload: HistoryState) => {
 		Object.assign(state, payload);

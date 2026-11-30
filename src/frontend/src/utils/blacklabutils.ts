@@ -12,7 +12,7 @@ function findParentAnnotation(annotatedField: BLTypes.BLAnnotatedField, annotati
 }
 
 function normalizeMetadataUIType(field: BLTypes.BLMetadataField): NormalizedMetadataField['uiType'] {
-	const uiType = field.uiType.trim().toLowerCase();
+	const uiType = field.uiType?.trim().toLowerCase() ?? '';
 
 	if (!uiType) {
 		return Object.keys(field.fieldValues).length > 0 ? field.valueListComplete ? 'select' : 'combobox' : 'text';
@@ -37,7 +37,7 @@ function normalizeMetadataUIType(field: BLTypes.BLMetadataField): NormalizedMeta
 }
 
 export function normalizeAnnotationUIType(field: BLTypes.BLAnnotation|NormalizedAnnotation): NormalizedAnnotation['uiType'] {
-	const uiType = field.uiType.trim().toLowerCase();
+	const uiType = field.uiType?.trim().toLowerCase() ?? '';
 
 	// valueListComplete only present on non-normalized annotation
 	// if the field is normalized, and we have a values property, we can assume that the list is complete.
@@ -126,11 +126,13 @@ function normalizeAnnotationGroups(blIndex: BLTypes.BLIndexMetadata): Normalized
 	let annotationGroupsNormalized: NormalizedAnnotationGroup[] = [];
 	const fieldId = blIndex.mainAnnotatedField || Object.keys(blIndex.annotatedFields)[0];
 	const field = blIndex.annotatedFields[fieldId];
+	if (!field) return [];
 
 	const annotations = BLTypes.isAnnotatedFieldV1(field) ? field.properties : field.annotations;
 	const annotationNamesNotInGroups = new Set(Object.keys(annotations));
 
 	let hasUserDefinedGroup = false;
+	let remainingGroup: NormalizedAnnotationGroup | undefined;
 
 	// Copy all predefined groups, removing nonexistant annotations and groups
 	if (blIndex.annotationGroups && blIndex.annotationGroups[fieldId]) {
@@ -141,7 +143,8 @@ function normalizeAnnotationGroups(blIndex: BLTypes.BLIndexMetadata): Normalized
 				entries: group.annotations.filter(annotationName => annotations[annotationName] != null),
 				isRemainderGroup: false
 			};
-			if (normalizedGroup.entries.length) {
+			if (group.includeRemaining && !remainingGroup) remainingGroup = normalizedGroup;
+			if (normalizedGroup.entries.length || normalizedGroup === remainingGroup) {
 				annotationGroupsNormalized.push(normalizedGroup);
 				normalizedGroup.entries.forEach(annotationName => annotationNamesNotInGroups.delete(annotationName));
 				hasUserDefinedGroup = true;
@@ -171,7 +174,8 @@ function normalizeAnnotationGroups(blIndex: BLTypes.BLIndexMetadata): Normalized
 			.sort((a, b) => annotations[a].displayName.localeCompare(annotations[b].displayName));
 		annotationNamesInRemainderGroup.push(...sortedFilteredAnnotations);
 		// And create the group.
-		annotationGroupsNormalized.push({
+		if (remainingGroup) remainingGroup.entries.push(...annotationNamesInRemainderGroup);
+		else annotationGroupsNormalized.push({
 			annotatedFieldId: fieldId,
 			entries: annotationNamesInRemainderGroup,
 			id: 'Other',
@@ -180,7 +184,7 @@ function normalizeAnnotationGroups(blIndex: BLTypes.BLIndexMetadata): Normalized
 		});
 	}
 
-	return annotationGroupsNormalized;
+	return annotationGroupsNormalized.filter(group => group.entries.length > 0);
 }
 
 function normalizeMetadataGroups(blIndex: BLTypes.BLIndexMetadata): NormalizedMetadataGroup[] {
@@ -188,15 +192,17 @@ function normalizeMetadataGroups(blIndex: BLTypes.BLIndexMetadata): NormalizedMe
 	const idsNotInGroups = new Set(Object.keys(blIndex.metadataFields));
 
 	let hasUserDefinedGroup = false;
+	let remainingGroup: NormalizedMetadataGroup | undefined;
 
 	// Copy predefined groups, removing nonexistant fields and empty groups
-	for (const group of blIndex.metadataFieldGroups) {
+	for (const group of blIndex.metadataFieldGroups ?? []) {
 		const normalizedGroup: NormalizedMetadataGroup = {
 			entries: group.fields.filter(id => blIndex.metadataFields[id] != null),
 			isRemainderGroup: false,
 			id: group.name
 		};
-		if (normalizedGroup.entries.length) {
+		if (group.includeRemaining && !remainingGroup) remainingGroup = normalizedGroup;
+		if (normalizedGroup.entries.length || normalizedGroup === remainingGroup) {
 			metadataGroupsNormalized.push(normalizedGroup);
 			normalizedGroup.entries.forEach(id => idsNotInGroups.delete(id));
 			hasUserDefinedGroup = true;
@@ -205,14 +211,16 @@ function normalizeMetadataGroups(blIndex: BLTypes.BLIndexMetadata): NormalizedMe
 
 	// Create remainder group
 	if(idsNotInGroups.size) {
-		metadataGroupsNormalized.push({
-			entries: [...idsNotInGroups].sort((a, b) => blIndex.metadataFields[a].displayName.localeCompare(blIndex.metadataFields[b].displayName)),
+		const entries = [...idsNotInGroups].sort((a, b) => blIndex.metadataFields[a].displayName.localeCompare(blIndex.metadataFields[b].displayName));
+		if (remainingGroup) remainingGroup.entries.push(...entries);
+		else metadataGroupsNormalized.push({
+			entries,
 			// If there was a group defined from the index config, this is indeed the remainder group, otherwise this is just a normal group.
 			isRemainderGroup: hasUserDefinedGroup,
 			id: 'Metadata'
 		});
 	}
-	return metadataGroupsNormalized;
+	return metadataGroupsNormalized.filter(group => group.entries.length > 0);
 }
 
 // -------------
@@ -228,7 +236,8 @@ export function normalizeIndexBase(blIndex: BLTypes.BLIndex, id: string): Normal
 		status: blIndex.status,
 		timeModified: blIndex.timeModified,
 		tokenCount: blIndex.tokenCount || 0,
-		documentCount: blIndex.documentCount || 0
+		documentCount: blIndex.documentCount || 0,
+		docVersions: blIndex.docVersions,
 	}
 }
 
@@ -247,6 +256,7 @@ export function normalizeIndex(blIndex: BLTypes.BLIndexMetadata, relations: BLTy
 		// If BlackLab is new, and the property is still missing, it's 0 (tokenCount and documentCount are always omitted when 0)
 		// Encode this in the fallback value, then later request the actual number of documents
 		documentCount: blIndex.documentCount,
+		docVersions: blIndex.docVersions,
 		documentFormat: blIndex.documentFormat,
 		fieldInfo: blIndex.fieldInfo,
 		id: blIndex.indexName,

@@ -1,8 +1,9 @@
 import { User, UserManager, Log } from 'oidc-client-ts';
 import LoginButton from '@/components/LoginButton.vue';
-import { BLServer } from '@/types/blacklabtypes';
-import axios from 'axios';
-import { handleError } from '@/api/apiutils';
+import type { BLFormats } from '@/types/blacklabtypes';
+import { createEndpoint } from '@/api/apiutils';
+import { configuredBlackLabVersion, discoverBlackLab } from '@/api/blacklab-version';
+import { createBlackLabPaths } from '@/api/blacklab-paths';
 import { debugLogCat } from './debug';
 
 
@@ -32,13 +33,13 @@ export async function awaitInit(settings: {
 		client_id: OIDC_CLIENT_ID || '',
 		metadataUrl: OIDC_METADATA_URL || '',
 	},
-	fallbackUsername: () => axios.get(BLS_URL, {
-		method: 'GET',
-		headers: { 'Accept': 'application/json', }
-	})
-	.then(r => r.data as BLServer)
-	.then(r => r.user.id)
-	.catch(handleError)
+	fallbackUsername: () => {
+		const api = configuredBlackLabVersion();
+		const request = api
+			? createEndpoint({ baseURL: BLS_URL }).get<BLFormats>(createBlackLabPaths(api).formats(), { api, outputformat: 'json' })
+			: discoverBlackLab(BLS_URL);
+		return request.then(response => response.user.id);
+	},
 }): Promise<User|null> {
 	const loginButton= new LoginButton();
 	loginButton.$mount('#username');

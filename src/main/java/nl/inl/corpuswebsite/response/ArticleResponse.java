@@ -50,9 +50,9 @@ public class ArticleResponse extends BaseResponse {
 
         ArticleUtil articleUtil = new ArticleUtil(servlet, request, response);
         Result<String, QueryException> metadata = articleUtil.getDocumentMetadata(corpusConfig, config, pid);
-        PaginationInfo pagination = ArticleUtil.getPaginationInfo(corpusConfig, request, metadata);
+        PaginationInfo pagination = ArticleUtil.getPaginationInfo(corpusConfig, corpus, request, metadata);
         Result<String, QueryException> transformedMetadata = articleUtil.transformMetadata(corpus, corpusConfig, config, metadata);
-        Result<String, Exception> transformedContent = articleUtil.getTransformedDocument(corpusConfig, corpus, config, pid, metadata)
+        Result<String, Exception> transformedContent = articleUtil.getTransformedDocument(corpusConfig, corpus, config, pid, metadata, pagination)
             .mapError(QueryException.class, e -> {
                 // This one should get a nice error message
                 if (e.getHttpStatusCode() == 401) return new ArticleContentRestrictedException();

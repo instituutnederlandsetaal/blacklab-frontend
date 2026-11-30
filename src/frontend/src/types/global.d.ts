@@ -16,6 +16,9 @@ declare global {
 	const CONTEXT_URL: string;
 	/** Guaranteed to end in a slash. Does not contain the corpus id. */
 	const BLS_URL: string;
+	interface Window {
+		BLACKLAB_API_VERSION?: 4 | 5;
+	}
 
 	const PLAUSIBLE_DOMAIN: string|null;
 	const PLAUSIBLE_APIHOST: string|null;

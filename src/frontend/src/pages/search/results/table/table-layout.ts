@@ -58,9 +58,9 @@ export interface GroupRowData {
 	/** Group within total search space. Might be unknown (in rare cases, 0 is returned for groups where the metadata value is unknown). */
 	'gsc.t'?: number;
 	/** Total search space. */
-	'sc.d': number;
+	'sc.d': number|undefined;
 	/** Total search space. */
-	'sc.t': number;
+	'sc.t': number|undefined;
 	/** Relative group size (documents) [gr.d/r.d]. Adds to 1 across all groups. */
 	'relative group size [gr.d/r.d]': number;
 	/** Relative group size (tokens) [gr.t/r.t]. Adds to 1 across all groups. FIXME: Remove optional flag when Jan implements. */
@@ -626,11 +626,11 @@ function makeGroupRows(results: BLDocGroupResults|BLHitGroupResults, info: Displ
 
 		// When group doesn't specify subcorpus, it is the same as the total search space.
 		// (this happens when not grouping by metadata)
-		'gsc.d': g.subcorpusSize?.documents ?? results.summary.subcorpusSize.documents,
-		'gsc.t': g.subcorpusSize?.tokens ?? results.summary.subcorpusSize.tokens,
+		'gsc.d': g.subcorpusSize?.documents ?? summary.subcorpusSize?.documents,
+		'gsc.t': g.subcorpusSize?.tokens ?? summary.subcorpusSize?.tokens,
 
-		'sc.d': summary.subcorpusSize.documents,
-		'sc.t': summary.subcorpusSize.tokens
+		'sc.d': summary.subcorpusSize?.documents,
+		'sc.t': summary.subcorpusSize?.tokens
 	} as const);
 	const mapDocGroup = (g: BLDocGroupResult, summary: BLDocGroupResults['summary']) => ({
 		type: 'group',
@@ -640,7 +640,7 @@ function makeGroupRows(results: BLDocGroupResults|BLHitGroupResults, info: Displ
 
 		'r.d': summary.numberOfDocs,
 		// When a pattern was used, we can't know this (should be tokensInMatchedDocuments, but that't not returned for grouped queries)
-		'r.t': summary.searchParam.patt ? undefined : summary.subcorpusSize.tokens,
+		'r.t': summary.searchParam.patt ? undefined : summary.subcorpusSize?.tokens,
 		'r.h': summary.numberOfHits,
 
 		'gr.d': g.size,
@@ -650,8 +650,8 @@ function makeGroupRows(results: BLDocGroupResults|BLHitGroupResults, info: Displ
 		'gsc.d': g.subcorpusSize?.documents ?? g.size,
 		'gsc.t': g.subcorpusSize?.tokens ?? g.numberOfTokens,
 
-		'sc.d': summary.subcorpusSize.documents,
-		'sc.t': summary.subcorpusSize.tokens
+		'sc.d': summary.subcorpusSize?.documents,
+		'sc.t': summary.subcorpusSize?.tokens
 	} as const);
 
 	const stage1 =

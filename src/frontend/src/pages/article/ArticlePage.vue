@@ -105,11 +105,30 @@ export default Vue.extend({
 				return;
 			}
 
-			const annotatedFieldName = RootStore.getState().field || undefined;
-			this.request = blacklab.getSnippet(RootStore.getState().indexId, RootStore.getState().docId, annotatedFieldName, 0, this.document!.docInfo.lengthInTokens, 0)
+			this.request = this.loadDocumentSnippet()
 			.then(snippet => this.snippet = snippet)
 			.catch(error => this.error = error)
 			.finally(() => this.request = null);
+		},
+		async loadDocumentSnippet(): Promise<BLTypes.BLHitSnippet> {
+			const { indexId, docId, field } = RootStore.getState();
+			const snippet: BLTypes.BLHitSnippet = { match: { punct: [] } };
+			for (let start = 0; start < DOCUMENT_LENGTH;) {
+				const part = await blacklab.getSnippet(indexId, docId, field ?? undefined, start, DOCUMENT_LENGTH, 0);
+				// BlackLab can cap the returned arrays while reporting the requested end offset.
+				const count = Object.entries(part.match).find(([annotation]) => annotation !== 'punct')?.[1].length ?? part.match.punct.length;
+				if (count <= 0 || start + count > DOCUMENT_LENGTH) {
+					throw new Error(`Incomplete annotation data at token ${start}.`);
+				}
+				for (const [annotation, values] of Object.entries(part.match)) {
+					const combined = snippet.match[annotation] ??= [];
+					for (const value of values) combined.push(value);
+				}
+				if (start === 0) snippet.left = part.left;
+				snippet.right = part.right;
+				start += count;
+			}
+			return snippet;
 		}
 	},
 	watch: {

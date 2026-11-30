@@ -6,7 +6,8 @@ import CorporaPageComponent from '@/pages/corpora/CorporaPage.vue';
 import DebugComponent from '@/components/Debug.vue';
 
 import * as loginSystem from '@/utils/loginsystem';
-import { init as initApi } from '@/api';
+import { showStartupError } from '@/utils/startup-error';
+import { initApi } from '@/api';
 import { i18n, init as initI18n } from '@/utils/i18n';
 
 import '@/global.scss';
@@ -26,8 +27,12 @@ Vue.component('Debug', DebugComponent);
 
 $(document).ready(async () => {
 	const [user] = await Promise.all([loginSystem.awaitInit(), initI18n()]);
-	initApi('blacklab', BLS_URL, user);
-	initApi('cf', CONTEXT_URL, user);
+	try {
+		await initApi(user);
+	} catch (error) {
+		showStartupError(error);
+		return;
+	}
 
 	// We can render before the tagset loads, the form just won't be populated from the url yet.
 	(window as any).vueRoot = new Vue({

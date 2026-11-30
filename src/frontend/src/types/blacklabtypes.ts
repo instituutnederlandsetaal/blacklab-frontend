@@ -110,6 +110,8 @@ export interface BLIndex {
 	tokenCounts?: Array<{fieldName: string; tokenCount: number}>
 	/** Number of documents in this index (excluding any added in a currently running indexing action). Not present pre-v4 */
 	documentCount?: number;
+	/** Total number of document versions in a parallel corpus. */
+	docVersions?: number;
 }
 
 export interface BLSpanInfo {
@@ -141,7 +143,7 @@ export interface BLUser {
 	/** When !loggedIn: false, when loggedIn, true/false depending on whether user has hit the private corpora limit. */
 	canCreateIndex: boolean;
 	/** Only available when loggedIn */
-	id?: string;
+	id?: string|null;
 	loggedIn: boolean;
 }
 
@@ -188,9 +190,7 @@ export interface BLServer {
 	blacklabVersion: string;
 	cacheStatus?: BLCacheStatus;
 	helpPageUrl: string;
-	// Interop with older servers.
-	corpora?: Record<string, BLIndex>
-	indices?: Record<string, BLIndex>;
+	corpora: Record<string, BLIndex>;
 	user: BLUser;
 }
 
@@ -268,16 +268,16 @@ export interface BLMetadataField {
 	fieldName: string;
 	fieldValues: {
 		/** Keys are the values for this field, whereas the value for each key is the number of occurances */
-		[key: string]: string;
+		[key: string]: number | string;
 	};
 	isAnnotatedField: boolean;
 	type: 'TOKENIZED'|'UNTOKENIZED'|'NUMERIC';
 	/** All the types we support are listed here, though the types are user-defined so in anything can show up. */
 	uiType: string|'select'|'range'|'combobox'|'text'|'checkbox'|'radio'|'autocomplete'|'dropdown';
 	/** Internal blacklab property: when the unknownValue is used as the value for a document where the metadata for this field was unknown when indexing */
-	unknownCondition: 'NEVER'|'MISSING'|'EMPTY'|'MISSING_OR_EMPTY';
+	unknownCondition?: string;
 	/** Internal blacklab property: what default value is substituted during indexing for document that are missing this metadata (depending on unknownCondition) */
-	unknownValue: string;
+	unknownValue?: string;
 	/** Are all values contained within the fieldValues */
 	valueListComplete: boolean;
 }
@@ -290,6 +290,7 @@ export interface BLIndexMetadata {
 			name: string;
 			/** Referring to BLAnnotatedField in the annotatedFields[annotatedFieldId] */
 			annotations: string[];
+			includeRemaining?: boolean;
 		}>
 	};
 	contentViewable: boolean;
@@ -308,6 +309,7 @@ export interface BLIndexMetadata {
 		name: string;
 		/** Keys in metadataFields */
 		fields: string[];
+		includeRemaining?: boolean;
 	}>;
 	metadataFields: { [key: string]: BLMetadataField; };
 	status: 'empty'|'available'|'indexing'|'opening';
@@ -331,6 +333,7 @@ export interface BLIndexMetadata {
 	mainAnnotatedField?: string;
 	/** Only available if index contains actual documents and if versionInfo.blackLabVersion >= 2.0.0 */
 	documentCount: number;
+	docVersions?: number;
 };
 
 export type BLDocument = {
@@ -414,6 +417,7 @@ export interface BLSearchSummaryTotalsHits extends BLSearchSummaryTotalsDocs {
 	subcorpusSize?: {
 		documents: number;
 		tokens: number;
+		docVersions?: number;
 		annotatedFields?: {
 			fieldName: string;
 			documents: number;
@@ -426,7 +430,7 @@ export interface BLSearchSummaryGroupInfo {
 	largestGroupSize: number;
 	numberOfGroups: number;
 	/** Contains the size of the entire searched subcorpus (e.g. number of docs and tokens found by the same query without a cql pattern). */
-	subcorpusSize: {
+	subcorpusSize?: {
 		/** NOTE: may be 0 in rare cases, when specifying a search for the empty value for all metadata fields */
 		documents: number;
 		/** NOTE: may be 0 in rare cases, when specifying a search for the empty value for all metadata fields */

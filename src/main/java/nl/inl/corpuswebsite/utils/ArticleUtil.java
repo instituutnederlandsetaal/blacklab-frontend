@@ -38,6 +38,7 @@ public class ArticleUtil {
 
     /** Matches xml open/void tags &lt;namespace:tagname attribute="value"/&gt; excluding hl tags, as those are inserted by blacklab and can result in false positives */
     private static final Pattern XML_TAG_PATTERN = Pattern.compile("<([\\w]+:)?((?!(hl|blacklabResponse|[xX][mM][lL])\\b)[\\w.]+)(\\s+[\\w\\.:]+=\"[:/()='+\\-\\w\\s,]*\")*/?>");
+    private static final Pattern HIGHLIGHT_TAG_PATTERN = Pattern.compile("<hl((?:\\s+(?:index|start|end)=\"\\d+\")*)>");
 
     private final MainServlet servlet;
     private final HttpServletRequest request;
@@ -157,7 +158,12 @@ public class ArticleUtil {
     ) {
         // Metadata required for pagination (need to know document length)
         Result<String, QueryException> metadata = docMetadata.or(() -> getDocumentMetadata(corpus, config, docId));
-        PaginationInfo pagination = getPaginationInfo(corpus, request, metadata);
+        PaginationInfo pagination = getPaginationInfo(corpus, corpusMetadata, request, metadata);
+        return getTransformedDocument(corpus, corpusMetadata, config, docId, metadata, pagination);
+    }
+
+    public Result<String, QueryException> getTransformedDocument(WebsiteConfig corpus, CorpusConfig corpusMetadata,
+            GlobalConfig config, String docId, Result<String, QueryException> metadata, PaginationInfo pagination) {
         Result<String, QueryException> contents = getDocumentContent(corpus, config, docId, pagination);
 
         return transformDocument(corpus, corpusMetadata, config, contents, metadata);
@@ -177,10 +183,8 @@ public class ArticleUtil {
         return contents.flatMap(c -> {
             // If the document contents aren't xml, don't bother with the transformer.
             if (!XML_TAG_PATTERN.matcher(c).find()) {
-                return Result.success("<pre>" + StringUtils.replaceEach(c,
-                        new String[]{"<hl>", "</hl>"},
-                        new String[]{"<span class=\"hl\">", "</span>"}
-                ) + "</pre>");
+                return Result.success("<pre>" + HIGHLIGHT_TAG_PATTERN.matcher(c)
+                        .replaceAll("<span class=\"hl\"$1>").replace("</hl>", "</span>") + "</pre>");
             }
 
             // we managed to get the contents, and they're definitely xml.
@@ -195,6 +199,7 @@ public class ArticleUtil {
     public Result<String, QueryException> transformMetadata(CorpusConfig corpus, WebsiteConfig corpusConfig, GlobalConfig config, Result<String, QueryException> metadata) {
         return metadata.flatMap(md ->
             servlet.getStylesheet(corpus,"meta",request, response)
+            .tap(trans -> trans.addParameter("corpusMetadata", corpus.getMetadata()))
             .tap(trans -> this.addStandardXsltParameters(trans, config, corpusConfig, null))
             .mapWithErrorHandling(trans -> trans.transform(md))
             .mapError(e -> new QueryException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error transforming metadata: " + e.getMessage()))
@@ -216,12 +221,15 @@ public class ArticleUtil {
         });
     }
 
-    public static PaginationInfo getPaginationInfo(WebsiteConfig corpusConfig, HttpServletRequest request, Result<String, QueryException> documentMetadata) {
+    public static PaginationInfo getPaginationInfo(WebsiteConfig corpusConfig, CorpusConfig corpus,
+            HttpServletRequest request, Result<String, QueryException> documentMetadata) {
         Optional<Integer> pageSize = corpusConfig.getPageSize();
         Optional<Integer> pageStart = getIntParameter("wordstart", request);
         Optional<Integer> pageEnd = getIntParameter("wordend", request);
         Optional<Integer> hitStart = getIntParameter("findhit", request);
-        Optional<String>  fieldToShow = getParameter("field", request);
-        return new PaginationInfo(pageSize, documentMetadata, pageStart, pageEnd, hitStart, fieldToShow);
+        Optional<String> fieldToShow = getParameter("field", request);
+        int documentLength = documentMetadata.map(xml -> new DocumentInfo(xml, corpus.getMainAnnotatedField()).getLength(fieldToShow))
+                .getResult(Integer.MAX_VALUE);
+        return new PaginationInfo(pageSize, documentLength, pageStart, pageEnd, hitStart);
     }
 }
