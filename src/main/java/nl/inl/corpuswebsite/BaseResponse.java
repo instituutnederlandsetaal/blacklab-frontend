@@ -146,6 +146,7 @@ public abstract class BaseResponse {
         // The config setting never ends in a slash, but in the past it did,
         // Preserve this as clientside js/user scripts might rely on this.
         model.put("BLS_URL_ON_CLIENT", globalCfg.get(Keys.BLS_URL_ON_CLIENT) + "/");
+        model.put("BLACKLAB_API_VERSION", BlackLabApi.getBlackLabVersionIfKnown(globalCfg.get(Keys.BLS_URL_ON_CLIENT)).orElse(null));
 
         // OIDC
         model.put("OIDC_AUTHORITY", globalCfg.get(Keys.OIDC_AUTHORITY));
@@ -207,8 +208,6 @@ public abstract class BaseResponse {
      * @param template the xslt template instance
      */
     protected void displayHtmlTemplate(Template template) {
-        BlackLabApi.getKnownApiVersion(servlet.getGlobalConfig())
-                .ifPresent(version -> model.put("BLACKLAB_API_VERSION", version));
         displayTemplate(template, "text/html");
     }
 

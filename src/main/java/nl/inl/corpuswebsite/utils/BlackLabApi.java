@@ -43,25 +43,23 @@ public class BlackLabApi {
 		return req;
 	}
 
-	/** Return the configured or previously detected API version without contacting BlackLab. */
-	public static Optional<Integer> getKnownApiVersion(GlobalConfig config) {
-		return knownVersion(config, config.get(Keys.BLS_URL_ON_SERVER)).map(v -> v.api);
-	}
-
-	private static Optional<Version> knownVersion(GlobalConfig config, String serverUrl) {
-		return Optional.ofNullable(config.get(Keys.BLACKLAB_VERSION)).map(Version::forServer)
-				.or(() -> Optional.ofNullable(detectedVersions.get(serverUrl)));
+	public static Optional<Version> getBlackLabVersionIfKnown(String blsUrl) {
+		var v = detectedVersions.get(blsUrl);
+		var optVersion = Optional.ofNullable(v);
+		return optVersion;
 	}
 
 	private Result<Paths, QueryException> paths() {
-		Result<Version, QueryException> version = knownVersion(config, serverUrl).map(Result::<Version, QueryException>success)
-				.orElseGet(() -> detectVersion().tap(v -> detectedVersions.putIfAbsent(serverUrl, v)));
-		return version.map(v -> new Paths(serverUrl, v, this::authRequest));
-	}
-
-	private Result<Version, QueryException> detectVersion() {
-		return authRequest().url(serverUrl, "").query("outputformat", "json").request(true)
-				.flatMap(BlackLabApi::versionFromServerInfo);
+		return Result
+			.<Version, QueryException>from(getBlackLabVersionIfKnown(serverUrl))
+			.or(() ->  authRequest()
+				.url(serverUrl)
+				.query("outputformat", "json")
+				.request(true)
+				.flatMap(BlackLabApi::versionFromServerInfo)
+				.tap(v -> detectedVersions.putIfAbsent(serverUrl, v))
+			)
+			.map(v -> new Paths(serverUrl, v, this::authRequest));
 	}
 
 	static Result<Version, QueryException> versionFromServerInfo(String json) {
@@ -70,7 +68,7 @@ public class BlackLabApi {
 			var version = info.get("blacklabVersion");
 			if (version != null && version.isJsonPrimitive() && version.getAsJsonPrimitive().isString()
 					&& !version.getAsString().isBlank()) {
-				return Result.success(Version.forServer(version.getAsString().trim()));
+				return Result.success(Version.parseVersion(version.getAsString().trim()));
 			}
 			return Result.error(new QueryException(HttpServletResponse.SC_BAD_GATEWAY, "Missing blacklabVersion in BlackLab server info"));
 		} catch (JsonParseException | IllegalStateException e) {
@@ -83,9 +81,16 @@ public class BlackLabApi {
 	}
 
 	public Result<CorpusConfig, Exception> getCorpusConfig(String corpus) {
-		return paths().flatMap(p -> p.corpusMetadataXml(corpus).request(true)
-				.flatMapWithErrorHandling(xml -> p.corpusMetadataJson(corpus, xml).request(true)
-						.mapWithErrorHandling(json -> new CorpusConfig(corpus, xml, json))));
+		return paths()
+			.flatMap(p -> p
+				.corpusMetadataXml(corpus)
+				.request(true)
+				.flatMapWithErrorHandling(xml -> p
+					.corpusMetadataJson(corpus, xml)
+					.request(true)
+					.mapWithErrorHandling(json -> new CorpusConfig(corpus, xml, json))
+				)
+			);
 	}
 
 	public Result<String, QueryException> getStylesheet(String formatName) {
@@ -121,7 +126,8 @@ public class BlackLabApi {
 			this.api = api;
 		}
 
-		static Version forServer(String version) {
+		/** Parse the BlackLab server version (which is a maven version string like "4.0.0" or "5.1.2-SNAPSHOT") and return the corresponding whole number API version enum. */
+		static Version parseVersion(String version) {
 			return version.split("[.-]", 2)[0].equals("4") ? V4 : V5;
 		}
 	}

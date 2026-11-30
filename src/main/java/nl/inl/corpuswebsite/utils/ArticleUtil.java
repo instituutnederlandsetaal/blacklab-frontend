@@ -1,22 +1,25 @@
 package nl.inl.corpuswebsite.utils;
 
-import java.io.IOException;
 import java.io.StringReader;
 import java.util.Optional;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.transform.dom.DOMSource;
 
 import org.apache.commons.lang3.StringUtils;
 import org.w3c.dom.Document;
 import org.xml.sax.InputSource;
-import org.xml.sax.SAXException;
+import org.xml.sax.helpers.DefaultHandler;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import net.sf.saxon.s9api.QName;
+import net.sf.saxon.s9api.XdmAtomicValue;
 import nl.inl.corpuswebsite.MainServlet;
+import nl.inl.corpuswebsite.utils.BlackLabApi.Version;
 import nl.inl.corpuswebsite.utils.GlobalConfig.Keys;
 
 /**
@@ -122,15 +125,8 @@ public class ArticleUtil {
         String baseUrl = config.get(Keys.CF_URL_ON_CLIENT);
         String corpusId = corpus.getCorpusId().orElseThrow();
         String corpusUrl = baseUrl + "/" + corpus.getCorpusId().orElseThrow();
-        if (metadata!=null) {
-            final Document doc;
-            try {
-                 doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new InputSource(new StringReader(metadata.getResult().orElse("<empty/>"))));
-            } catch (SAXException |IOException|ParserConfigurationException e) {
-                throw new RuntimeException(e);
-            }
-            trans.addParameter("metadata", doc);
-        }
+        if (metadata != null)
+            trans.addParameter("metadata", parseXml(metadata.getResult().orElse("<empty/>")));
 
         // contextRoot is deprecated, but still used in some stylesheets.
         trans.addParameter("contextRoot", baseUrl);
@@ -158,7 +154,7 @@ public class ArticleUtil {
     ) {
         // Metadata required for pagination (need to know document length)
         Result<String, QueryException> metadata = docMetadata.or(() -> getDocumentMetadata(corpus, config, docId));
-        PaginationInfo pagination = getPaginationInfo(corpus, corpusMetadata, request, metadata);
+        PaginationInfo pagination = getPaginationInfo(corpus, corpusMetadata, config, request, metadata);
         return getTransformedDocument(corpus, corpusMetadata, config, docId, metadata, pagination);
     }
 
@@ -200,6 +196,7 @@ public class ArticleUtil {
         return metadata.flatMap(md ->
             servlet.getStylesheet(corpus,"meta",request, response)
             .tap(trans -> trans.addParameter("corpusMetadata", corpus.getMetadata()))
+            .tap(trans -> trans.addParameter("blacklabV5", BlackLabApi.getBlackLabVersionIfKnown(config.get(Keys.BLS_URL_ON_SERVER)).orElseThrow() == Version.V5))
             .tap(trans -> this.addStandardXsltParameters(trans, config, corpusConfig, null))
             .mapWithErrorHandling(trans -> trans.transform(md))
             .mapError(e -> new QueryException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error transforming metadata: " + e.getMessage()))
@@ -221,15 +218,57 @@ public class ArticleUtil {
         });
     }
 
-    public static PaginationInfo getPaginationInfo(WebsiteConfig corpusConfig, CorpusConfig corpus,
+    public static PaginationInfo getPaginationInfo(WebsiteConfig corpusConfig, CorpusConfig corpus, GlobalConfig config,
             HttpServletRequest request, Result<String, QueryException> documentMetadata) {
         Optional<Integer> pageSize = corpusConfig.getPageSize();
         Optional<Integer> pageStart = getIntParameter("wordstart", request);
         Optional<Integer> pageEnd = getIntParameter("wordend", request);
         Optional<Integer> hitStart = getIntParameter("findhit", request);
         Optional<String> fieldToShow = getParameter("field", request);
-        int documentLength = documentMetadata.map(xml -> new DocumentInfo(xml, corpus.getMainAnnotatedField()).getLength(fieldToShow))
+        int documentLength = documentMetadata.map(xml -> getDocumentLength(xml, corpus.getMainAnnotatedField(), fieldToShow,
+                BlackLabApi.getBlackLabVersionIfKnown(config.get(Keys.BLS_URL_ON_SERVER)).orElseThrow()))
                 .getResult(Integer.MAX_VALUE);
         return new PaginationInfo(pageSize, documentLength, pageStart, pageEnd, hitStart);
+    }
+
+    private static Document parseXml(String xml) {
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newDefaultInstance();
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            var builder = factory.newDocumentBuilder();
+            builder.setErrorHandler(new DefaultHandler());
+            return builder.parse(new InputSource(new StringReader(xml)));
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Cannot parse XML", e);
+        }
+    }
+
+    static int getDocumentLength(String metadata, String mainField, Optional<String> field, Version version) {
+        try {
+            var document = XslTransformer.PROCESSOR.newDocumentBuilder().build(new DOMSource(parseXml(metadata)));
+            var xpath = XslTransformer.PROCESSOR.newXPathCompiler();
+            QName requested = new QName("requested");
+            QName main = new QName("main");
+            xpath.declareVariable(requested);
+            xpath.declareVariable(main);
+            String countElement = version == Version.V4 ? "tokenCount" : "tokens";
+            String legacyFallback = version == Version.V4 ? ", $doc/lengthInTokens" : "";
+            var selector = xpath.compile("""
+                    let $doc := /blacklabResponse/docInfo,
+                        $counts := $doc/tokenCounts/tokenCount[not(normalize-space(%1$s) = ('', 'null', '(null)'))]
+                    return ($counts[fieldName = $requested]/%1$s,
+                            $counts[fieldName = concat(substring-before(concat($main, '__'), '__'), '__', $requested)]/%1$s,
+                            $counts[fieldName = $main]/%1$s%2$s)[1]
+                    """.formatted(countElement, legacyFallback)).load();
+            selector.setContextItem(document);
+            selector.setVariable(requested, new XdmAtomicValue(field.orElse(mainField)));
+            selector.setVariable(main, new XdmAtomicValue(mainField));
+            return Integer.parseInt(selector.evaluateSingle().getStringValue().trim());
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Cannot decode document size", e);
+        }
     }
 }

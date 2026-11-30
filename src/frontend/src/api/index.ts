@@ -49,6 +49,8 @@ const endpoints = {
 };
 
 /** Initialize an endpoint. In a function because urls might be set asynchronously (such as from customjs). */
+function initEndpoint(which: 'blacklab', url: string, user: User|null, version: BlackLabApiVersion): void;
+function initEndpoint(which: 'cf' | 'gloss' | 'concept', url: string, user: User|null): void;
 function initEndpoint(which: keyof typeof endpoints, url: string, user: User|null, version?: BlackLabApiVersion) {
 	if (endpoints[which]) throw new Error(`Endpoint ${which} already initialized`);
 	const headers = {};
