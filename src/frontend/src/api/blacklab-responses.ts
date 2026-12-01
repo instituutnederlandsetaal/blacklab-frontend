@@ -2,14 +2,14 @@ import type * as BL from '@/types/blacklabtypes';
 import type { BlackLabApiVersion } from './blacklab-paths';
 
 // Where the API 4 payload already matches the frontend model, reuse that type.
-type ServerV4 = Omit<BL.BLServer, 'corpora'> & {
+export type ServerV4 = Omit<BL.BLServer, 'corpora'> & {
 	corpora?: Record<string, BL.BLIndex>;
 	indices?: Record<string, BL.BLIndex>;
 };
-type ServerV5 = Omit<BL.BLServer, 'corpora'> & { corpora: Record<string, IndexV5> };
+export type ServerV5 = Omit<BL.BLServer, 'corpora'> & { corpora: Record<string, IndexV5> };
 type CountV5 = { tokens: number; documents: number; docVersions?: number };
 type CustomDisplayV5 = { displayName?: string; description?: string };
-type IndexV5 = Omit<BL.BLIndex, 'displayName'|'description'|'tokenCount'|'documentCount'> & {
+export type IndexV5 = Omit<BL.BLIndex, 'displayName'|'description'|'tokenCount'|'documentCount'> & {
 	count: CountV5;
 	custom?: CustomDisplayV5;
 };
@@ -18,7 +18,7 @@ type AnnotationV5 = Omit<BL.BLAnnotation, 'description'|'displayName'|'uiType'|'
 	custom?: CustomDisplayV5 & { uiType?: string };
 	terms?: Record<string, number>;
 };
-type AnnotatedFieldV5 = {
+export type AnnotatedFieldV5 = {
 	fieldName: string;
 	hasContentStore: boolean;
 	isAnnotatedField: boolean;
@@ -33,7 +33,7 @@ type MetadataFieldV5 = Pick<BL.BLMetadataField, 'fieldName'|'type'|'analyzer'|'i
 	valueListComplete?: boolean;
 	custom?: Partial<Pick<BL.BLMetadataField, 'displayName'|'description'|'displayValues'|'uiType'|'unknownCondition'|'unknownValue'>>;
 };
-type CorpusV5 = Pick<BL.BLIndexMetadata, 'contentViewable'|'documentFormat'|'mainAnnotatedField'|'status'|'versionInfo'|'indexProgress'> & {
+export type CorpusV5 = Pick<BL.BLIndexMetadata, 'contentViewable'|'documentFormat'|'mainAnnotatedField'|'status'|'versionInfo'|'indexProgress'> & {
 	corpusName: string;
 	pidField?: string;
 	count: CountV5;
@@ -50,10 +50,10 @@ type DocInfoV5 = {
 	tokenCounts: { fieldName: string; tokens: number | null }[];
 	mayView: boolean;
 };
-type DocumentV5 = { docPid: string; docInfo: DocInfoV5 };
+export type DocumentV5 = { docPid: string; docInfo: DocInfoV5 };
 type SnippetV5 = { before?: BL.BLHitSnippetPart; match: BL.BLHitSnippetPart; after?: BL.BLHitSnippetPart };
 type HitInOtherFieldV5 = Omit<BL.BLHitInOtherField, keyof BL.BLHitSnippet> & SnippetV5;
-type HitV5 = HitInOtherFieldV5 & { docPid: string; otherFields?: Record<string, HitInOtherFieldV5> };
+export type HitV5 = HitInOtherFieldV5 & { docPid: string; otherFields?: Record<string, HitInOtherFieldV5> };
 type DocV5 = Omit<BL.BLDoc, 'docInfo'|'snippets'> & { docInfo: DocInfoV5; snippets?: SnippetV5[] };
 
 type ResultStatsV5 = {
@@ -78,10 +78,10 @@ type SummaryV5 = {
 		sample?: { seed: number; percentage: number } | { seed: number; size: number };
 	};
 };
-type HitsV5 =
+export type HitsV5 =
 	{ hits: HitV5[]; docInfos: Record<string, DocInfoV5>; summary: SummaryV5 } |
 	{ hitGroups: BL.BLHitGroupResult[]; summary: SummaryV5 };
-type DocsV5 =
+export type DocsV5 =
 	{ docs: DocV5[]; summary: SummaryV5 } |
 	{ docGroups: (Omit<BL.BLDocGroupResult, 'numberOfTokens'> & { tokens: number })[]; summary: SummaryV5 };
 
@@ -271,6 +271,7 @@ export const blacklabResponses = {
 	snippet: { 4: normalizeSnippetV4, 5: normalizeHitV5 },
 };
 
+/** Request a v4 or v5 payload and convert it to the shared frontend model. */
 export function readVersionedResponse<V4, V5, Result>(
 	version: BlackLabApiVersion,
 	request: <T>() => Promise<T>,

@@ -7,6 +7,7 @@ import {cachedRequest} from '@/utils/apiCache';
 import {createBlackLabPaths, type BlackLabApiVersion} from './blacklab-paths';
 import {blackLabApiVersion, configuredBlackLabVersion, discoverBlackLab} from './blacklab-version';
 import { blacklabResponses, readVersionedResponse } from './blacklab-responses';
+import type { ServerV4, ServerV5, IndexV5, CorpusV5, AnnotatedFieldV5, DocumentV5, HitsV5, DocsV5, HitV5 } from './blacklab-responses';
 
 import * as BLTypes from '@/types/blacklabtypes';
 import { ApiError, NormalizedIndex, NormalizedIndexBase } from '@/types/apptypes';
@@ -133,7 +134,7 @@ export const frontendPaths = {
  * Blacklab api
  */
 export const blacklab = {
-	getServerInfo: (requestParameters?: AxiosRequestConfig) => readVersionedResponse(
+	getServerInfo: (requestParameters?: AxiosRequestConfig) => readVersionedResponse<ServerV4, ServerV5, BLTypes.BLServer>(
 		blacklabVersion,
 		<T>() => endpoints.blacklab.get<T>(blacklabPaths.root(), blacklabVersion === 5 ? { custom: true } : undefined, requestParameters),
 		blacklabResponses.server
@@ -146,7 +147,7 @@ export const blacklab = {
 	getCorpora: (requestParameters?: AxiosRequestConfig) => blacklab.getServerInfo(requestParameters)
 		.then(r => Object.entries(r.corpora).map(([id, c]) => normalizeIndexBase(c, id))),
 
-	getCorpusStatus: (id: string, requestParameters?: AxiosRequestConfig) => readVersionedResponse(
+	getCorpusStatus: (id: string, requestParameters?: AxiosRequestConfig) => readVersionedResponse<BLTypes.BLIndex, IndexV5, BLTypes.BLIndex>(
 		blacklabVersion,
 		<T>() => endpoints.blacklab.get<T>(blacklabPaths.indexStatus(id), blacklabVersion === 5 ? { custom: true } : undefined, requestParameters),
 		blacklabResponses.index
@@ -155,7 +156,7 @@ export const blacklab = {
 	getCorpus: (id: string, requestParameters?: AxiosRequestConfig) => {
 		const url = blacklabPaths.index(id) + (blacklabVersion === 5 ? '?custom=true&listvalues=*' : '');
 		return Promise.all([
-			readVersionedResponse(
+			readVersionedResponse<BLTypes.BLIndexMetadata, CorpusV5, BLTypes.BLIndexMetadata>(
 				blacklabVersion,
 				<T>() => cachedRequest(`blacklab-index-${id}`, endpointRequest<T>(endpoints.blacklab, url, requestParameters)),
 				blacklabResponses.corpus
@@ -164,7 +165,7 @@ export const blacklab = {
 		]).then(([index, relations]) => normalizeIndex(index, relations));
 	},
 
-	getAnnotatedField: (corpusId: string, fieldName: string, requestParameters?: AxiosRequestConfig) => readVersionedResponse(
+	getAnnotatedField: (corpusId: string, fieldName: string, requestParameters?: AxiosRequestConfig) => readVersionedResponse<BLTypes.BLAnnotatedField, AnnotatedFieldV5, BLTypes.BLAnnotatedField>(
 		blacklabVersion,
 		<T>() => endpoints.blacklab.get<T>(blacklabPaths.field(corpusId, fieldName), blacklabVersion === 5 ? { custom: true } : undefined, requestParameters),
 		blacklabResponses.annotatedField
@@ -257,7 +258,7 @@ export const blacklab = {
 	deleteCorpus: (id: string) => endpoints.blacklab
 		.delete<BLTypes.BLResponse>(blacklabPaths.index(id)),
 
-	getDocumentInfo: (indexId: string, documentId: string, params: { query?: string; } = {}, requestParameters?: AxiosRequestConfig) => readVersionedResponse(
+	getDocumentInfo: (indexId: string, documentId: string, params: { query?: string; } = {}, requestParameters?: AxiosRequestConfig) => readVersionedResponse<BLTypes.BLDocument, DocumentV5, BLTypes.BLDocument>(
 		blacklabVersion,
 		<T>() => endpoints.blacklab.getOrPost<T>(blacklabPaths.docInfo(indexId, documentId), params, requestParameters),
 		blacklabResponses.document
@@ -289,7 +290,11 @@ export const blacklab = {
 		} else if (!isHitParams(params)) {
 			request = Promise.reject(new ApiError('Info', 'Cannot get hits without pattern.', 'No results', undefined));
 		} else {
-			request = readVersionedResponse(
+			request = readVersionedResponse<
+				BLTypes.BLHitResults | BLTypes.BLHitGroupResults,
+				HitsV5,
+				BLTypes.BLHitResults | BLTypes.BLHitGroupResults
+			>(
 				blacklabVersion,
 				<Response>() => endpoints.blacklab.getOrPost<Response>(blacklabPaths.hits(indexId), searchParameters(params), { ...requestParameters, cancelToken }),
 				blacklabResponses.hits
@@ -371,7 +376,11 @@ export const blacklab = {
 		if (!indexId) {
 			request = Promise.reject(new ApiError('Error', 'No index specified', 'Internal error', undefined));
 		} else {
-			request = readVersionedResponse(
+			request = readVersionedResponse<
+				BLTypes.BLDocResults | BLTypes.BLDocGroupResults,
+				DocsV5,
+				BLTypes.BLDocResults | BLTypes.BLDocGroupResults
+			>(
 				blacklabVersion,
 				<Response>() => endpoints.blacklab.getOrPost<Response>(blacklabPaths.docs(indexId), searchParameters(params), { ...requestParameters, cancelToken }),
 				blacklabResponses.docs
@@ -395,7 +404,7 @@ export const blacklab = {
 	 * @param requestParameters
 	 * @returns
 	 */
-	getSnippet: (indexId: string, docId: string, field: string|undefined, hitstart: number, hitend: number, context?: string|number, requestParameters?: AxiosRequestConfig) => readVersionedResponse(
+	getSnippet: (indexId: string, docId: string, field: string|undefined, hitstart: number, hitend: number, context?: string|number, requestParameters?: AxiosRequestConfig) => readVersionedResponse<BLTypes.BLHit, HitV5, BLTypes.BLHit>(
 		blacklabVersion,
 		<T>() => endpoints.blacklab.getOrPost<T>(blacklabPaths.snippet(indexId, docId), { hitstart, hitend, context, field }, requestParameters),
 		blacklabResponses.snippet
@@ -428,7 +437,7 @@ export function getAutocompleteFromUrl(url: string, prefix: string) {
  * API for blacklab-frontend's own webservice
  */
 export const frontend = {
-	getCorpus: () => readVersionedResponse(
+	getCorpus: () => readVersionedResponse<BLTypes.BLIndexMetadata, CorpusV5, BLTypes.BLIndexMetadata>(
 		blacklabVersion,
 		<T>() => cachedRequest(`corpus-info-${INDEX_ID}`, endpointRequest<T>(endpoints.cf, frontendPaths.indexInfo())),
 		blacklabResponses.corpus
