@@ -1,4 +1,4 @@
-import * as MarkdownIt from 'markdown-it';
+import type { MarkdownRenderer } from 'vitepress';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -17,7 +17,7 @@ export interface GithubLinkPluginOptions {
  * @returns 
  */
 export default function createGithubLinkPlugin(options: GithubLinkPluginOptions) {
-  return function githubLinkPlugin(md: MarkdownIt) {
+  return function githubLinkPlugin(md: MarkdownRenderer) {
     const defaultRender = md.renderer.rules.link_open || function(tokens, idx, options, env, self) {
       return self.renderToken(tokens, idx, options);
     };
