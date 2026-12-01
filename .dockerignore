@@ -33,6 +33,9 @@
 # Frontend build stuff
 **/node_modules/
 **/node/
+/src/frontend/dist/
+/src/frontend/npm.tar.gz
+/src/main/webapp/js/
 
 # Documentation site
 /docs/
