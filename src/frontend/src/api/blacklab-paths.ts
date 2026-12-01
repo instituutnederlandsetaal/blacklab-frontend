@@ -1,6 +1,8 @@
+import * as qs from 'qs';
+
 export type BlackLabApiVersion = 4 | 5;
 
-export function createBlackLabPaths(version: BlackLabApiVersion) {
+export function createBlackLabPaths(version: BlackLabApiVersion, baseUrl: string) {
 	const segment = encodeURIComponent;
 	const corpus = (id: string) => `${version === 5 ? 'corpora/' : ''}${segment(id)}/`;
 	const document = (id: string, pid: string) => `${corpus(id)}docs/${segment(pid)}`;
@@ -16,7 +18,8 @@ export function createBlackLabPaths(version: BlackLabApiVersion) {
 		formatContent: (id: string) => `input-formats/${segment(id)}/`,
 		formatXslt: (id: string) => `input-formats/${segment(id)}/xslt`,
 		docInfo: document,
-		documentContents: (id: string, pid: string) => `${document(id, pid)}/contents`,
+		documentContentsUrl: (id: string, pid: string, params: { wordstart?: number; wordend?: number; field?: string }) =>
+			`${baseUrl}${document(id, pid)}/contents?${qs.stringify({ api: version, ...params })}`,
 		hits: (id: string) => `${corpus(id)}hits/`,
 		hitsCsv: (id: string) => `${corpus(id)}hits-csv/`,
 		docs: (id: string) => `${corpus(id)}docs/`,

@@ -36,7 +36,7 @@ export async function awaitInit(settings: {
 	fallbackUsername: () => {
 		const api = configuredBlackLabVersion();
 		const request = api
-			? createEndpoint({ baseURL: BLS_URL }).get<BLFormats>(createBlackLabPaths(api).formats(), { api, outputformat: 'json' })
+			? createEndpoint({ baseURL: BLS_URL }).get<BLFormats>(createBlackLabPaths(api, BLS_URL).formats(), { api, outputformat: 'json' })
 			: discoverBlackLab(BLS_URL);
 		return request.then(response => response.user.id);
 	},

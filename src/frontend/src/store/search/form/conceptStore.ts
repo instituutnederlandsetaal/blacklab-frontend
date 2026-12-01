@@ -143,7 +143,7 @@ const actions = {
 
 	loadSettings: b.commit((state, payload: Settings) => {
 		state.settings = payload;
-		state.settings.blacklab_server = (state.settings.blacklab_server || BLS_URL).replace(/\/$/, '');
+		state.settings.blacklab_server = state.settings.blacklab_server ? state.settings.blacklab_server.replace(/\/$/, '') : BLS_URL.slice(0, -1);
 		state.settings.concept_server = state.settings.concept_server.replace(/\/$/, '');
 		initCustomApi('concept', state.settings.concept_server, null);
 

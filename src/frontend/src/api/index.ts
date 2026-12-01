@@ -64,7 +64,7 @@ function initEndpoint(which: keyof typeof endpoints, url: string, user: User|nul
 	}
 
 	endpoints[which] = createEndpoint({
-		baseURL: url.replace(/\/*$/, '/'),
+		baseURL: url,
 		paramsSerializer: params => qs.stringify(params),
 		headers,
 		params: version ? { api: version } : undefined,
@@ -72,11 +72,11 @@ function initEndpoint(which: keyof typeof endpoints, url: string, user: User|nul
 }
 
 export function initCustomApi(which: 'gloss' | 'concept', url: string, user: User|null) {
-	initEndpoint(which, url, user);
+	initEndpoint(which, `${url}/`, user);
 }
 
 let blacklabVersion: BlackLabApiVersion;
-let blacklabPaths: ReturnType<typeof createBlackLabPaths>;
+export let blacklabPaths: ReturnType<typeof createBlackLabPaths>;
 
 export async function initApi(user: User|null) {
 	try {
@@ -86,9 +86,9 @@ export async function initApi(user: User|null) {
 		const httpCode = error instanceof ApiError ? error.httpCode : undefined;
 		throw new ApiError('BlackLab version discovery failed', 'Unable to determine the BlackLab API version.', '', httpCode);
 	}
-	blacklabPaths = createBlackLabPaths(blacklabVersion);
+	blacklabPaths = createBlackLabPaths(blacklabVersion, BLS_URL);
 	initEndpoint('blacklab', BLS_URL, user, blacklabVersion);
-	initEndpoint('cf', CONTEXT_URL, user);
+	initEndpoint('cf', `${CONTEXT_URL}/`, user);
 }
 
 function searchParameters(params: BLTypes.BLSearchParameters) {
@@ -262,12 +262,6 @@ export const blacklab = {
 		<T>() => endpoints.blacklab.getOrPost<T>(blacklabPaths.docInfo(indexId, documentId), params, requestParameters),
 		blacklabResponses.document
 	),
-
-	getDocumentContentsUrl: (indexId: string, documentId: string, params: { wordstart?: number; wordend?: number; field?: string }) =>
-		endpoints.blacklab.getUri({
-			url: `${endpoints.blacklab.defaults.baseURL}${blacklabPaths.documentContents(indexId, documentId)}`,
-			params: { ...params, api: blacklabVersion },
-		}),
 
 	getRelations: (indexId: string, requestParameters?: AxiosRequestConfig) => cachedRequest(
 		`blacklab-relations-${indexId}`,

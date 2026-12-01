@@ -24,7 +24,7 @@ import { showStartupError } from '@/utils/startup-error';
 
 import '@/global.scss';
 import '@/article.scss';
-import { blacklab, initApi } from '@/api';
+import { blacklabPaths, initApi } from '@/api';
 import '@/utils/i18n';
 
 // Article-related functions.
@@ -84,7 +84,7 @@ $(document).ready(async () => {
 	RootStore.store.watch(store => ({debug: debug.debug, document: store.document}), ({debug, document}) => {
 		if (debug && document) {
 			// Add the debug tab
-			const rawDocumentUrl = blacklab.getDocumentContentsUrl(INDEX_ID, DOCUMENT_ID, {
+			const rawDocumentUrl = blacklabPaths.documentContentsUrl(INDEX_ID, DOCUMENT_ID, {
 				field: RootStore.getState().field ?? undefined,
 				wordstart: PAGE_START || undefined,
 				wordend: PAGE_END && PAGE_END !== DOCUMENT_LENGTH ? PAGE_END : undefined,
