@@ -16,16 +16,6 @@ import { UserManager, Log } from 'oidc-client-ts';
 //@ts-ignore
 if (process.env.NODE_ENV === 'development') Log.setLogger(console);
 
-/**
- * This function is meant to run on the main content pages, before other code.
- *
- * Mounts the LoginButton component on the '.username' element.
- * Initialize the login system, check if user is currently logged in, and start an automatic refresh of access tokens if they are.
- * Returns the user (if any).
- *
- * Alternatively, if a fallbackUsernameGetter is provided, it will use that to get the username. (For interop with other application-specific login systems.)
- */
-
 if (OIDC_AUTHORITY && OIDC_CLIENT_ID && OIDC_METADATA_URL) {
 	// loading doesn't apply for OIDC flow.
 	// Think about it: it would be weird to show loading status when the outcome is you're not logged in yet.

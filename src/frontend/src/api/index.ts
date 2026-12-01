@@ -5,7 +5,7 @@ import {createEndpoint} from '@/api/apiutils';
 import {normalizeIndex, normalizeFormat, normalizeIndexBase} from '@/utils/blacklabutils';
 import {cachedRequest} from '@/utils/apiCache';
 import {createBlackLabPaths, type BlackLabApiVersion} from './blacklab-paths';
-import {blackLabApiVersion, configuredBlackLabVersion, discoverBlackLab} from './blacklab-version';
+import {blackLabApiVersion, discoverBlackLab, type BlackLabInitContext} from './blacklab-version';
 import { blacklabResponses, readVersionedResponse } from './blacklab-responses';
 import type { ServerV4, ServerV5, IndexV5, CorpusV5, AnnotatedFieldV5, DocumentV5, HitsV5, DocsV5, HitV5 } from './blacklab-responses';
 
@@ -79,9 +79,9 @@ export function initCustomApi(which: 'gloss' | 'concept', url: string, user: Use
 let blacklabVersion: BlackLabApiVersion;
 export let blacklabPaths: ReturnType<typeof createBlackLabPaths>;
 
-export async function initApi(user: User|null) {
+export async function initApi({ user, version }: BlackLabInitContext) {
 	try {
-		blacklabVersion = configuredBlackLabVersion() ?? blackLabApiVersion((await discoverBlackLab(BLS_URL, user)).blacklabVersion);
+		blacklabVersion = version ?? blackLabApiVersion((await discoverBlackLab(BLS_URL, user)).blacklabVersion);
 	} catch (error) {
 		console.error('BlackLab API version discovery failed', error);
 		const httpCode = error instanceof ApiError ? error.httpCode : undefined;

@@ -2,12 +2,11 @@ import { User, UserManager, Log } from 'oidc-client-ts';
 import LoginButton from '@/components/LoginButton.vue';
 import type { BLFormats } from '@/types/blacklabtypes';
 import { createEndpoint } from '@/api/apiutils';
-import { configuredBlackLabVersion, discoverBlackLab } from '@/api/blacklab-version';
+import { blackLabApiVersion, discoverBlackLab, type BlackLabInitContext } from '@/api/blacklab-version';
 import { createBlackLabPaths } from '@/api/blacklab-paths';
 import { debugLogCat } from './debug';
 
 
-// Separate from loginsystem.ts to prevent circular dependency between LoginButton and loginsystem.
 //@ts-ignore
 if (process.env.NODE_ENV === 'development') Log.setLogger(console);
 
@@ -16,35 +15,13 @@ if (process.env.NODE_ENV === 'development') Log.setLogger(console);
  *
  * Mounts the LoginButton component on the '.username' element.
  * Initialize the login system, check if user is currently logged in, and start an automatic refresh of access tokens if they are.
- * Returns the user (if any).
- *
- * Alternatively, if a fallbackUsernameGetter is provided, it will use that to get the username. (For interop with other application-specific login systems.)
+ * Returns the context with the user and, when available, the BlackLab API version.
  */
-export async function awaitInit(settings: {
-	oidc: {
-		authority: string,
-		client_id: string,
-		metadataUrl: string,
-	},
-	fallbackUsername: () => Promise<string|null|undefined>,
-} = {
-	oidc: {
-		authority: OIDC_AUTHORITY || '',
-		client_id: OIDC_CLIENT_ID || '',
-		metadataUrl: OIDC_METADATA_URL || '',
-	},
-	fallbackUsername: () => {
-		const api = configuredBlackLabVersion();
-		const request = api
-			? createEndpoint({ baseURL: BLS_URL }).get<BLFormats>(createBlackLabPaths(api, BLS_URL).formats(), { api, outputformat: 'json' })
-			: discoverBlackLab(BLS_URL);
-		return request.then(response => response.user.id);
-	},
-}): Promise<User|null> {
+export async function awaitInit(context: Pick<BlackLabInitContext, 'version'>): Promise<BlackLabInitContext> {
 	const loginButton= new LoginButton();
 	loginButton.$mount('#username');
 
-	if (settings.oidc && settings.oidc.authority && settings.oidc.client_id && settings.oidc.metadataUrl) {
+	if (OIDC_AUTHORITY && OIDC_CLIENT_ID && OIDC_METADATA_URL) {
 		// loading doesn't apply for OIDC flow.
 		// Think about it: it would be weird to show loading status when the outcome is you're not logged in yet.
 		// And we don't know the outcome yet, so we can't show a loading status.
@@ -56,7 +33,9 @@ export async function awaitInit(settings: {
 			// prevent hitting timeouts while debugging. Don't set this ridiculously high, or the system breaks and timeout hits instantly.
 			// @ts-ignore
 			silentRequestTimeoutInSeconds: process.env.NODE_ENV === 'development' ? 300 : 10,
-			...settings.oidc
+			authority: OIDC_AUTHORITY,
+			client_id: OIDC_CLIENT_ID,
+			metadataUrl: OIDC_METADATA_URL,
 		});
 		let user: User | null | undefined | void = null;
 
@@ -87,13 +66,13 @@ export async function awaitInit(settings: {
 					try { user = await userManager.signinSilent(); }
 					catch { }
 				}
-			} catch (e) {
+			} catch {
 				// not logged in.
 			}
 		}
 
-		loginButton.$on('login', () => userManager?.signinRedirect({redirect_uri: window.location.href}));
-		loginButton.$on('logout', () => userManager?.signoutRedirect({post_logout_redirect_uri: window.location.href}));
+		loginButton.$on('login', () => userManager.signinRedirect({redirect_uri: window.location.href}));
+		loginButton.$on('logout', () => userManager.signoutRedirect({post_logout_redirect_uri: window.location.href}));
 		loginButton.$props.canLogin = true;
 		loginButton.$props.enabled = true;
 
@@ -101,18 +80,27 @@ export async function awaitInit(settings: {
 			userManager.startSilentRenew();
 			loginButton.$props.username = user.profile.preferred_username || user.profile.email || user.profile.sub;
 		}
-		return user || null; // normalize weird void type to null.
-	} else if (settings.fallbackUsername) {
-		// username provided by some other mechanism
-		// no user object, so we can just return 0 and do this async
-		settings
-		.fallbackUsername()
-		.then(username => {
-			loginButton.$props.username = username;
-			if (username) loginButton.$props.enabled = true;
-		})
-		.catch(e => console.error('Failed to get username from fallbackUsernameGetter', e));
-		return null;
+		return { ...context, user: user || null }; // normalize weird void type to null.
 	}
-	return null;
+
+	const setUsername = (username: string | null | undefined) => {
+		loginButton.$props.username = username;
+		if (username) loginButton.$props.enabled = true;
+	};
+	const reportError = (error: unknown) => console.error('Failed to get username from BlackLab', error);
+	if (context.version) {
+		const api = context.version;
+		createEndpoint({ baseURL: BLS_URL })
+			.get<BLFormats>(createBlackLabPaths(api, BLS_URL).formats(), { api, outputformat: 'json' })
+			.then(response => setUsername(response.user.id)).catch(reportError);
+	} else {
+		try {
+			const response = await discoverBlackLab(BLS_URL);
+			setUsername(response.user.id);
+			return { version: blackLabApiVersion(response.blacklabVersion), user: null };
+		} catch (error) {
+			reportError(error);
+		}
+	}
+	return { ...context, user: null };
 }

@@ -26,9 +26,9 @@ Vue.component('Debug', DebugComponent);
 
 
 $(document).ready(async () => {
-	const [user] = await Promise.all([loginSystem.awaitInit(), initI18n()]);
+	const [context] = await Promise.all([loginSystem.awaitInit({ version: BLACKLAB_API_VERSION }), initI18n()]);
 	try {
-		await initApi(user);
+		await initApi(context);
 	} catch (error) {
 		showStartupError(error);
 		return;
