@@ -11,7 +11,7 @@ import {i18n} from '@/utils/i18n';
 
 
 $(document).ready(async () => {
-	const context = await loginSystem.awaitInit({ version: BLACKLAB_API_VERSION });
+	const context = await loginSystem.awaitInit({ version: BLS_VERSION });
 	try {
 		await initApi(context);
 	} catch (error) {

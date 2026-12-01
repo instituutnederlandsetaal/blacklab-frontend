@@ -117,13 +117,17 @@ public class BlackLabApi {
 				.request(true));
 	}
 
-	enum Version {
+	public enum Version {
 		V4(4), V5(5);
 
 		private final int api;
 
 		Version(int api) {
 			this.api = api;
+		}
+
+		public int getApi() {
+			return api;
 		}
 
 		/** Parse the BlackLab server version (which is a maven version string like "4.0.0" or "5.1.2-SNAPSHOT") and return the corresponding whole number API version enum. */

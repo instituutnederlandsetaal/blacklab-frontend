@@ -146,7 +146,6 @@ public abstract class BaseResponse {
         // The config setting never ends in a slash, but in the past it did,
         // Preserve this as clientside js/user scripts might rely on this.
         model.put("BLS_URL_ON_CLIENT", globalCfg.get(Keys.BLS_URL_ON_CLIENT) + "/");
-        model.put("BLACKLAB_API_VERSION", BlackLabApi.getBlackLabVersionIfKnown(globalCfg.get(Keys.BLS_URL_ON_CLIENT)).orElse(null));
 
         // OIDC
         model.put("OIDC_AUTHORITY", globalCfg.get(Keys.OIDC_AUTHORITY));
@@ -189,6 +188,8 @@ public abstract class BaseResponse {
      * @param mimeType mime type to set
      */
     protected void displayTemplate(Template template, String mimeType) {
+        // Wait as long as possible to set the version; we dynamically discover it from the BlackLab server info and may not know it during initialization.
+        model.put("BLS_VERSION", BlackLabApi.getBlackLabVersionIfKnown(servlet.getGlobalConfig().get(Keys.BLS_URL_ON_SERVER)).map(BlackLabApi.Version::getApi).orElse(null));
         // Set the content headers for the response
         response.setCharacterEncoding(OUTPUT_ENCODING);
         response.setContentType(mimeType);

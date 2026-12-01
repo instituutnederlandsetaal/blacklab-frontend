@@ -17,7 +17,7 @@ import '@/utils/i18n';
 
 $(document).ready(async () => {
 	// we do this after render, so the user has something to look at while we're loading.
-	const context = await loginSystem.awaitInit({ version: BLACKLAB_API_VERSION }); // LOGIN SYSTEM
+	const context = await loginSystem.awaitInit({ version: BLS_VERSION }); // LOGIN SYSTEM
 	try {
 		await initApi(context);
 	} catch (error) {

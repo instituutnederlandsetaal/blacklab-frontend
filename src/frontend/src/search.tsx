@@ -155,7 +155,7 @@ $(document).ready(async () => {
 		async mounted() {
 			// we do this after render, so the user has something to look at while we're loading.
 			try {
-				const context = await loginSystem.awaitInit({ version: BLACKLAB_API_VERSION });
+				const context = await loginSystem.awaitInit({ version: BLS_VERSION });
 				await initApi(context);
 				await runHook('beforeStoreInit');
 				await RootStore.init();

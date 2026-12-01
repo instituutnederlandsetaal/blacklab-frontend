@@ -17,7 +17,7 @@ declare global {
 	/** Guaranteed to end in a slash. Does not contain the corpus id. */
 	const BLS_URL: string;
 	/** Set by the backend if known (shortcut), or null if not known yet. */
-	const BLACKLAB_API_VERSION: 4 | 5 | null;
+	const BLS_VERSION: 4 | 5 | null;
 
 	const PLAUSIBLE_DOMAIN: string|null;
 	const PLAUSIBLE_APIHOST: string|null;
