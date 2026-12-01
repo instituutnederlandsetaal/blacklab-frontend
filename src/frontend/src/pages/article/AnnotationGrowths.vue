@@ -4,12 +4,13 @@
 
 <script lang="ts">
 import Vue from 'vue';
-import * as Highcharts from 'highcharts';
+import Highcharts, { Chart } from './highcharts';
 
 import * as BLTypes from '@/types/blacklabtypes';
 import { stripIndent } from 'common-tags';
 
 export default Vue.extend({
+	components: { Highcharts: Chart },
 	props: {
 		snippet: Object as () => BLTypes.BLHitSnippet,
 		annotations: Array as () => Array<{
@@ -61,7 +62,7 @@ export default Vue.extend({
 				},
 				chart: {
 					animation: false,
-					zoomType: 'x'
+					zooming: { type: 'x' }
 				},
 				colors: (() => {
 					const colors = [];
@@ -69,7 +70,7 @@ export default Vue.extend({
 					const numColors = Math.min(20, this.annotations ? this.annotations.length : 1);
 
 					for(let i = 0; i < numColors; i += 1) {
-						colors.push((Highcharts as any).Color(base).brighten(-0.4 + i / ((numColors+1) * 0.7)).get());
+						colors.push(Highcharts.color(base).brighten(-0.4 + i / ((numColors+1) * 0.7)).get());
 					}
 					return colors;
 				})(),
@@ -95,7 +96,10 @@ export default Vue.extend({
 						</tr>
 					`,
 					footerFormat: '</tbody></table>',
-					followPointer: false
+					followPointer: false,
+					style: {
+						fontSize: '10px'
+					}
 				},
 				series: this.growth
 			};

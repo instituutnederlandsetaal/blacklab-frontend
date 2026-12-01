@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '26.13.1'
           cache: npm
           cache-dependency-path: docs/package-lock.json
       - run: python3 scripts/build_docs.py

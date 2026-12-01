@@ -28,6 +28,8 @@ module.exports = {
 			// Enable importing source files by their absolute path by prefixing with "@/"
 			// Note: this also requires typescript to be able to find the imports (though it doesn't use them other than for type checking), see tsconfig.json
 			"@": path.join(__dirname, "src"),
+			// monaco-worker-manager still imports the worker under Monaco's old package path.
+			'monaco-editor/esm/vs/editor/editor.worker.js$': 'monaco-editor/editor/editor.worker.js',
 			// Make import Vue from 'vue' import the version that includes the template compiler.
 			// Normally you don't need this, but we allow plugin components that may have to be compiled runtime.
 			// Hence we need this alias.
@@ -53,7 +55,6 @@ module.exports = {
 		}, {
 			test: /\.tsx$/,
 			use: [{
-				// required for jsx
 				loader: 'babel-loader'
 			}, {
 				loader: 'ts-loader',
@@ -123,9 +124,9 @@ module.exports = {
 		new ForkTsCheckerWebpackPlugin({
 			typescript: {
 				extensions: {
-					vue: true,
+					vue: { enabled: true, compiler: 'vue/compiler-sfc' },
 				},
-			  },
+			},
 		}),
 		new VueLoaderPlugin(),
 		new CircularDependencyPlugin({
@@ -147,7 +148,7 @@ module.exports = {
 			// },
 		}),
 	],
-	devtool: 'eval-source-map',
+	devtool: 'source-map',
 	// Sometimes we get false-positive errors when importing a typescript type definition from a file which itself imported it from a third file
 	// The cause for this is the "transpileOnly" setting in our ts-loader configuration above.
 	// What happens is a .ts file is passed to the ts-loader, which turns it into a .js file, removing all typescript syntax & annotations
@@ -164,10 +165,10 @@ module.exports = {
 	// We can safely ignore these warnings.
 	// We run a second typescript compiler in a separate thread that does do actual deep validation, so we will still get warnings for genuine typescript errors.
 	// (that process happens in the ForkTsCheckerWebpackPlugin we enabled above)
-	stats: {
-		warningsFilter: /export .* was not found in/
-	},
+	ignoreWarnings: [/export .* was not found in/],
 	devServer: {
+		// Tomcat serves static assets. Webpack serves the generated bundles.
+		static: false,
 		allowedHosts: "all",
 		headers: {
 			// allow fetching updates on port 8081 from site at port 8080
@@ -177,7 +178,7 @@ module.exports = {
 		// as serving them from a different port does not work
 		// So proxy the tomcat instance through webpack-dev-server so everything can run off port 8081 in the browser.
 		proxy: [{
-			context: ['/blacklab-frontend', '/blacklab-server'],
+			pathFilter: ['/blacklab-frontend', '/blacklab-server'],
 			target: 'http://127.0.0.1:8080',
 			secure: false
 		}]

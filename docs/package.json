@@ -6,11 +6,11 @@
     "start": "vitepress dev ."
   },
   "dependencies": {
-    "markdown-it": "14.1.1",
-    "sass-embedded": "1.97.3",
+    "markdown-it": "15.0.3",
+    "sass-embedded": "1.108.2",
     "vitepress": "1.6.4",
-    "vitepress-plugin-tabs": "0.7.3",
-    "vitepress-sidebar": "1.33.1",
-    "vue": "3.5.28"
+    "vitepress-plugin-tabs": "0.9.1",
+    "vitepress-sidebar": "1.41.0",
+    "vue": "3.5.46"
   }
 }

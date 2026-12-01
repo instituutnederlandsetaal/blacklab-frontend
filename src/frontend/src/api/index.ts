@@ -66,7 +66,7 @@ function initEndpoint(which: keyof typeof endpoints, url: string, user: User|nul
 
 	endpoints[which] = createEndpoint({
 		baseURL: url,
-		paramsSerializer: params => qs.stringify(params),
+		paramsSerializer: { serialize: params => qs.stringify(params) },
 		headers,
 		params: version ? { api: version } : undefined,
 	});
@@ -241,9 +241,9 @@ export const blacklab = {
 					...(requestParameters || {}).headers,
 					'Content-Type': 'multipart/form-data',
 				},
-				onUploadProgress: (event: ProgressEvent) => {
-					if (onProgress) {
-						onProgress(event.loaded / event.total * 100);
+				onUploadProgress: ({ loaded, total }) => {
+					if (onProgress && total) {
+						onProgress(loaded / total * 100);
 					}
 				},
 				cancelToken: cancelToken.token

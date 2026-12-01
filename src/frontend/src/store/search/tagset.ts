@@ -76,7 +76,7 @@ const init = async () => {
 			url: state.url!,
 			...cacheConfig,
 			// Remove comment-lines in the returned json. (that's not strictly allowed by JSON, but we chose to support it)
-			transformResponse: [(r: string) => r.replace(/\/\/.*[\r\n]+/g, '')].concat(Axios.defaults.transformResponse!)
+			transformResponse: [(r: string) => r.replace(/\/\/.*[\r\n]+/g, ''), ...[Axios.defaults.transformResponse ?? []].flat()]
 		})
 	)
 	.then(tagset => {

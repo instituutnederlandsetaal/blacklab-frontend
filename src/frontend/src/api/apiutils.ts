@@ -36,7 +36,7 @@ export function delayError(e: AxiosError): Promise<AxiosResponse<never>> {
  * For use with axios. Always returns a rejected promise containing the error.
  */
 export async function handleError(error: AxiosError): Promise<never> {
-	if (!error.config) { // is a cancelled request, message containing details
+	if (axios.isCancel(error)) {
 		return Promise.reject(new ApiError('Request cancelled', `Request was cancelled: ${error}`, '', undefined)); // TODO some logic depends on the exact title to filter out cancelled requests
 	}
 
@@ -44,9 +44,9 @@ export async function handleError(error: AxiosError): Promise<never> {
 	if (!response) {
 		let url: string;
 		try {
-			url = new URL(error.config.url || '', new URL(error.config.baseURL || '').toString()).toString();
+			url = new URL(error.config?.url || '', new URL(error.config?.baseURL || '').toString()).toString();
 		} catch (e) {
-			url = [error.config.baseURL || '', error.config.url].join('');
+			url = [error.config?.baseURL, error.config?.url].join('');
 		}
 
 		return Promise.reject(new ApiError(
@@ -58,7 +58,7 @@ export async function handleError(error: AxiosError): Promise<never> {
 	}
 
 	// Something else is going on, assume it's a blacklab-server error
-	const contentType: string = (response.headers['content-type'] || '');
+	const contentType = String(response.headers['content-type'] ?? '');
 	if (isBLError(response.data)) {
 		return Promise.reject(new ApiError(
 			response.data.error.code,
@@ -110,7 +110,7 @@ export async function handleError(error: AxiosError): Promise<never> {
 	} else {
 		return Promise.reject(new ApiError(
 			`Server returned an unexpected error at: ${response.config.url}`,
-			response.data,
+			typeof response.data === 'string' ? response.data : JSON.stringify(response.data) ?? '',
 			response.statusText,
 			response.status
 		));
@@ -125,6 +125,7 @@ export function createEndpoint(options: AxiosRequestConfig) {
 
 	return {
 		...endpoint,
+		request: endpoint.request,
 		get<T>(url: string, queryParams?: Record<string, string|number|boolean|Record<string, any>>, config?: AxiosRequestConfig) {
 			let qp: Record<string, string|number|boolean|Record<string, any>> = {};
 			if (queryParams) {

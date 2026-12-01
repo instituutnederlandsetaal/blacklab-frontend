@@ -23,7 +23,7 @@ jobs:
           cache: maven
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '26.13.1'
           cache: npm
           cache-dependency-path: src/frontend/package-lock.json
       - name: Build release artifacts

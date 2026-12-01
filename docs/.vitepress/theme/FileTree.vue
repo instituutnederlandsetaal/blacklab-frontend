@@ -1,7 +1,7 @@
 <script lang="ts">
 // --- Imports ---
 import { defineComponent, h, VNode, VNodeArrayChildren, VNodeChild, VNodeNormalizedChildren } from "vue";
-import * as markdownit from 'markdown-it';
+import markdownit from 'markdown-it';
 
 // --- Types ---
 type Line = {
@@ -109,8 +109,7 @@ function renderConnectorAndName(line: Line): VNodeChild {
 function renderComment(line: Line): VNodeChild {
   let comment = '\u00A0'; // non-breaking space
   if (line.comment) {
-    // @ts-expect-error markdown-it is not a nice looking module
-    const mdParser = markdownit.default();
+    const mdParser = markdownit();
     comment = mdParser.renderInline('<--- ' + line.comment);
   }
   return h('div', {

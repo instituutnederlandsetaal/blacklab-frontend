@@ -135,11 +135,11 @@ export function cachedRequest<T>(
 			// New data received - cache was stale or missing
 			// Use server ETag if provided, otherwise compute from response data
 			const serverEtag = response.headers['etag'];
-			const newEtag = serverEtag || computeFallbackEtag(response.data);
+			const newEtag = typeof serverEtag === 'string' && serverEtag ? serverEtag : computeFallbackEtag(response.data);
 			
 			// Never persist a response the server marked private or no-store.
 			if (useLocalStorageCache) {
-				const cacheControl = (response.headers['cache-control'] || '').toLowerCase();
+				const cacheControl = String(response.headers['cache-control'] ?? '').toLowerCase();
 				if (/\b(no-store|private)\b/.test(cacheControl)) {
 					cacheStore.clear(key);
 					validationQueue.complete(key, isFromStorage && cached !== null);

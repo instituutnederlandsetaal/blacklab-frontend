@@ -1,5 +1,5 @@
 // Only DOM polyfills here.
-// Javascript polyfills are automatically included by babel (preset-env)
+// Babel includes JavaScript polyfills through babel-plugin-polyfill-corejs3.
 
 // from:https://github.com/jserz/js_piece/blob/master/DOM/ChildNode/remove()/remove().md
 ([Element.prototype, CharacterData.prototype, DocumentType.prototype])

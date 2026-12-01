@@ -238,7 +238,7 @@ export default Vue.extend({
 			try {
 				const r = await Axios.get(this.urlParams!.file, {
 					responseType: 'blob',
-					onDownloadProgress: (event: ProgressEvent) => {
+					onDownloadProgress: event => {
 						if (!event.total) {
 							this.progress = 100;
 							this.action = `Downloading... (${Math.floor(event.loaded / 1_048_576).toLocaleString()}MB)`
@@ -250,7 +250,7 @@ export default Vue.extend({
 					}
 				})
 
-				const filename = r.headers["content-disposition"]?.split('filename=')[1]?.split(';')[0] ?? this.urlParams!.file
+				const filename = String(r.headers['content-disposition'] ?? '').split('filename=')[1]?.split(';')[0] ?? this.urlParams!.file;
 				file = new File([new Blob([r.data])], filename);
 
 			} catch (e) {

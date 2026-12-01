@@ -1,6 +1,6 @@
 import {fromEvent, asyncScheduler, merge} from 'rxjs';
 import { map, filter, distinctUntilChanged, throttleTime, elementAt } from 'rxjs/operators';
-import Popper, { PopperOptions } from 'popper.js';
+import { createPopper, type Instance, type Options } from '@popperjs/core';
 
 import '@/modules/expandable-tooltips.scss';
 
@@ -57,11 +57,11 @@ export default function init(_config: Config) {
 			.join(', '),
 
 		popperOptions: {
-			removeOnDestroy: true,
 			placement: 'top',
-			modifiers: {
-				preventOverflow: {
-					boundariesElement: 'viewport',
+			modifiers: [{
+				name: 'preventOverflow',
+				options: {
+					rootBoundary: 'viewport',
 					padding: {
 						top: 100,
 						bottom: 25,
@@ -69,11 +69,11 @@ export default function init(_config: Config) {
 						right: 25
 					}
 				}
-			}
-		} as PopperOptions,
+			}]
+		} satisfies Partial<Options>,
 
 		// state
-		activeTooltip: null as null|InstanceType<typeof Popper>,
+		activeTooltip: null as null|{ reference: HTMLElement; tooltip: HTMLElement; popper: Instance },
 		explicitlyOpened: false,
 	};
 
@@ -96,8 +96,9 @@ export default function init(_config: Config) {
 	activeTooltippable$.subscribe(({element, eventType}) => {
 		const destroyExistingTooltip = !settings.explicitlyOpened || (settings.explicitlyOpened && eventType === 'click');
 		if (settings.activeTooltip && destroyExistingTooltip) {
-			(settings.activeTooltip?.reference as HTMLElement)?.classList.toggle('tooltip-open', false);
-			settings.activeTooltip.destroy();
+			settings.activeTooltip.reference.classList.remove('tooltip-open');
+			settings.activeTooltip.popper.destroy();
+			settings.activeTooltip.tooltip.remove();
 			settings.activeTooltip = null;
 			settings.explicitlyOpened = false;
 		}
@@ -108,7 +109,7 @@ export default function init(_config: Config) {
 
 		settings.activeTooltip = createNewTooltip(element);
 		settings.explicitlyOpened = eventType === 'click';
-		(settings.activeTooltip?.reference as HTMLElement)?.classList.toggle('tooltip-open', true);
+		settings.activeTooltip?.reference.classList.add('tooltip-open');
 	});
 
 	function createNewTooltip(element: HTMLElement|null) {
@@ -135,14 +136,14 @@ export default function init(_config: Config) {
 
 				submit.preventDefault();
 				submit.stopPropagation();
-				settings.activeTooltip!.scheduleUpdate();
+				settings.activeTooltip?.popper.update();
 				settings.explicitlyOpened = true;
 			}, { once:true });
 		}
 		tooltip.addEventListener('click', () => settings.explicitlyOpened = true, { once: true });
 
 		document.body.appendChild(tooltip);
-		return new Popper(element, tooltip, settings.popperOptions);
+		return { reference: element, tooltip, popper: createPopper(element, tooltip, settings.popperOptions) };
 	}
 }
 
