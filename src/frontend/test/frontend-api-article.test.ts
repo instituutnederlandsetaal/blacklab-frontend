@@ -36,3 +36,12 @@ test('sends the displayed and searched fields for parallel contents', async () =
 	await expect(request).resolves.toBe('<article>Document</article>');
 });
 // @vitest-environment jsdom
+
+test('loads tagset JSON containing comment lines', async () => {
+	const http = createMockHttp();
+	const api = createFrontendApi({ baseUrl: '/frontend', user: null, axiosOptions: { adapter: http.adapter } });
+	const request = api.getTagset('BaB');
+	const sent = await http.nextRequest();
+	sent.respond('{\n// comment\n"values": {}\n}');
+	await expect(request).resolves.toEqual({ values: {} });
+});

@@ -83,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import type * as monaco from 'monaco-editor/editor';
 import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue';
 
 import type { NormalizedFormat } from '@/types/apptypes';
@@ -124,7 +124,7 @@ const formatTypes: Option[] = [
 ];
 const editorOptions: monaco.editor.IStandaloneEditorConstructionOptions = {
 	automaticLayout: true,
-	minimap: { autohide: true },
+	minimap: { autohide: 'mouseover' },
 };
 const fullFormatName = computed(() => `${formatName.value || 'my-custom-format'}.blf.${formatLanguage.value}`);
 const formatOptions = computed<Options>(() => [

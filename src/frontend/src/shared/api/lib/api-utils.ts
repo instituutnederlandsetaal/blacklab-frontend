@@ -75,16 +75,16 @@ export async function handleError(error: AxiosError): Promise<never> {
 	if (!response) {
 		let url: string;
 		try {
-			url = new URL(error.config.url || '', new URL(error.config.baseURL || '').toString()).toString();
+			url = new URL(error.config?.url || '', new URL(error.config?.baseURL || '').toString()).toString();
 		} catch {
-			url = [error.config.baseURL || '', error.config.url].join('');
+			url = [error.config?.baseURL || '', error.config?.url].join('');
 		}
 
 		return Promise.reject(new ApiError(error.message, 'Could not connect to server at ' + url, 'Server Offline', undefined));
 	}
 
 	// Something else is going on, assume it's a blacklab-server error
-	const contentType: string = response.headers['content-type'] || '';
+	const contentType = String(response.headers['content-type'] || '');
 	if (isBLError(response.data)) {
 		const diagnostics = [response.data.error.code, response.data.error.message, response.data.error.stackTrace ? `Stack Trace:\n${response.data.error.stackTrace}` : undefined]
 			.filter(Boolean)

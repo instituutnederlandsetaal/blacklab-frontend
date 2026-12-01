@@ -16,7 +16,7 @@ export function createMockHttp() {
 		new Promise((resolve, reject) => {
 			const request: HttpRequest = {
 				config,
-				query: new URLSearchParams(config.paramsSerializer?.(config.params) ?? config.params),
+				query: new URLSearchParams((typeof config.paramsSerializer === 'function' ? config.paramsSerializer(config.params) : config.paramsSerializer?.serialize?.(config.params)) ?? config.params),
 				get cancelled() {
 					return !!config.cancelToken?.reason;
 				},

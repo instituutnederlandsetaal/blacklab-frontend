@@ -35,14 +35,9 @@
 </template>
 
 <script lang="ts">
-import * as Highcharts from 'highcharts';
-import HighchartsBoost from 'highcharts/modules/boost';
-import HighchartsExportingData from 'highcharts/modules/export-data';
-import HighchartsExporting from 'highcharts/modules/exporting';
-
-HighchartsExporting(Highcharts);
-HighchartsExportingData(Highcharts);
-HighchartsBoost(Highcharts);
+import 'highcharts/modules/exporting';
+import 'highcharts/modules/export-data';
+import 'highcharts/modules/boost';
 </script>
 
 <script setup lang="ts">

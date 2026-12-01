@@ -40,7 +40,7 @@ export const createFrontendApi = (settings: EndpointSettings): FrontendApi => {
 				.getCancelable<Tagset | undefined>(frontendPaths.tagset(indexId), undefined, {
 					...requestParameters,
 					// Remove comment-lines in the returned json. (that's not strictly allowed by JSON, but we chose to support it)
-					transformResponse: [(r: string) => r.replace(/\/\/.*[\r\n]+/g, '')].concat(axios.defaults.transformResponse!),
+					transformResponse: [(r: string) => r.replace(/\/\/.*[\r\n]+/g, ''), ...[axios.defaults.transformResponse].flat().filter(t => t != null)],
 				})
 				.catch((e: ApiError) => {
 					// tagset isn't required, so if not found return undefined.

@@ -1,18 +1,22 @@
-import 'monaco-editor/esm/vs/editor/contrib/bracketMatching/browser/bracketMatching.js';
-import 'monaco-editor/esm/vs/editor/contrib/clipboard/browser/clipboard.js';
-import 'monaco-editor/esm/vs/editor/contrib/comment/browser/comment.js';
-import 'monaco-editor/esm/vs/editor/contrib/find/browser/findController.js';
-import 'monaco-editor/esm/vs/editor/contrib/folding/browser/folding.js';
-import 'monaco-editor/esm/vs/editor/contrib/hover/browser/hover.js';
-import 'monaco-editor/esm/vs/editor/contrib/multicursor/browser/multicursor.js';
-import 'monaco-editor/esm/vs/editor/contrib/suggest/browser/suggestController.js';
-import 'monaco-editor/esm/vs/language/json/monaco.contribution.js';
-import 'monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution.js';
+// Register services before JSON mode loads additional Monaco editor contributions.
+import 'monaco-editor/editor/common/services/treeViewsDndService';
+import 'monaco-editor/editor/contrib/codelens/browser/codelensCache';
+import 'monaco-editor/features/bracketMatching/register';
+import 'monaco-editor/features/clipboard/register';
+import 'monaco-editor/features/comment/register';
+import 'monaco-editor/features/find/register';
+import 'monaco-editor/features/folding/register';
+import 'monaco-editor/features/hover/register';
+import 'monaco-editor/features/multicursor/register';
+import 'monaco-editor/features/suggest/register';
+import 'monaco-editor/languages/features/json/register';
+import 'monaco-editor/languages/definitions/yaml/register';
 
 import blfSchema from '@assets/blf-schema.json';
-import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js';
-import editorWorkerUrl from 'monaco-editor/esm/vs/editor/editor.worker.js?worker&url';
-import jsonWorkerUrl from 'monaco-editor/esm/vs/language/json/json.worker.js?worker&url';
+import * as monaco from 'monaco-editor/editor';
+import editorWorkerUrl from 'monaco-editor/editor/editor.worker.js?worker&url';
+import jsonWorkerUrl from 'monaco-editor/languages/features/json/json.worker.js?worker&url';
+import { jsonDefaults } from 'monaco-editor/languages/features/json/register';
 import { configureMonacoYaml, type JSONSchema } from 'monaco-yaml';
 
 import yamlWorkerUrl from './monacoYaml.worker?worker&url';
@@ -47,17 +51,32 @@ window.MonacoEnvironment = monacoEnvironment;
 const schema = blfSchema as unknown as JSONSchema;
 const schemaUri = 'inmemory://blacklab/schemas/blf-schema.json';
 
-configureMonacoYaml(monaco, {
-	schemas: [
-		{
-			fileMatch: ['**/*.blf.yaml'],
-			schema,
-			uri: schemaUri,
+configureMonacoYaml(
+	{
+		...monaco,
+		editor: {
+			...monaco.editor,
+			createWebWorker<T extends object>(options: unknown) {
+				const { createData } = options as { createData: unknown };
+				const worker = createWorker(yamlWorkerUrl);
+				worker.postMessage(null);
+				worker.postMessage(createData);
+				return monaco.editor.createWebWorker<T>({ worker });
+			},
 		},
-	],
-});
+	},
+	{
+		schemas: [
+			{
+				fileMatch: ['**/*.blf.yaml'],
+				schema,
+				uri: schemaUri,
+			},
+		],
+	},
+);
 
-monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
+jsonDefaults.setDiagnosticsOptions({
 	allowComments: true,
 	schemas: [
 		{

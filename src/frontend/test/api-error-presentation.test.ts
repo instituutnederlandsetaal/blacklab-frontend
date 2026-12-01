@@ -16,6 +16,12 @@ function responseError(data: unknown, contentType: string) {
 }
 
 describe('API error presentation', () => {
+	test('reports network errors without request configuration', async () => {
+		const error = await handleError({ message: 'Network Error' } as never).catch(value => value as ApiError);
+		expect(error).toBeInstanceOf(ApiError);
+		expect(error.message).toContain('Could not connect');
+	});
+
 	test('reports malformed JSON without exposing the raw response as the user-facing message', async () => {
 		const raw = `{"hitGroups":[{"score":NaN}],"padding":"${'x'.repeat(5000)}"}`;
 

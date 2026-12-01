@@ -65,12 +65,12 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.14.0</version>
+        <version>3.16.0</version>
       </plugin>
       <plugin>
         <groupId>io.github.git-commit-id</groupId>
         <artifactId>git-commit-id-maven-plugin</artifactId>
-        <version>9.0.2</version>
+        <version>10.0.1</version>
         <executions>
           <execution>
             <id>get-the-git-infos</id>
@@ -90,7 +90,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-war-plugin</artifactId>
-        <version>3.4.0</version>
+        <version>3.5.1</version>
         <configuration>
           <webResources>
             <resource>
@@ -104,7 +104,7 @@
       <plugin>
         <groupId>com.github.eirslett</groupId>
         <artifactId>frontend-maven-plugin</artifactId>
-        <version>1.15.1</version>
+        <version>2.0.2</version>
         <configuration>
           <workingDirectory>src/frontend</workingDirectory>
         </configuration>
@@ -117,29 +117,19 @@
               <goal>install-node-and-npm</goal>
             </goals>
             <configuration>
-              <nodeVersion>v24.19.0</nodeVersion>
-              <npmVersion>12.0.2</npmVersion>
+              <nodeVersion>v26.13.1</nodeVersion>
+              <npmVersion>12.2.3</npmVersion>
             </configuration>
           </execution>
           <execution>
             <?m2e ignore?>
-            <id>npm install</id>
+            <id>npm ci</id>
             <goals>
               <goal>npm</goal>
             </goals>
             <configuration>
               <!-- dependencies include WAR build tools; devDependencies are for tests and interactive development. -->
-              <arguments>install --omit=dev --no-audit --no-fund</arguments>
-            </configuration>
-          </execution>
-          <execution>
-            <?m2e ignore?>
-            <id>npm rebuild</id>
-            <goals>
-              <goal>npm</goal>
-            </goals>
-            <configuration>
-              <arguments>rebuild --force</arguments>
+              <arguments>ci --omit=dev --no-audit --no-fund</arguments>
             </configuration>
           </execution>
           <execution>
@@ -197,7 +187,7 @@
     <dependency>
       <groupId>net.sf.saxon</groupId>
       <artifactId>Saxon-HE</artifactId>
-      <version>12.8</version>
+      <version>13.1</version>
     </dependency>
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>

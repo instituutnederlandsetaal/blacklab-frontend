@@ -1,4 +1,4 @@
-import type { AxiosRequestConfig } from 'axios';
+import { AxiosHeaders, type AxiosRequestConfig } from 'axios';
 import cloneDeep from 'clone-deep';
 
 import {
@@ -142,7 +142,7 @@ export const createBlackLabApi = async (settings: Omit<BlackLabApiSettings, 'map
 			{
 				...requestParameters,
 				params: requestParams instanceof URLSearchParams ? new URLSearchParams(requestParams) : cloneDeep(requestParams),
-				headers: { ...requestParameters?.headers, Accept: 'text/csv' },
+				headers: { ...(requestParameters?.headers instanceof AxiosHeaders ? requestParameters.headers.toJSON() : requestParameters?.headers), Accept: 'text/csv' },
 				responseType: 'blob',
 				transformResponse: data => new Blob([data], { type: 'text/plain;charset=utf-8' }),
 			},
@@ -220,7 +220,7 @@ export const createBlackLabApi = async (settings: Omit<BlackLabApiSettings, 'map
 				{
 					...requestParameters,
 					headers: {
-						...(requestParameters || {}).headers,
+						...(requestParameters?.headers instanceof AxiosHeaders ? requestParameters.headers.toJSON() : requestParameters?.headers),
 						'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
 					},
 				},
@@ -236,7 +236,7 @@ export const createBlackLabApi = async (settings: Omit<BlackLabApiSettings, 'map
 			endpoint.postCancelable<BLResponse>(paths.root(), new URLSearchParams({ name: id, display: displayName, format }), {
 				...requestParameters,
 				headers: {
-					...(requestParameters || {}).headers,
+					...(requestParameters?.headers instanceof AxiosHeaders ? requestParameters.headers.toJSON() : requestParameters?.headers),
 					'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
 				},
 			}),
@@ -248,12 +248,9 @@ export const createBlackLabApi = async (settings: Omit<BlackLabApiSettings, 'map
 
 			return endpoint.postCancelable<BLResponse>(paths.documentUpload(indexId), formData, {
 				...requestParameters,
-				headers: {
-					...(requestParameters || {}).headers,
-					'Content-Type': 'multipart/form-data',
-				},
-				onUploadProgress: (event: ProgressEvent) => {
-					onProgress?.((event.loaded / event.total) * 100);
+				headers: { ...(requestParameters?.headers instanceof AxiosHeaders ? requestParameters.headers.toJSON() : requestParameters?.headers), 'Content-Type': 'multipart/form-data' },
+				onUploadProgress: event => {
+					if (event.total) onProgress?.((event.loaded / event.total) * 100);
 				},
 			});
 		},

@@ -93,6 +93,7 @@ const createConfigAsync: UserConfigFnPromise = async ({ command }) => {
 		plugins,
 		resolve: {
 			alias: [
+				{ find: 'monaco-editor/esm/vs/editor/editor.worker.js', replacement: 'monaco-editor/editor/editor.worker.js' },
 				// CommonJS consumers use the same runtime; the compiler remains an explicit lazy import.
 				{ find: /^vue$/, replacement: 'vue/dist/vue.runtime.esm-bundler.js' },
 				// allow importing from 'src' using '@/...' instead of relative paths
@@ -103,7 +104,7 @@ const createConfigAsync: UserConfigFnPromise = async ({ command }) => {
 			dedupe: ['vue', 'vuex', 'jquery'],
 		},
 		optimizeDeps: {
-			include: ['jquery', 'bootstrap', 'monaco-yaml/yaml.worker.js'],
+			include: ['jquery', 'bootstrap', 'monaco-yaml/yaml.worker.js', 'monaco-editor/editor/common/services/treeViewsDndService', 'monaco-editor/editor/contrib/codelens/browser/codelensCache'],
 		},
 		define: {
 			__VUE_PROD_DEVTOOLS__: false, // can enable for debugging prod builds, but larger bundle size
