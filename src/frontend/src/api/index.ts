@@ -20,6 +20,7 @@ import { User } from 'oidc-client-ts';
 const RELATIONS_LIMITVALUES = 1000;
 
 type API = ReturnType<typeof createEndpoint>;
+type EndpointAuth = Pick<BlackLabInitContext, 'user'>;
 
 /** Let the endpoint own its request configuration; the cache adds only cache-specific options. */
 function endpointRequest<T>(endpoint: API, url: string, overrides: AxiosRequestConfig = {}) {
@@ -50,46 +51,40 @@ const endpoints = {
 };
 
 /** Initialize an endpoint. In a function because urls might be set asynchronously (such as from customjs). */
-function initEndpoint(which: 'blacklab', url: string, user: User|null, version: BlackLabApiVersion): void;
-function initEndpoint(which: 'cf' | 'gloss' | 'concept', url: string, user: User|null): void;
-function initEndpoint(which: keyof typeof endpoints, url: string, user: User|null, version?: BlackLabApiVersion) {
+function initEndpoint(which: 'blacklab', url: string, auth: EndpointAuth, version: BlackLabApiVersion): void;
+function initEndpoint(which: 'cf' | 'gloss' | 'concept', url: string, auth: EndpointAuth): void;
+function initEndpoint(which: keyof typeof endpoints, url: string, auth: EndpointAuth, version?: BlackLabApiVersion) {
 	if (endpoints[which]) throw new Error(`Endpoint ${which} already initialized`);
-	const headers = {};
-	if (user) {
-		// Authorization header must be re-created on each request, as the token might have changed
-		// So wrap in a getter
-		Object.defineProperty(headers, 'Authorization', {
-			get() { return `Bearer ${user.access_token}`; },
-			enumerable: true,
-		});
-	}
-
-	endpoints[which] = createEndpoint({
+	const endpoint = createEndpoint({
 		baseURL: url,
 		paramsSerializer: { serialize: params => qs.stringify(params) },
-		headers,
 		params: version ? { api: version } : undefined,
 	});
+	endpoint.interceptors.request.use(config => {
+		if (auth.user) config.headers.set('Authorization', `Bearer ${auth.user.access_token}`, false);
+		return config;
+	});
+	endpoints[which] = endpoint;
 }
 
 export function initCustomApi(which: 'gloss' | 'concept', url: string, user: User|null) {
-	initEndpoint(which, `${url}/`, user);
+	initEndpoint(which, `${url}/`, { user });
 }
 
 let blacklabVersion: BlackLabApiVersion;
 export let blacklabPaths: ReturnType<typeof createBlackLabPaths>;
 
-export async function initApi({ user, version }: BlackLabInitContext) {
+export async function initApi(context: BlackLabInitContext) {
 	try {
-		blacklabVersion = version ?? blackLabApiVersion((await discoverBlackLab(BLS_URL, user)).blacklabVersion);
+		blacklabVersion = context.version ?? blackLabApiVersion((await discoverBlackLab(BLS_URL, context.user)).blacklabVersion);
 	} catch (error) {
 		console.error('BlackLab API version discovery failed', error);
 		const httpCode = error instanceof ApiError ? error.httpCode : undefined;
 		throw new ApiError('BlackLab version discovery failed', 'Unable to determine the BlackLab API version.', '', httpCode);
 	}
 	blacklabPaths = createBlackLabPaths(blacklabVersion, BLS_URL);
-	initEndpoint('blacklab', BLS_URL, user, blacklabVersion);
-	initEndpoint('cf', `${CONTEXT_URL}/`, user);
+	initEndpoint('blacklab', BLS_URL, context, blacklabVersion);
+	initEndpoint('cf', `${CONTEXT_URL}/`, context);
 }
 
 function searchParameters(params: BLTypes.BLSearchParameters) {

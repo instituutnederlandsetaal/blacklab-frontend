@@ -76,11 +76,14 @@ export async function awaitInit(context: Pick<BlackLabInitContext, 'version'>): 
 		loginButton.$props.canLogin = true;
 		loginButton.$props.enabled = true;
 
+		const session: BlackLabInitContext = { ...context, user: user || null };
+		userManager.events.addUserLoaded(renewed => { session.user = renewed; });
+		userManager.events.addUserUnloaded(() => { session.user = null; });
 		if (user) {
 			userManager.startSilentRenew();
 			loginButton.$props.username = user.profile.preferred_username || user.profile.email || user.profile.sub;
 		}
-		return { ...context, user: user || null }; // normalize weird void type to null.
+		return session;
 	}
 
 	const setUsername = (username: string | null | undefined) => {
