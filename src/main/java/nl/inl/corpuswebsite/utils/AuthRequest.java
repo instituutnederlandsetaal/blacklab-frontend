@@ -183,9 +183,9 @@ class URLBuilder<T extends URLBuilder<T>> {
                 for (Entry<String, String> header: headers.entrySet()) {
                     connection.addRequestProperty(header.getKey(), header.getValue());
                 }
-                if (cookies != null) {
-                    connection.addRequestProperty("Cookie", cookies.entrySet().stream().map(c -> c.getKey() + "=" + c.getValue()).collect(Collectors.joining(";")));
-                }
+            }
+            if (cookies != null) {
+                connection.addRequestProperty("Cookie", cookies.entrySet().stream().map(c -> c.getKey() + "=" + c.getValue()).collect(Collectors.joining("; ")));
             }
 
             connection.connect();
