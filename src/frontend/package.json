@@ -48,7 +48,6 @@
   "dependencies": {
     "@popperjs/core": "^2.11.8",
     "axios": "^1.21.1",
-    "blacklab-frontend": "file:",
     "bootstrap": "^3.4.1",
     "clone-deep": "^4.0.1",
     "common-tags": "^1.8.0",
