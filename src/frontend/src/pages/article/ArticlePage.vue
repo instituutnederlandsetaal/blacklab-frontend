@@ -96,7 +96,7 @@ export default Vue.extend({
 			} : null;
 		},
 
-		isEnabled(): boolean { return !!(this.getStatistics || this.distributionData || this.growthData); },
+		isEnabled(): boolean { return DOCUMENT_LENGTH >= 0 && !!(this.getStatistics || this.distributionData || this.growthData); },
 		isLoading(): boolean { return this.request != null; }
 	},
 	methods: {
@@ -106,7 +106,7 @@ export default Vue.extend({
 			}
 
 			const annotatedFieldName = RootStore.getState().field || undefined;
-			this.request = blacklab.getSnippet(RootStore.getState().indexId, RootStore.getState().docId, annotatedFieldName, 0, this.document!.docInfo.lengthInTokens, 0)
+			this.request = blacklab.getSnippet(RootStore.getState().indexId, RootStore.getState().docId, annotatedFieldName, 0, DOCUMENT_LENGTH, 0)
 			.then(snippet => this.snippet = snippet)
 			.catch(error => this.error = error)
 			.finally(() => this.request = null);

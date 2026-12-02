@@ -16,11 +16,9 @@ export default Vue.extend({
 	data: () => ({
 		request: null as null|Promise<BLTypes.BLAnnotatedField>,
 		fieldDisplayName: '',
-		lengthTokens: 0,
 		error: null as null|AppTypes.ApiError,
 	}),
 	computed: {
-		document: RootStore.get.document,
 		field(): string|null { return RootStore.getState().field; },
 	},
 	watch: {
@@ -28,9 +26,6 @@ export default Vue.extend({
 			immediate: true,
 			handler() {
 				if (!this.field) return;
-				// Find the display name and content length for the current annotated field.
-				// Content length can be found in the document info
-				this.lengthTokens = this.document?.docInfo.tokenCounts?.find(t => t.fieldName === this.field)?.tokenCount ?? -1;
 				this.fieldDisplayName = this.$tAnnotatedFieldDisplayName({id: this.field});
 
 				// The display name either comes from i18n, or from BlackLab.
@@ -46,7 +41,7 @@ export default Vue.extend({
 		fieldDisplayName() {
 			if (this.fieldDisplayName) {
 				document.getElementById('parallel-version')!.innerText = ` (${this.fieldDisplayName})`;
-				document.getElementById('docLengthTokens')!.innerText = `${this.lengthTokens}`;
+				document.getElementById('docLengthTokens')!.innerText = DOCUMENT_LENGTH >= 0 ? String(DOCUMENT_LENGTH) : '';
 				const contentTitle = document.getElementById('content-title')
 				if (contentTitle)
 					contentTitle.innerHTML = document.getElementById('meta-title')?.innerHTML ?? '??'

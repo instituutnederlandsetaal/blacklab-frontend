@@ -157,7 +157,7 @@ public class ArticleUtil {
     ) {
         // Metadata required for pagination (need to know document length)
         Result<String, QueryException> metadata = docMetadata.or(() -> getDocumentMetadata(corpus, config, docId));
-        PaginationInfo pagination = getPaginationInfo(corpus, request, metadata);
+        PaginationInfo pagination = getPaginationInfo(corpus, corpusMetadata, request, metadata);
         Result<String, QueryException> contents = getDocumentContent(corpus, config, docId, pagination);
 
         return transformDocument(corpus, corpusMetadata, config, contents, metadata);
@@ -195,6 +195,7 @@ public class ArticleUtil {
     public Result<String, QueryException> transformMetadata(CorpusConfig corpus, WebsiteConfig corpusConfig, GlobalConfig config, Result<String, QueryException> metadata) {
         return metadata.flatMap(md ->
             servlet.getStylesheet(corpus,"meta",request, response)
+            .tap(trans -> trans.addParameter("documentLength", PaginationInfo.getDocumentLength(md, corpus.getMainAnnotatedField(), getParameter("field", request))))
             .tap(trans -> this.addStandardXsltParameters(trans, config, corpusConfig, null))
             .mapWithErrorHandling(trans -> trans.transform(md))
             .mapError(e -> new QueryException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error transforming metadata: " + e.getMessage()))
@@ -216,12 +217,12 @@ public class ArticleUtil {
         });
     }
 
-    public static PaginationInfo getPaginationInfo(WebsiteConfig corpusConfig, HttpServletRequest request, Result<String, QueryException> documentMetadata) {
+    public static PaginationInfo getPaginationInfo(WebsiteConfig corpusConfig, CorpusConfig corpus, HttpServletRequest request, Result<String, QueryException> documentMetadata) {
         Optional<Integer> pageSize = corpusConfig.getPageSize();
         Optional<Integer> pageStart = getIntParameter("wordstart", request);
         Optional<Integer> pageEnd = getIntParameter("wordend", request);
         Optional<Integer> hitStart = getIntParameter("findhit", request);
-        Optional<String>  fieldToShow = getParameter("field", request);
-        return new PaginationInfo(pageSize, documentMetadata, pageStart, pageEnd, hitStart, fieldToShow);
+        Optional<String> fieldToShow = getParameter("field", request);
+        return new PaginationInfo(pageSize, documentMetadata, pageStart, pageEnd, hitStart, corpus.getMainAnnotatedField(), fieldToShow);
     }
 }

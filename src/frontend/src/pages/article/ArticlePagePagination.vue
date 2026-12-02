@@ -206,7 +206,10 @@ export default Vue.extend({
 		const tryHighlightFromHitStart = () => {
 			// Extract the info we need and fix up the url. Pagination parameters may be missing.
 			const findHit: number = Number(new URI().search(true).findhit);
-			window.history.replaceState(undefined, '', new URI().removeSearch('findhit').setSearch('wordstart', PAGE_START).setSearch('wordend', PAGE_END).toString());
+			const url = new URI().removeSearch('findhit');
+			if (DOCUMENT_LENGTH >= 0) url.setSearch('wordstart', PAGE_START).setSearch('wordend', PAGE_END);
+			else url.removeSearch('wordstart').removeSearch('wordend');
+			window.history.replaceState(undefined, '', url.toString());
 
 			if (!this.hits || isNaN(findHit) || findHit < 0) {
 				debugLogCat('article', `Invalid findhit in URL: ${findHit}`);

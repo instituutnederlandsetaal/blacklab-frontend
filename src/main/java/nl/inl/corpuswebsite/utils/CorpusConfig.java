@@ -34,6 +34,8 @@ public class CorpusConfig {
     private final Optional<String> corpusDataFormat;
 
     private final String listValues;
+
+    private final String mainAnnotatedField;
     
     public CorpusConfig(String corpusId, String configAsXml, String configAsJson)
             throws SAXException, IOException, ParserConfigurationException, XPathExpressionException, SaxonApiException {
@@ -43,6 +45,7 @@ public class CorpusConfig {
         XPathCompiler xp = proc.newXPathCompiler();
 
         this.corpusId = corpusId;
+        this.mainAnnotatedField = xp.evaluate("string(/blacklabResponse/mainAnnotatedField)", doc).itemAt(0).getStringValue();
         this.jsonUnescaped = configAsJson;
         this.displayName = xp.evaluate("/blacklabResponse/displayName", doc).stream().findFirst().map(XdmItem::getStringValue).or(() -> Optional.of(corpusId));
         this.corpusDataFormat = xp.evaluate("//documentFormat", doc).stream().findFirst().map(XdmItem::getStringValue);
@@ -87,6 +90,10 @@ public class CorpusConfig {
     /* TEI, FoLiA, etc */
     public Optional<String> getCorpusDataFormat() {
         return corpusDataFormat;
+    }
+
+    public String getMainAnnotatedField() {
+        return mainAnnotatedField;
     }
 
     public String getListValues() {

@@ -2,6 +2,8 @@
 <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema">
 	<xsl:output encoding="utf-8" method="html" omit-xml-declaration="yes" />
 	
+	<xsl:param name="documentLength" as="xs:integer?"/>
+
 	<!-- ignore illegal HTML characters (prevent breaking output entirely when a single character is somehow broken) -->
 	<xsl:template match="text()">
 		<xsl:value-of select="replace(., '[&#x007F;-&#x009F;]', ' ')"/>
@@ -48,7 +50,7 @@
 						</xsl:for-each>
 					</xsl:otherwise>
 				</xsl:choose>
-				<tr><td>Document length (tokens)</td><td id="docLengthTokens"><xsl:value-of select="lengthInTokens"/></td></tr>
+				<tr><td>Document length (tokens)</td><td id="docLengthTokens"><xsl:value-of select="($documentLength, lengthInTokens[. castable as xs:integer])[1][. &gt;= 0]"/></td></tr>
 			</tbody>
 		</table>
 	</xsl:template>
