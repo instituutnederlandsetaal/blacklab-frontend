@@ -46,10 +46,7 @@ export function createEndpoint(p: EndpointSettings): Endpoint {
 
 	endpoint.interceptors.request.use(config => {
 		const user = toValue(p.user);
-		if (user && user.access_token)
-			config.headers = Object.assign(config.headers ?? {}, {
-				Authorization: `Bearer ${user.access_token}`,
-			});
+		if (user?.access_token) config.headers.set('Authorization', `Bearer ${user.access_token}`, false);
 		return config;
 	});
 

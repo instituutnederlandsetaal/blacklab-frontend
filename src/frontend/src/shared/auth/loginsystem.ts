@@ -1,6 +1,6 @@
 import type { User } from 'oidc-client-ts';
 import { Log, UserManager } from 'oidc-client-ts';
-import { ref, type App, type ObjectPlugin } from 'vue';
+import { computed, ref, shallowRef, type App, type ObjectPlugin, type Ref } from 'vue';
 
 import type { BLFormats, BLServer } from '@/types/blacklabtypes';
 
@@ -25,7 +25,7 @@ export type LoginSystemConfig = OidcLoginSystemConfig | BlackLabLoginSystemConfi
 
 type LoginSystem = {
 	userManager: UserManager | null;
-	user: User | null;
+	user: Ref<User | null>;
 	username: string | null;
 	/** The BlackLab implementation version, if we've contacted the server during user negotiation */
 	blacklabVersion: string | null;
@@ -107,9 +107,15 @@ export async function createLoginSystem(config: LoginSystemConfig) {
 	if (import.meta.env.MODE === 'development') Log.setLogger(console);
 
 	const userManager = config.mode === 'oidc' ? createUserManager(config) : null;
-	const user = userManager ? await completeOidcLogin(userManager) : null;
+	const user = shallowRef(userManager ? await completeOidcLogin(userManager) : null);
+	userManager?.events.addUserLoaded(renewed => {
+		user.value = renewed;
+	});
+	userManager?.events.addUserUnloaded(() => {
+		user.value = null;
+	});
 	const blacklabLogin = config.mode === 'blacklab' ? await getBlackLabLoginData(config) : null;
-	const username = blacklabLogin?.username ?? ref(user?.profile.preferred_username || user?.profile.email || user?.profile.sub || null);
+	const username = blacklabLogin?.username ?? computed(() => user.value?.profile.preferred_username || user.value?.profile.email || user.value?.profile.sub || null);
 
 	const context: LoginSystem & ObjectPlugin = {
 		userManager,
