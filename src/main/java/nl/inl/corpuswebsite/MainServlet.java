@@ -7,7 +7,6 @@
 package nl.inl.corpuswebsite;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,6 +15,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -34,7 +34,6 @@ import org.apache.velocity.Template;
 import org.apache.velocity.app.Velocity;
 
 import net.sf.saxon.s9api.SaxonApiException;
-import nl.inl.corpuswebsite.response.AboutResponse;
 import nl.inl.corpuswebsite.response.ApiResponse;
 import nl.inl.corpuswebsite.response.ArticleResponse;
 import nl.inl.corpuswebsite.response.ConfigResponse;
@@ -42,7 +41,6 @@ import nl.inl.corpuswebsite.response.ConfigWizardResponse;
 import nl.inl.corpuswebsite.response.CorporaDataResponse;
 import nl.inl.corpuswebsite.response.CorporaResponse;
 import nl.inl.corpuswebsite.response.ErrorResponse;
-import nl.inl.corpuswebsite.response.HelpResponse;
 import nl.inl.corpuswebsite.response.IncludePageResponse;
 import nl.inl.corpuswebsite.response.OidcCallbackResponse;
 import nl.inl.corpuswebsite.response.RemoteIndexResponse;
@@ -89,10 +87,19 @@ public class MainServlet extends HttpServlet {
      */
     private static final Map<String, Result<XslTransformer, SaxonApiException>> articleTransformers = new HashMap<>();
 
-    /**
-     * The response classes for our URI patterns
-     */
-    private static final Map<String, Class<? extends BaseResponse>> responses = new HashMap<>();
+    private static final Map<String, Supplier<BaseResponse>> responses = Map.ofEntries(
+            Map.entry(DEFAULT_PAGE, CorporaResponse::new),
+            Map.entry("about", () -> new IncludePageResponse("about")),
+            Map.entry("help", () -> new IncludePageResponse("help")),
+            Map.entry("pages", () -> new IncludePageResponse("pages")),
+            Map.entry("search", SearchResponse::new),
+            Map.entry("docs", ArticleResponse::new),
+            Map.entry("static", CorporaDataResponse::new),
+            Map.entry("upload", RemoteIndexResponse::new),
+            Map.entry("config", ConfigResponse::new),
+            Map.entry("configwizard", ConfigWizardResponse::new),
+            Map.entry("api", ApiResponse::new),
+            Map.entry("callback", OidcCallbackResponse::new));
 
     private GlobalConfig config;
 
@@ -106,21 +113,6 @@ public class MainServlet extends HttpServlet {
             startVelocity(ctx);
 
             XslTransformer.setUseCache(this.useCache(null));
-
-            // Map responses, the majority of these can be served for a specific corpus, or as a general autosearch page
-            // E.G. the AboutResponse is mapped to /<root>/<corpus>/about and /<root>/about
-            responses.put(DEFAULT_PAGE, CorporaResponse.class);
-            responses.put("about", AboutResponse.class);
-            responses.put("help", HelpResponse.class);
-            responses.put("pages", IncludePageResponse.class);
-            responses.put("search", SearchResponse.class);
-            responses.put("docs", ArticleResponse.class);
-            responses.put("static", CorporaDataResponse.class);
-            responses.put("upload", RemoteIndexResponse.class);
-            responses.put("config", ConfigResponse.class);
-            responses.put("configwizard", ConfigWizardResponse.class);
-            responses.put("api", ApiResponse.class);
-            responses.put("callback", OidcCallbackResponse.class);
         } catch (ServletException e) {
             throw e;
         } catch (Exception e) {
@@ -267,15 +259,9 @@ public class MainServlet extends HttpServlet {
         }
 
         /*
-         * Map in the following way:
-         * when the full uri contains at least 2 parts after the root (such as <root>/some_corpus/search)
-         * treat the first of those parts as the corpus, the second as the response to send,
-         * and everything after that as arguments to build the response.
-         * When only one part is present (such as <root>/help) treat the first part as the response to send.
-         * When nothing is present, serve the default page.
-         *
-         * This does mean that pages outside the context of a corpus cannot have arguments in the form of extra parts in the URI
-         * For instance <root>/help/searching would try to serve the nonexistant "searching" response in the context of the corpus "help"
+         * A registered route can appear first (/pages/credits) or after the corpus ID
+         * (/my-corpus/pages/credits). Pass the remaining segments to the response.
+         * A corpus ID alone redirects to search, and the empty path serves the default page.
          */
         // First strip out any leading items like "/" and our root
         // (use the actual contextpath here, since we're already behind any proxy.
@@ -286,20 +272,20 @@ public class MainServlet extends HttpServlet {
             .map(s -> URLDecoder.decode(s, StandardCharsets.UTF_8))
             .collect(Collectors.toList());
 
-        Class<? extends BaseResponse> responseClass;
+        Supplier<BaseResponse> responseFactory;
         String corpus;
         List<String> pathParameters;
 
         if (pathParts.isEmpty()) {
             // don't have any path. E.g. /blacklab-frontend
-            responseClass = responses.get(DEFAULT_PAGE);
+            responseFactory = responses.get(DEFAULT_PAGE);
             corpus = null;
             pathParameters = new ArrayList<>();
         } else {
             String part1 = pathParts.remove(0);
             if (responses.containsKey(part1)) {
                 // matched a page directly. E.g. /blacklab-frontend/help
-                responseClass = responses.get(part1);
+                responseFactory = responses.get(part1);
                 corpus = null;
                 pathParameters = new ArrayList<>(pathParts);
             } else if (pathParts.isEmpty()) {
@@ -312,14 +298,14 @@ public class MainServlet extends HttpServlet {
                 // Didn't match a page, and there's more parts. This is a corpus, the second part is the page. E.g. /blacklab-frontend/corpus/search
                 corpus = part1;
                 String pageOrCorpus = pathParts.remove(0);
-                responseClass = responses.getOrDefault(pageOrCorpus, ErrorResponse.class);
+                responseFactory = responses.getOrDefault(pageOrCorpus, ErrorResponse::new);
                 pathParameters = new ArrayList<>(pathParts);
             }
         }
 
         try {
             try {
-                BaseResponse br = responseClass.getConstructor().newInstance();
+                BaseResponse br = responseFactory.get();
                 if (br.isCorpusRequired() && (corpus == null || corpus.isBlank())) {
                     response.sendError(HttpServletResponse.SC_NOT_FOUND);
                     return;
@@ -365,31 +351,22 @@ public class MainServlet extends HttpServlet {
         return this.useCache(request) ? getCachedResult(articleTransformers, key, gen) : gen.apply(key);
     }
 
-    public Optional<File> getProjectFile(Optional<String> corpus, String file) {
+    public Optional<File> getProjectFile(Optional<String> corpus, String... files) {
         return CorpusFileUtil.getProjectFile(
                 config.get(Keys.CORPUS_CONFIG_DIR),
                 corpus,
                 Optional.ofNullable(config.get(Keys.DEFAULT_CORPUS_CONFIG)),
-                Optional.of(file));
+                files);
     }
 
-    public InputStream getHelpPage(Optional<String> corpus) {
-        return Result.from(getProjectFile(corpus, "help.inc"))
-                .mapWithErrorHandling(FileInputStream::new)
-                .getOrThrow(IllegalStateException::new); // this file always exists (at least the fallback in our own jar)
+    public Optional<File> getPageFile(Optional<String> corpus, String name) {
+        if (!CorpusFileUtil.isPathSegment(name)) return Optional.empty();
+        // Only Help and About existed at the root before pages/ was introduced.
+        return name.equals("help") || name.equals("about")
+                ? getProjectFile(corpus, "pages/" + name + ".inc", name + ".inc")
+                : getProjectFile(corpus, "pages/" + name + ".inc");
     }
 
-    public InputStream getAboutPage(Optional<String> corpus) {
-        return Result.from(getProjectFile(corpus, "about.inc"))
-                .mapWithErrorHandling(FileInputStream::new)
-                .getOrThrow(IllegalStateException::new); // this file always exists (at least the fallback in our own jar)
-    }
-
-    public InputStream getNamedPage(String pageName, Optional<String> corpus) {
-        return Result.from(getProjectFile(corpus, "static/pages/"  + pageName + ".inc"))
-                .mapWithErrorHandling(FileInputStream::new)
-                .getOrThrow(IllegalStateException::new); // this file always exists (at least the fallback in our own jar)
-    }
     /**
      * Check whether caching of things is enabled.
      * @param request if supplied, check if the request contains authentication parameters (according to AUTH_SOURCE_NAME and AUTH_SOURCE_TYPE), and return false if it does.

@@ -10,7 +10,7 @@ Metadata transformation is always available, regardless of the document format.
 
 
 ::: details File location
-<FileTree hl=6,7>
+<FileTree hl=8,9>
 <!-- @include: ../example_customization_folder_layout.txt -->
 </FileTree>
 :::

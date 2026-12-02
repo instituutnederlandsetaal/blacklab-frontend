@@ -1,57 +1,32 @@
 package nl.inl.corpuswebsite.response;
 
+import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-
-import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.exception.ExceptionUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.exception.ExceptionUtils;
+import java.nio.file.Files;
 
 import jakarta.servlet.http.HttpServletResponse;
 import nl.inl.corpuswebsite.BaseResponse;
-import nl.inl.corpuswebsite.utils.ArticleUtil;
-import nl.inl.corpuswebsite.utils.CorpusConfig;
-import nl.inl.corpuswebsite.utils.GlobalConfig;
-import nl.inl.corpuswebsite.utils.PaginationInfo;
-import nl.inl.corpuswebsite.utils.QueryException;
-import nl.inl.corpuswebsite.utils.Result;
 import nl.inl.corpuswebsite.utils.ReturnToClientException;
-import nl.inl.corpuswebsite.utils.WebsiteConfig;
-import nl.inl.corpuswebsite.BaseResponse;
 
-/** Show the about page. */
+/** Render a custom page or one of the built-in Help and About pages. */
 public class IncludePageResponse extends BaseResponse {
-
-    public IncludePageResponse() {
-        super("pages", false);
-    }
-
-    private String getPageName() {
-        if (pathParameters.size() != 1) {
-            throw new ReturnToClientException(
-                    HttpServletResponse.SC_BAD_REQUEST,
-                    "Invalid document page name format " + StringUtils.join(pathParameters, '/') + " - should just be a single string, with any contained slashes encoded."
-            );
-        }
-
-        String pageName = pathParameters.get(0);
-        if (pageName == null || pageName.isEmpty()) {
-            throw new ReturnToClientException(HttpServletResponse.SC_NOT_FOUND);
-        }
-        return pageName;
+    public IncludePageResponse(String route) {
+        super(route, false);
     }
 
     @Override
-    protected void completeRequest() {
-	String pageName = getPageName();
-        try (InputStream is = servlet.getNamedPage(pageName, corpus)) {
-            model.put("content", new String(is.readAllBytes(), StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+    protected void completeRequest() throws IOException {
+        String pageName = name;
+        if ("pages".equals(name)) {
+            if (pathParameters.size() != 1) {
+                throw new ReturnToClientException(HttpServletResponse.SC_BAD_REQUEST, "Expected a single page name.");
+            }
+            pageName = pathParameters.get(0);
         }
 
+        File file = servlet.getPageFile(corpus, pageName)
+                .orElseThrow(() -> new ReturnToClientException(HttpServletResponse.SC_NOT_FOUND));
+        model.put("content", Files.readString(file.toPath()));
         displayHtmlTemplate(servlet.getTemplate("contentpage"));
     }
 }

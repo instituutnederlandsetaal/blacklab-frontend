@@ -1,7 +1,7 @@
 # Localization files
 
 ::: details Location
-<FileTree hl=9-11>
+<FileTree hl=11-13>
 <!-- @include: ../example_customization_folder_layout.txt -->
 </FileTree>
 :::
