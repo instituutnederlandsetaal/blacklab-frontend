@@ -20,8 +20,7 @@ public class PaginationInfo {
             Optional<Integer> requestedPageEnd,
             Optional<Integer> hitStart
     ) {
-        if (documentLength < 0) throw new IllegalArgumentException("Negative document size");
-        if (pageSize <= 0 || documentLength == 0) {
+        if (pageSize <= 0 || documentLength <= 0) {
             this.blacklabPageStart = Optional.empty();
             this.blacklabPageEnd = Optional.empty();
             return;

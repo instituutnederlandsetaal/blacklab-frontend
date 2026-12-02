@@ -47,12 +47,25 @@ export function createArticleResources(blacklab: BlackLabApi, frontend: Frontend
 		const { indexId, docId } = toValue(inputs);
 		return indexId != null && docId != null ? { indexId, docId } : undefined;
 	});
-	const metadata = articleRequest(
+	const rawMetadata = articleRequest(
 		() => documentId.value,
 		async ({ indexId, docId }, run) => {
 			const [json, html] = await Promise.all([run.wait(blacklab.getDocumentInfo(indexId, docId)), run.wait(frontend.getDocumentMetadata(indexId, docId))]);
-			return { json, html: parseHtml(html) };
+			return { json, html };
 		},
+	);
+	const documentLength = computed(() => {
+		const doc = rawMetadata.value.value;
+		const { mainField, field } = toValue(inputs);
+		return doc && getDocumentLength(doc.json.docInfo, mainField, field);
+	});
+	const metadata = computed(() =>
+		Loadable.map(rawMetadata.value, ({ json, html }) => {
+			const element = parseHtml(html);
+			const count = element.querySelector('#docLengthTokens');
+			if (count) count.textContent = documentLength.value?.toString() ?? '';
+			return { json, html: element };
+		}),
 	);
 	const hits = articleRequest(
 		() => {
@@ -70,11 +83,11 @@ export function createArticleResources(blacklab: BlackLabApi, frontend: Frontend
 
 	const pagination = computed(() => {
 		const optionalHits = hits.value.isEmpty() ? Loadable.Loaded(undefined) : hits.value;
-		return Loadable.map(combine([metadata.value, optionalHits] as const), ([doc, ranges]) => {
+		return Loadable.map(combine([metadata.value, optionalHits] as const), ([, ranges]) => {
 			const input = toValue(inputs);
-			const length = getDocumentLength(doc.json.docInfo, input.mainField, input.field) ?? 0;
-			const findhit = input.findhit != null && input.findhit >= 0 && input.findhit < length ? getValidfindhit(input.findhit, ranges) : undefined;
-			return { ...getArticlePagination({ ...input, findhit }, length), findhit };
+			const length = documentLength.value;
+			const findhit = input.findhit != null && input.findhit >= 0 && (length == null || input.findhit < length) ? getValidfindhit(input.findhit, ranges) : undefined;
+			return { ...getArticlePagination({ ...input, pageSize: length == null ? null : input.pageSize, findhit }, length ?? 0), lengthKnown: length != null, findhit };
 		});
 	});
 	const contentsRequest = articleRequest(
@@ -127,7 +140,7 @@ export function createArticleResources(blacklab: BlackLabApi, frontend: Frontend
 		() => {
 			const page = pagination.value.value;
 			const doc = documentId.value;
-			if (!toValue(statisticsEnabled) || !page || !doc) return;
+			if (!toValue(statisticsEnabled) || !page?.lengthKnown || !doc) return;
 			return { ...doc, field: toValue(inputs).field, start: page.wordstart, end: page.wordend };
 		},
 		({ indexId, docId, field, start, end }) => getDocumentSnippet(blacklab, indexId, docId, field, start, end),

@@ -54,7 +54,7 @@
 						</xsl:for-each>
 					</xsl:otherwise>
 				</xsl:choose>
-				<tr><td>Document length (tokens)</td><td id="docLengthTokens"><xsl:value-of select="(lengthInTokens, tokenCounts/tokenCount[fieldName=$mainAnnotatedField]/(tokens | tokenCount))[1]"/></td></tr>
+				<tr><td>Document length (tokens)</td><td id="docLengthTokens"><xsl:value-of select="(lengthInTokens, tokenCounts/tokenCount[fieldName=$mainAnnotatedField]/(tokens | tokenCount))[. castable as xs:integer][1]"/></td></tr>
 			</tbody>
 		</table>
 	</xsl:template>

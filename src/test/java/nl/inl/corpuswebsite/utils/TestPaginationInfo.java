@@ -50,6 +50,7 @@ public class TestPaginationInfo {
         for (Integer size : new Integer[] { null, 0, -100 })
             assertBounds(page(269, size, 100, 200, 250), null, null);
         assertBounds(page(0, 100, 100, 200, 0), null, null);
+        assertBounds(page(-1, 100, 100, 200, 5), null, null);
     }
 
     @Test

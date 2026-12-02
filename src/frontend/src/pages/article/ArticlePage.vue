@@ -73,6 +73,7 @@
 				<h4 v-if="!statisticsEnabled" class="text-muted text-center">
 					<em>{{ $t('article.statistics.notConfigured') }}</em>
 				</h4>
+				<p v-else-if="validPaginationInfo.isLoaded() && validPaginationInfo.value.lengthKnown === false" class="text-muted text-center">The token count for this field is unavailable.</p>
 				<Spinner v-else-if="statistics.isLoading()" center size="60px" />
 				<div v-else-if="statistics.isError()" class="text-center">
 					<h3 class="text-danger">

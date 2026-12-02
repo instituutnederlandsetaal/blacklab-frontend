@@ -40,7 +40,15 @@ public class TestDocumentInfo {
         assertEquals(269, document.getLength(Optional.empty()));
         assertEquals(269, document.getLength(Optional.of(MAIN)));
         assertEquals(269, document.getLength(Optional.of("nl_1939")));
-        assertThrows(IllegalArgumentException.class, () -> document.getLength(Optional.of("contents__en_1611")));
+        assertEquals(-1, document.getLength(Optional.of("contents__en_1611")));
+    }
+
+    @Test
+    public void ignoresMissingCountsWhenReadingOtherFields() throws Exception {
+        DocumentInfo doc = document("<tokenCounts>" + count("translation", 4, "tokens") +
+                "<tokenCount><fieldName>" + MAIN + "</fieldName><tokens>(null)</tokens></tokenCount></tokenCounts><lengthInTokens>null</lengthInTokens>");
+        assertEquals(-1, doc.getLength(Optional.empty()));
+        assertEquals(4, doc.getLength(Optional.of("translation")));
     }
 
     @Test
@@ -51,6 +59,6 @@ public class TestDocumentInfo {
         assertEquals(20, document.getLength(Optional.of("contents__en.extra")));
         assertEquals(30, document.getLength(Optional.of("source&text__en")));
         assertThrows(IllegalArgumentException.class, () -> document.getLength(Optional.of("en")));
-        assertThrows(IllegalArgumentException.class, () -> document.getLength(Optional.empty()));
+        assertEquals(-1, document.getLength(Optional.empty()));
     }
 }

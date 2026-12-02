@@ -251,6 +251,21 @@ describe('metadata', () => {
 });
 
 describe('pagination', () => {
+	test('loads the whole target field and skips statistics when its count is missing', async () => {
+		const { blacklabApi, frontendApi } = createMockApi({
+			blacklab: { getDocumentInfo: values.MOCK_DOC },
+			frontend: { getDocumentContents: 'complete field', getDocumentMetadata: '<span id="docLengthTokens">246</span>' },
+		});
+		const { pagination, contents, metadata } = scope.run(() => createArticleResources(blacklabApi, frontendApi, input, true))!;
+		input.value = { ...baseInputs, patt: null, field: 'translation' };
+		await flushPromises();
+		expect(contents.value.value?.html.textContent).toBe('complete field');
+		expect(metadata.value.value?.html.querySelector('#docLengthTokens')?.textContent).toBe('');
+		expect(pagination.value.value?.pageSize).toBeNull();
+		expect(frontendApi.getDocumentContents.mock.lastCall?.[0]).toMatchObject({ field: 'translation', wordstart: undefined, wordend: undefined });
+		expect(blacklabApi.getSnippet).not.toHaveBeenCalled();
+	});
+
 	test('waits for a document and chooses the page containing the selected hit', async () => {
 		const { pagination } = createTestResources();
 

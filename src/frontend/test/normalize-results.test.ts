@@ -32,6 +32,7 @@ describe('normalizeDoc', () => {
 		expect(parallel.docInfo.tokenCounts).toEqual([
 			{ fieldName: 'contents', tokens: 269 },
 			{ fieldName: 'translation', tokens: 300 },
+			{ fieldName: '', tokens: 269 },
 		]);
 		expect(parallel.docInfo.metadata).toEqual({ title: ['Test'] });
 		const namedMetadata = normalizeDoc({ docPid: 'doc', docInfo: { ...docInfo, metadata: ['A metadata field named metadata'] } });

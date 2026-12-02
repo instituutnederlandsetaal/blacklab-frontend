@@ -45,11 +45,11 @@ public class DocumentInfo {
                 Element name = child(item, "fieldName");
                 Element count = child(item, "tokens");
                 if (count == null) count = child(item, "tokenCount");
-                if (name != null && count != null) tokenCounts.put(name.getTextContent(), tokenCount(count));
+                if (name != null && count != null) readCount(count).ifPresent(value -> tokenCounts.put(name.getTextContent(), value));
             }
         }
         Element legacyLength = child(docInfo, "lengthInTokens");
-        if (legacyLength != null) tokenCounts.putIfAbsent(mainField, tokenCount(legacyLength));
+        if (legacyLength != null) readCount(legacyLength).ifPresent(value -> tokenCounts.putIfAbsent(mainField, value));
     }
 
     public int getLength(Optional<String> field) {
@@ -58,7 +58,8 @@ public class DocumentInfo {
         if (exact != null) return exact;
         var matches = tokenCounts.entrySet().stream().filter(entry -> entry.getKey().endsWith("__" + requestedField)).toList();
         if (matches.size() == 1) return matches.get(0).getValue();
-        throw new IllegalArgumentException("Unknown or ambiguous document field: " + requestedField);
+        if (matches.isEmpty()) return -1;
+        throw new IllegalArgumentException("Ambiguous document field: " + requestedField);
     }
 
     private static Element child(Element parent, String name) {
@@ -68,9 +69,11 @@ public class DocumentInfo {
         return null;
     }
 
-    private static int tokenCount(Element element) {
-        int count = Integer.parseInt(element.getTextContent().trim());
+    private static Optional<Integer> readCount(Element element) {
+        String text = element.getTextContent().trim();
+        if (text.isEmpty() || text.equals("null") || text.equals("(null)")) return Optional.empty();
+        int count = Integer.parseInt(text);
         if (count < 0) throw new IllegalArgumentException("Negative document size");
-        return count;
+        return Optional.of(count);
     }
 }

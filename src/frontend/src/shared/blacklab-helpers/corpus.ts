@@ -13,5 +13,6 @@ export function resolveAnnotatedField(corpus: CorpusFields, fieldName?: string |
 
 /** Legacy unnamed counts describe the main field; a missing parallel version has no known length. */
 export function getDocumentLength(docInfo: BLDocInfo, mainField: string, field = mainField): number | undefined {
-	return docInfo.tokenCounts.find(count => count.fieldName === field)?.tokens ?? (field === mainField ? docInfo.tokenCounts.find(count => !count.fieldName)?.tokens : undefined);
+	const counts = docInfo.tokenCounts?.filter(count => Number.isSafeInteger(count.tokens) && count.tokens >= 0);
+	return counts?.find(count => count.fieldName === field)?.tokens ?? (field === mainField ? counts?.find(count => !count.fieldName)?.tokens : undefined);
 }

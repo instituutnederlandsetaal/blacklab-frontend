@@ -92,7 +92,10 @@ function normalizeDocInfo(docInfo: BLDocInfoV4): BLDocInfo {
 			return acc;
 		}, {}),
 		// V4 uses tokenCount; normalize to V5's tokens. Older responses have only a document-wide length.
-		tokenCounts: tokenCounts?.map(({ fieldName, tokenCount }) => ({ fieldName, tokens: tokenCount })) ?? [{ fieldName: '', tokens: lengthInTokens }],
+		tokenCounts: [
+			...(tokenCounts ?? []).map(({ fieldName, tokenCount }) => ({ fieldName, tokens: tokenCount })),
+			...(Number.isSafeInteger(lengthInTokens) && lengthInTokens >= 0 ? [{ fieldName: '', tokens: lengthInTokens }] : []),
+		],
 		mayView,
 	};
 }
