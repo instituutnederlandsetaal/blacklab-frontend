@@ -15,7 +15,7 @@ if (process.env.NODE_ENV === 'development') Log.setLogger(console);
  *
  * Mounts the LoginButton component on the '.username' element.
  * Initialize the login system, check if user is currently logged in, and start an automatic refresh of access tokens if they are.
- * Returns the user (if any).
+ * Returns a function that reads the current user, including after silent renewal.
  *
  * Alternatively, if a fallbackUsernameGetter is provided, it will use that to get the username. (For interop with other application-specific login systems.)
  */
@@ -39,7 +39,7 @@ export async function awaitInit(settings: {
 	.then(r => r.data as BLServer)
 	.then(r => r.user.id)
 	.catch(handleError)
-}): Promise<User|null> {
+}): Promise<() => User|null> {
 	const loginButton= new LoginButton();
 	loginButton.$mount('#username');
 
@@ -96,11 +96,13 @@ export async function awaitInit(settings: {
 		loginButton.$props.canLogin = true;
 		loginButton.$props.enabled = true;
 
+		userManager.events.addUserLoaded(renewed => { user = renewed; });
+		userManager.events.addUserUnloaded(() => { user = null; });
 		if (user) {
 			userManager.startSilentRenew();
 			loginButton.$props.username = user.profile.preferred_username || user.profile.email || user.profile.sub;
 		}
-		return user || null; // normalize weird void type to null.
+		return () => user || null;
 	} else if (settings.fallbackUsername) {
 		// username provided by some other mechanism
 		// no user object, so we can just return 0 and do this async
@@ -111,7 +113,6 @@ export async function awaitInit(settings: {
 			if (username) loginButton.$props.enabled = true;
 		})
 		.catch(e => console.error('Failed to get username from fallbackUsernameGetter', e));
-		return null;
 	}
-	return null;
+	return () => null;
 }

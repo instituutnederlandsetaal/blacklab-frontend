@@ -16,9 +16,9 @@ import '@/utils/i18n';
 
 $(document).ready(async () => {
 	// we do this after render, so the user has something to look at while we're loading.
-	const user = await loginSystem.awaitInit(); // LOGIN SYSTEM
-	initApi('blacklab', BLS_URL, user);
-	initApi('cf', CONTEXT_URL, user);
+	const getUser = await loginSystem.awaitInit(); // LOGIN SYSTEM
+	initApi('blacklab', BLS_URL, getUser);
+	initApi('cf', CONTEXT_URL, getUser);
 
 	new Vue({
 		router,

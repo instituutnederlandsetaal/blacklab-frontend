@@ -46,27 +46,27 @@ const endpoints = {
 };
 
 /** Initialize an endpoint. In a function because urls might be set asynchronously (such as from customjs). */
-export function init(which: keyof typeof endpoints, url: string, user: User|null) {
+export function init(which: keyof typeof endpoints, url: string, auth: User|null|(() => User|null)) {
 	if (!(which in endpoints)) throw new Error(`Unknown endpoint ${which}`);
 	if (endpoints[which]) throw new Error(`Endpoint ${which} already initialized`);
-	const headers = {};
-	if (user) {
-		// Authorization header must be re-created on each request, as the token might have changed
-		// So wrap in a getter
-		Object.defineProperty(headers, 'Authorization', {
-			get() { return `Bearer ${user.access_token}`; },
-			enumerable: true,
-		});
-	}
-
-	endpoints[which] = createEndpoint({
+	const endpoint = createEndpoint({
 		baseURL: url.replace(/\/*$/, '/'),
 		paramsSerializer: params => qs.stringify(params),
-		headers,
 		params: which === 'blacklab' ? {
 			api: '4' // backward compat
 		} : undefined,
 	});
+	endpoint.interceptors.request.use(config => {
+		const user = typeof auth === 'function' ? auth() : auth;
+		if (user) {
+			const headers = config.headers || (config.headers = {});
+			const hasAuthorization = [headers, headers[config.method || 'get'], headers.common]
+				.some(group => group && Object.keys(group).some(key => key.toLowerCase() === 'authorization'));
+			if (!hasAuthorization) headers.Authorization = `Bearer ${user.access_token}`;
+		}
+		return config;
+	});
+	endpoints[which] = endpoint;
 }
 
 export const frontendPaths = {

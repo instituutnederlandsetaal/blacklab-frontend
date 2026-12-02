@@ -4,7 +4,7 @@
   "description": "BlackLab Frontend javascript code",
   "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test tests/*.cjs",
     "build": "npm run build:blfschema && npm run build:source",
     "build:blfschema": "cd src/assets && node compile-schema.js && cd ../..",
     "build:source": "webpack --config webpack.config.prod.js --mode production",

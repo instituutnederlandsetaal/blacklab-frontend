@@ -25,9 +25,9 @@ Vue.component('Debug', DebugComponent);
 
 
 $(document).ready(async () => {
-	const [user] = await Promise.all([loginSystem.awaitInit(), initI18n()]);
-	initApi('blacklab', BLS_URL, user);
-	initApi('cf', CONTEXT_URL, user);
+	const [getUser] = await Promise.all([loginSystem.awaitInit(), initI18n()]);
+	initApi('blacklab', BLS_URL, getUser);
+	initApi('cf', CONTEXT_URL, getUser);
 
 	// We can render before the tagset loads, the form just won't be populated from the url yet.
 	(window as any).vueRoot = new Vue({

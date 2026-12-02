@@ -50,9 +50,9 @@ if (PLAUSIBLE_DOMAIN && PLAUSIBLE_APIHOST) {
 Vue.use(HighchartsVue);
 
 $(document).ready(async () => {
-	const user = await loginSystem.awaitInit();
-	initApi('blacklab', BLS_URL, user);
-	initApi('cf', CONTEXT_URL, user);
+	const getUser = await loginSystem.awaitInit();
+	initApi('blacklab', BLS_URL, getUser);
+	initApi('cf', CONTEXT_URL, getUser);
 	await RootStore.init();
 
 	// Trick to get ui.ts to load (and window.frontend object to be created, for custom.js)

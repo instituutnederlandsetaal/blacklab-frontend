@@ -10,9 +10,9 @@ import {i18n} from '@/utils/i18n';
 
 
 $(document).ready(async () => {
-	const user = await loginSystem.awaitInit();
-	initApi('blacklab', BLS_URL, user);
-	initApi('cf', CONTEXT_URL, user);
+	const getUser = await loginSystem.awaitInit();
+	initApi('blacklab', BLS_URL, getUser);
+	initApi('cf', CONTEXT_URL, getUser);
 
 	new Vue({
 		i18n,

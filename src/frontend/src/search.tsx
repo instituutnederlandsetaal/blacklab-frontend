@@ -154,9 +154,9 @@ $(document).ready(async () => {
 		render: h => h(SearchPageComponent),
 		async mounted() {
 			// we do this after render, so the user has something to look at while we're loading.
-			const user = await loginSystem.awaitInit(); // LOGIN SYSTEM
-			initApi('blacklab', BLS_URL, user);
-			initApi('cf', CONTEXT_URL, user);
+			const getUser = await loginSystem.awaitInit(); // LOGIN SYSTEM
+			initApi('blacklab', BLS_URL, getUser);
+			initApi('cf', CONTEXT_URL, getUser);
 			await runHook('beforeStoreInit');
 			const success = await RootStore.init();
 			if (!success) {
