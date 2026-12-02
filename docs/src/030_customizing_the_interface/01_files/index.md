@@ -3,7 +3,7 @@
 The default location of customization files is `/etc/blacklab/projectconfigs/`  
 The location can be changed using the `corporaInterfaceDataDir` setting in the [Global Settings File](/configuration/global_settings).
 
-<FileTree hl="1-12">
+<FileTree hl="1-14">
 <!-- @include: ../example_customization_folder_layout.txt -->
 </FileTree>
 
@@ -23,6 +23,6 @@ When requesting /blacklab-frontend/my-corpus/static/some_script.js the server wi
 2. `default/static/some_script.js`
 3. `src/main/resources/interface-default/static/some_script.js` (inside the WAR)
 
-:information_source: This is also true for locales, `help.inc`, `about.inc` and `search.xml` files!
+:information_source: This is also true for locales, [page templates](../help_and_about) and `search.xml` files!
 
 :::

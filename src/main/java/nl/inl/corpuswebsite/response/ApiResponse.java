@@ -1,6 +1,7 @@
 package nl.inl.corpuswebsite.response;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -47,8 +48,11 @@ public class ApiResponse extends BaseResponse {
         if (operation.equalsIgnoreCase("docs")) docs();
         else if (operation.equalsIgnoreCase("info")) indexMetadata();
         else if (operation.equalsIgnoreCase("config")) siteConfig();
-        else if (operation.equalsIgnoreCase("help")) help();
-        else if (operation.equalsIgnoreCase("about")) about();
+        else if (operation.equalsIgnoreCase("help") || operation.equalsIgnoreCase("about")) page(operation.toLowerCase(Locale.ROOT));
+        else if (operation.equalsIgnoreCase("pages")) {
+            if (pathParameters.size() != 2) throw new HttpException(HttpServletResponse.SC_BAD_REQUEST, "Expected a single page name.");
+            page(pathParameters.get(1));
+        }
         else throw new HttpException(HttpServletResponse.SC_NOT_FOUND, "Unknown endpoint " + operation);
     }
 
@@ -116,17 +120,11 @@ public class ApiResponse extends BaseResponse {
             .tapSelf(r -> sendResult(r, "application/json; charset=utf-8"));
     }
 
-    public void help() {
-        Result.attempt(() -> servlet.getHelpPage(corpus))
-                .mapWithErrorHandling(templateFile -> TemplateUtils.renderTemplateToString(templateFile, model))
+    private void page(String name) {
+        Result.from(servlet.getPageFile(corpus, name))
+                .mapWithErrorHandling(file -> TemplateUtils.renderTemplateToString(file, model))
                 .mapError(HttpException::wrap)
-                .tapSelf(r -> sendResult(r, "text/html; charset=utf-8"));
-    }
-
-    public void about() {
-        Result.attempt(() -> servlet.getAboutPage(corpus))
-                .mapWithErrorHandling(templateFile -> TemplateUtils.renderTemplateToString(templateFile, model))
-                .mapError(HttpException::wrap)
+                .orError(() -> new HttpException(HttpServletResponse.SC_NOT_FOUND, "Page not found"))
                 .tapSelf(r -> sendResult(r, "text/html; charset=utf-8"));
     }
 

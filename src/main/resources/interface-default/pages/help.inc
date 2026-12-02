@@ -1,4 +1,4 @@
-## To override this file, create a dedicated help.inc file in the corpus's own directory.
+## To override this file, create pages/help.inc in the corpus's customization directory.
 
 <div>
 	<div class="pull-right">

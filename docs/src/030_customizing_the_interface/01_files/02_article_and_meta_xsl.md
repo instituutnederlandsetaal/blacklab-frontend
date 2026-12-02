@@ -5,7 +5,7 @@ title: article.xsl/meta.xsl
 # Document contents and Metadata
 
 ::: details Location
-<FileTree hl=6-7>
+<FileTree hl=8-9>
 <!-- @include: ../example_customization_folder_layout.txt -->
 </FileTree>
 :::

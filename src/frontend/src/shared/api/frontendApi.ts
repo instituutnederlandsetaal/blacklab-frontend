@@ -11,8 +11,7 @@ const frontendPaths = {
 	documentMetadata: (indexId: string, pid: string) => `${encodeURIComponent(indexId)}/api/docs/${encodeURIComponent(pid)}`,
 	documentContent: (indexId: string, pid: string) => frontendPaths.documentMetadata(indexId, pid) + '/contents',
 
-	help: (indexId?: string) => `${indexId ? indexId + '/' : ''}api/help`,
-	about: (indexId?: string) => `${indexId ? indexId + '/' : ''}api/about`,
+	page: (name: string, indexId?: string) => `${indexId ? encodeURIComponent(indexId) + '/' : ''}api/pages/${encodeURIComponent(name)}`,
 };
 
 /**
@@ -31,10 +30,7 @@ export const createFrontendApi = (settings: EndpointSettings): FrontendApi => {
 		getDocumentMetadata: (indexId: string, pid: string, requestParameters?: AxiosRequestConfig) =>
 			endpoint.getCancelable<string>(frontendPaths.documentMetadata(indexId, pid), undefined, requestParameters),
 
-		/** Get html content of the help page. */
-		getHelp: (indexId?: string, requestParameters?: AxiosRequestConfig) => endpoint.getCancelable<string>(frontendPaths.help(indexId), undefined, requestParameters),
-		/** Get html content of the about page. */
-		getAbout: (indexId?: string, requestParameters?: AxiosRequestConfig) => endpoint.getCancelable<string>(frontendPaths.about(indexId), undefined, requestParameters),
+		getPage: (name: string, indexId?: string, requestParameters?: AxiosRequestConfig) => endpoint.getCancelable<string>(frontendPaths.page(name, indexId), undefined, requestParameters),
 		getTagset: (indexId: string, requestParameters?: AxiosRequestConfig) =>
 			endpoint
 				.getCancelable<Tagset | undefined>(frontendPaths.tagset(indexId), undefined, {

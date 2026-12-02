@@ -86,8 +86,7 @@ export function createMockFrontendApi(returnValues: MockApiReturnValues<Frontend
 		getConfig: method('getConfig'),
 		getDocumentContents: method('getDocumentContents'),
 		getDocumentMetadata: method('getDocumentMetadata'),
-		getHelp: method('getHelp'),
-		getAbout: method('getAbout'),
+		getPage: method('getPage'),
 		getTagset: method('getTagset'),
 	};
 }

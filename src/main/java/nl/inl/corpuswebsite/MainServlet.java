@@ -101,9 +101,9 @@ public class MainServlet extends HttpServlet {
 
             XslTransformer.setUseCache(this.useCache(null));
 
-            // Map responses, the majority of these can be served for a specific corpus, or as a general autosearch page
-            // E.G. the AboutResponse is mapped to /<root>/<corpus>/about and /<root>/about
+            // Routes can be global (/pages/credits) or scoped to a corpus (/books/pages/credits).
             responses.put("", IndexResponse.class);
+            responses.put("pages", IndexResponse.class);
             responses.put("static", StaticFileResponse.class);
             responses.put("config", ConfigResponse.class);
             responses.put("api", ApiResponse.class);
@@ -218,17 +218,6 @@ public class MainServlet extends HttpServlet {
             logger.log(Level.WARNING, "Failed to set utf-8 encoding on request", ex);
         }
 
-        /*
-         * Map in the following way:
-         * when the full uri contains at least 2 parts after the root (such as <root>/some_corpus/search)
-         * treat the first of those parts as the corpus, the second as the response to send,
-         * and everything after that as arguments to build the response.
-         * When only one part is present (such as <root>/help) treat the first part as the response to send.
-         * When nothing is present, serve the default page.
-         *
-         * This does mean that pages outside the context of a corpus cannot have arguments in the form of extra parts in the URI
-         * For instance <root>/help/searching would try to serve the nonexistant "searching" response in the context of the corpus "help"
-         */
         // First strip out any leading items like "/" and our root
         // (use the actual contextpath here, since we're already behind any proxy.
         String requestUri = StringUtils.substringAfter(request.getRequestURI(), request.getContextPath());
@@ -313,20 +302,20 @@ public class MainServlet extends HttpServlet {
         return this.useCache(request) ? getCachedResult(articleTransformers, key, gen) : gen.apply(key);
     }
 
-    public Optional<File> getProjectFile(Optional<String> corpus, String file) {
+    public Optional<File> getProjectFile(Optional<String> corpus, String... files) {
         return CorpusFileUtil.getProjectFile(
                 config.get(Keys.CORPUS_CONFIG_DIR),
                 corpus,
                 Optional.ofNullable(config.get(Keys.DEFAULT_CORPUS_CONFIG)),
-                Optional.of(file));
+                files);
     }
 
-    public File getHelpPage(Optional<String> corpus) {
-        return getProjectFile(corpus, "help.inc").orElseThrow(() -> new IllegalStateException("Help page not found - this file has an internal fallback in the jar - yet it wasn't found?"));
-    }
-
-    public File getAboutPage(Optional<String> corpus) {
-        return getProjectFile(corpus, "about.inc").orElseThrow(() -> new IllegalStateException("About page not found - this file has an internal fallback in the jar - yet it wasn't found?"));
+    public Optional<File> getPageFile(Optional<String> corpus, String name) {
+        if (!CorpusFileUtil.isPathSegment(name)) return Optional.empty();
+        // Only Help and About existed at the root before pages/ was introduced.
+        return name.equals("help") || name.equals("about")
+                ? getProjectFile(corpus, "pages/" + name + ".inc", name + ".inc")
+                : getProjectFile(corpus, "pages/" + name + ".inc");
     }
 
     /**

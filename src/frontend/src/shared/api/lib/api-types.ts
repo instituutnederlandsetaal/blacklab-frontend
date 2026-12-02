@@ -40,10 +40,8 @@ export interface FrontendApi {
 	getConfig: ApiEndpoint<CFPageConfig, [indexId: string | null]>;
 	getDocumentContents: ApiEndpoint<string, [params: DocumentContentsParameters]>;
 	getDocumentMetadata: ApiEndpoint<string, [indexId: string, pid: string]>;
-	/** Return the HTML of the help page for the corpus, or the default help page if indexId is not provided */
-	getHelp: ApiEndpoint<string, [indexId?: string]>;
-	/** Return the HTML of the about page for the corpus, or the default about page if indexId is not provided */
-	getAbout: ApiEndpoint<string, [indexId?: string]>;
+	/** Fetch the rendered HTML for a named corpus or site-wide page. */
+	getPage: ApiEndpoint<string, [name: string, indexId?: string]>;
 	getTagset: ApiEndpoint<Tagset | undefined, [indexId: string]>;
 }
 

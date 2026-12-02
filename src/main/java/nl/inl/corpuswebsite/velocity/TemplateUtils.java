@@ -30,7 +30,9 @@ public class TemplateUtils {
     }
 
     public static Template loadTemplate(File template) throws IOException {
-        return loadTemplate(new FileInputStream(template), template.getName());
+        try (InputStream input = new FileInputStream(template)) {
+            return loadTemplate(input, template.getName());
+        }
     }
 
     public static String renderTemplateToString(Template template, VelocityContext context) {

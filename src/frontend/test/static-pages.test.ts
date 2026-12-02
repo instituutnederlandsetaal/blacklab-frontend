@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { createMockApi } from '@test/mocks/api';
+import { createMockApi, resolvedRequest } from '@test/mocks/api';
 import { flushPromises, mount } from '@vue/test-utils';
 import { expect, test, vi } from 'vitest';
 import { watch } from 'vue';
@@ -23,9 +23,9 @@ function deferredRequest() {
 
 test.for(['content', 'error'] as const)('renders %s before allowing page scripts to run', async (outcome, { onTestFinished }) => {
 	const pending = deferredRequest();
-	const api = createMockApi({ frontend: { getHelp: () => pending.request } });
+	const api = createMockApi({ frontend: { getPage: () => pending.request } });
 	const bootstrap = createPageBootstrapContext();
-	const wrapper = mount(InfoPage, { props: { endpoint: 'getHelp' }, global: { plugins: [api, bootstrap] } });
+	const wrapper = mount(InfoPage, { props: { pageName: 'help' }, global: { plugins: [api, bootstrap] } });
 	onTestFinished(() => wrapper.unmount());
 
 	const contentWhenReady: string[] = [];
@@ -45,8 +45,8 @@ test.for(['content', 'error'] as const)('renders %s before allowing page scripts
 
 test('follows Help and About navigation and discards obsolete responses', async ({ onTestFinished }) => {
 	const globalHelp = deferredRequest();
-	const api = createMockApi({ frontend: { getAbout: '<p>About</p>', getHelp: '<p>Help</p>' } });
-	api.frontendApi.getHelp.mockReturnValueOnce(globalHelp.request);
+	const api = createMockApi({ frontend: { getPage: name => resolvedRequest(`<p>${name}</p>`) } });
+	api.frontendApi.getPage.mockReturnValueOnce(globalHelp.request);
 	const bootstrap = createPageBootstrapContext();
 	vi.stubGlobal('CONTEXT_URL', '/');
 	onTestFinished(() => {
@@ -58,34 +58,46 @@ test('follows Help and About navigation and discards obsolete responses', async 
 	await router.push('/help');
 	const wrapper = mount(RouterView, { global: { plugins: [router, api, bootstrap], stubs: { CorpusRouteLayout: { template: '<router-view />' } } } });
 	onTestFinished(() => wrapper.unmount());
-	expect(api.frontendApi.getHelp).toHaveBeenCalledWith(undefined);
+	expect(api.frontendApi.getPage).toHaveBeenCalledWith('help', undefined);
 
 	await router.push('/about');
 	await flushPromises();
-	expect(api.frontendApi.getAbout).toHaveBeenCalledWith(undefined);
+	expect(api.frontendApi.getPage).toHaveBeenCalledWith('about', undefined);
 	expect(globalHelp.cancel).toHaveBeenCalledOnce();
 	globalHelp.resolve('<p>Obsolete Help</p>');
 	await flushPromises();
-	expect(wrapper.text()).toBe('About');
+	expect(wrapper.text()).toBe('about');
 
-	await router.push('/alpha/about');
+	await router.push('/alpha/pages/about');
 	await flushPromises();
-	expect(api.frontendApi.getAbout).toHaveBeenLastCalledWith('alpha');
+	expect(api.frontendApi.getPage).toHaveBeenLastCalledWith('about', 'alpha');
 	await router.push('/alpha/help');
 	await flushPromises();
-	expect(api.frontendApi.getHelp).toHaveBeenLastCalledWith('alpha');
-	expect(wrapper.text()).toBe('Help');
+	expect(api.frontendApi.getPage).toHaveBeenLastCalledWith('help', 'alpha');
+	expect(wrapper.text()).toBe('help');
 
 	await router.push('/beta/help');
 	await flushPromises();
-	expect(api.frontendApi.getHelp).toHaveBeenLastCalledWith('beta');
+	expect(api.frontendApi.getPage).toHaveBeenLastCalledWith('help', 'beta');
+
+	for (const [url, name, corpus] of [
+		['/pages/help', 'help', undefined],
+		['/pages/credits', 'credits', undefined],
+		['/alpha/pages/credits', 'credits', 'alpha'],
+		['/alpha/pages/reading%20guide', 'reading guide', 'alpha'],
+	] as const) {
+		await router.push(url);
+		await flushPromises();
+		expect(api.frontendApi.getPage).toHaveBeenLastCalledWith(name, corpus);
+		expect(wrapper.text()).toBe(name);
+	}
 });
 
 test('unmount cancels a pending request and its late response cannot enable scripts', async () => {
 	const pending = deferredRequest();
-	const api = createMockApi({ frontend: { getAbout: () => pending.request } });
+	const api = createMockApi({ frontend: { getPage: () => pending.request } });
 	const bootstrap = createPageBootstrapContext();
-	const wrapper = mount(InfoPage, { props: { endpoint: 'getAbout', corpusId: 'alpha' }, global: { plugins: [api, bootstrap] } });
+	const wrapper = mount(InfoPage, { props: { pageName: 'about', corpusId: 'alpha' }, global: { plugins: [api, bootstrap] } });
 
 	wrapper.unmount();
 	pending.resolve('<p>Obsolete</p>');

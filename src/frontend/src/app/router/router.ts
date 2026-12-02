@@ -30,18 +30,27 @@ function createBlfRouter(pageBootstrap: PageBootstrap) {
 				component: () => import('@/pages/corpora/CorporaPage.vue'),
 			},
 			{
+				name: 'global-page',
+				path: '/pages/:pageName',
+				meta: { name: 'pages', customScriptTiming: 'after-page-bootstrap' },
+				component: infoPage,
+				props: true,
+			},
+			{
 				name: 'global-help',
 				path: '/help',
+				alias: '/pages/help',
 				meta: { name: 'help', getTitle: (displayName: string) => displayName + ' Help', customScriptTiming: 'after-page-bootstrap' },
 				component: infoPage,
-				props: { endpoint: 'getHelp' },
+				props: { pageName: 'help' },
 			},
 			{
 				name: 'global-about',
 				path: '/about',
+				alias: '/pages/about',
 				meta: { name: 'about', getTitle: () => 'About', customScriptTiming: 'after-page-bootstrap' },
 				component: infoPage,
-				props: { endpoint: 'getAbout' },
+				props: { pageName: 'about' },
 			},
 			{
 				path: '/configwizard',
@@ -74,18 +83,27 @@ function createBlfRouter(pageBootstrap: PageBootstrap) {
 						component: () => import('@/pages/article/entrypoint').then(feature => feature.ArticlePage),
 					},
 					{
+						name: 'page',
+						path: 'pages/:pageName',
+						meta: { name: 'pages', customScriptTiming: 'after-page-bootstrap' },
+						component: infoPage,
+						props: route => ({ pageName: route.params.pageName, corpusId: route.params.corpus }),
+					},
+					{
 						name: 'about',
 						path: 'about',
+						alias: 'pages/about',
 						meta: { name: 'about', getTitle: (displayName: string) => `About ${displayName}`, customScriptTiming: 'after-page-bootstrap' },
 						component: infoPage,
-						props: route => ({ endpoint: 'getAbout', corpusId: route.params.corpus }),
+						props: route => ({ pageName: 'about', corpusId: route.params.corpus }),
 					},
 					{
 						name: 'help',
 						path: 'help',
+						alias: 'pages/help',
 						meta: { name: 'help', getTitle: (displayName: string) => `${displayName} Help`, customScriptTiming: 'after-page-bootstrap' },
 						component: infoPage,
-						props: route => ({ endpoint: 'getHelp', corpusId: route.params.corpus }),
+						props: route => ({ pageName: 'help', corpusId: route.params.corpus }),
 					},
 
 					{
@@ -113,7 +131,8 @@ function createBlfRouter(pageBootstrap: PageBootstrap) {
 	});
 
 	router.beforeResolve((to, from) => {
-		pageBootstrap.changePage(to.meta, to.name === from.name && getRouteParamString(to.params.corpus) === getRouteParamString(from.params.corpus));
+		const samePage = to.name === from.name && to.params.pageName === from.params.pageName && getRouteParamString(to.params.corpus) === getRouteParamString(from.params.corpus);
+		pageBootstrap.changePage(to.meta, samePage);
 	});
 
 	const corpusId = computed(() => router.currentRoute.value.params.corpus as string | undefined);

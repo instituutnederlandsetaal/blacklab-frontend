@@ -21,8 +21,8 @@ describe('createMockApi', () => {
 		expect(request).toBeInstanceOf(CancelableRequest);
 		await expect(request).rejects.toBeInstanceOf(ApiError);
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining('blacklab.getCorpora'));
-		await expect(api.frontendApi.getHelp()).rejects.toBeInstanceOf(ApiError);
-		expect(warn).toHaveBeenCalledWith(expect.stringContaining('frontend.getHelp'));
+		await expect(api.frontendApi.getPage('help')).rejects.toBeInstanceOf(ApiError);
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('frontend.getPage'));
 	});
 
 	test('returns configured values through CancelableRequest', async () => {
@@ -31,13 +31,13 @@ describe('createMockApi', () => {
 				getCorpora: [],
 			},
 			frontend: {
-				getHelp: '<p>Help</p>',
+				getPage: '<p>Help</p>',
 				getTagset: undefined,
 			},
 		});
 
 		await expect(api.blacklabApi.getCorpora()).resolves.toEqual([]);
-		await expect(api.frontendApi.getHelp()).resolves.toBe('<p>Help</p>');
+		await expect(api.frontendApi.getPage('help')).resolves.toBe('<p>Help</p>');
 		await expect(api.frontendApi.getTagset('test')).resolves.toBeUndefined();
 	});
 
@@ -54,14 +54,14 @@ describe('createMockApi', () => {
 	});
 
 	test('keeps stable mocks and separate configurations and call histories for mounted clients', async () => {
-		const first = createMockApi({ blacklab: { getTermAutocomplete: ['first'] }, frontend: { getHelp: 'First help' } });
+		const first = createMockApi({ blacklab: { getTermAutocomplete: ['first'] }, frontend: { getPage: 'First help' } });
 		const second = createMockApi();
 		second.blacklabApi.getTermAutocomplete.mockReturnValue(resolvedRequest(['second']));
-		second.frontendApi.getHelp.mockReturnValue(resolvedRequest('Second help'));
+		second.frontendApi.getPage.mockReturnValue(resolvedRequest('Second help'));
 		expect(first.blacklabApi.getTermAutocomplete).toBe(first.blacklabApi.getTermAutocomplete);
-		expect(first.frontendApi.getHelp).toBe(first.frontendApi.getHelp);
+		expect(first.frontendApi.getPage).toBe(first.frontendApi.getPage);
 		expect(first.blacklabApi.getTermAutocomplete).not.toBe(second.blacklabApi.getTermAutocomplete);
-		expect(first.frontendApi.getHelp).not.toBe(second.frontendApi.getHelp);
+		expect(first.frontendApi.getPage).not.toBe(second.frontendApi.getPage);
 		const Client = defineComponent({
 			setup() {
 				const blacklab = useBlackLabApi();
@@ -71,7 +71,7 @@ describe('createMockApi', () => {
 					result,
 					async load() {
 						const terms = await blacklab.getTermAutocomplete('corpus', 'contents', 'word', 'a');
-						result.value = `${terms.join(',')}: ${await frontend.getHelp()}`;
+						result.value = `${terms.join(',')}: ${await frontend.getPage('help')}`;
 					},
 				};
 			},
@@ -84,17 +84,17 @@ describe('createMockApi', () => {
 		await flushPromises();
 		expect(firstClient.text()).toBe('first: First help');
 		expect(first.blacklabApi.getTermAutocomplete).toHaveBeenCalledWith('corpus', 'contents', 'word', 'a');
-		expect(first.frontendApi.getHelp).toHaveBeenCalledOnce();
+		expect(first.frontendApi.getPage).toHaveBeenCalledOnce();
 		expect(second.blacklabApi.getTermAutocomplete).not.toHaveBeenCalled();
-		expect(second.frontendApi.getHelp).not.toHaveBeenCalled();
+		expect(second.frontendApi.getPage).not.toHaveBeenCalled();
 
 		await secondClient.get('button').trigger('click');
 		await flushPromises();
 		expect(secondClient.text()).toBe('second: Second help');
 		expect(firstClient.text()).toBe('first: First help');
 		expect(first.blacklabApi.getTermAutocomplete).toHaveBeenCalledOnce();
-		expect(first.frontendApi.getHelp).toHaveBeenCalledOnce();
+		expect(first.frontendApi.getPage).toHaveBeenCalledOnce();
 		expect(second.blacklabApi.getTermAutocomplete).toHaveBeenCalledWith('corpus', 'contents', 'word', 'a');
-		expect(second.frontendApi.getHelp).toHaveBeenCalledOnce();
+		expect(second.frontendApi.getPage).toHaveBeenCalledOnce();
 	});
 });

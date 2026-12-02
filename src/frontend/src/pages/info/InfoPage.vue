@@ -10,10 +10,10 @@ import { useRequestResource } from '@/shared/utils/loadable/loadable-request-res
 
 import HtmlRenderer from '@/shared/ui/HtmlRenderer.vue';
 
-const props = defineProps<{ endpoint: 'getAbout' | 'getHelp'; corpusId?: string }>();
+const props = defineProps<{ pageName: string; corpusId?: string }>();
 const api = useFrontendApi();
 const pageBootstrap = usePageBootstrap();
-const { current: content } = useRequestResource(({ endpoint, corpusId }) => api[endpoint](corpusId), {
-	source: () => ({ endpoint: props.endpoint, corpusId: props.corpusId }),
+const { current: content } = useRequestResource(({ pageName, corpusId }) => api.getPage(pageName, corpusId), {
+	source: () => ({ pageName: props.pageName, corpusId: props.corpusId }),
 });
 </script>
