@@ -196,7 +196,7 @@ public class ArticleUtil {
         return metadata.flatMap(md ->
             servlet.getStylesheet(corpus,"meta",request, response)
             .tap(trans -> trans.addParameter("corpusMetadata", corpus.getMetadata()))
-            .tap(trans -> trans.addParameter("blacklabV5", BlackLabApi.getBlackLabVersionIfKnown(config.get(Keys.BLS_URL_ON_SERVER)).orElseThrow() == Version.V5))
+            .tap(trans -> trans.addParameter("blacklabV5", BlackLabApi.getBlackLabVersionIfKnown(config).orElseThrow() == Version.V5))
             .tap(trans -> this.addStandardXsltParameters(trans, config, corpusConfig, null))
             .mapWithErrorHandling(trans -> trans.transform(md))
             .mapError(e -> new QueryException(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error transforming metadata: " + e.getMessage()))
@@ -226,7 +226,7 @@ public class ArticleUtil {
         Optional<Integer> hitStart = getIntParameter("findhit", request);
         Optional<String> fieldToShow = getParameter("field", request);
         int documentLength = documentMetadata.map(xml -> getDocumentLength(xml, corpus.getMainAnnotatedField(), fieldToShow,
-                BlackLabApi.getBlackLabVersionIfKnown(config.get(Keys.BLS_URL_ON_SERVER)).orElseThrow()))
+                BlackLabApi.getBlackLabVersionIfKnown(config).orElseThrow()))
                 .getResult(Integer.MAX_VALUE);
         return new PaginationInfo(pageSize, documentLength, pageStart, pageEnd, hitStart);
     }

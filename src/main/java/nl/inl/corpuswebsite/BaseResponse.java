@@ -189,7 +189,7 @@ public abstract class BaseResponse {
      */
     protected void displayTemplate(Template template, String mimeType) {
         // Wait as long as possible to set the version; we dynamically discover it from the BlackLab server info and may not know it during initialization.
-        model.put("BLS_VERSION", BlackLabApi.getBlackLabVersionIfKnown(servlet.getGlobalConfig().get(Keys.BLS_URL_ON_SERVER)).map(BlackLabApi.Version::getApi).orElse(null));
+        model.put("BLS_VERSION", BlackLabApi.getBlackLabVersionIfKnown(servlet.getGlobalConfig()).map(BlackLabApi.Version::getApi).orElse(null));
         // Set the content headers for the response
         response.setCharacterEncoding(OUTPUT_ENCODING);
         response.setContentType(mimeType);

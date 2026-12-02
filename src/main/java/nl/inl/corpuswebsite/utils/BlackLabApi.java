@@ -43,15 +43,15 @@ public class BlackLabApi {
 		return req;
 	}
 
-	public static Optional<Version> getBlackLabVersionIfKnown(String blsUrl) {
-		var v = detectedVersions.get(blsUrl);
-		var optVersion = Optional.ofNullable(v);
-		return optVersion;
+	public static Optional<Version> getBlackLabVersionIfKnown(GlobalConfig config) {
+		String configured = config.get(Keys.BLACKLAB_VERSION);
+		return configured != null ? Optional.of(Version.parseVersion(configured))
+				: Optional.ofNullable(detectedVersions.get(config.get(Keys.BLS_URL_ON_SERVER)));
 	}
 
 	private Result<Paths, QueryException> paths() {
 		return Result
-			.<Version, QueryException>from(getBlackLabVersionIfKnown(serverUrl))
+			.<Version, QueryException>from(getBlackLabVersionIfKnown(config))
 			.or(() ->  authRequest()
 				.url(serverUrl)
 				.query("outputformat", "json")
