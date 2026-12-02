@@ -63,6 +63,7 @@
 			/>
 			<!-- Text input with optional autocomplete for free text -->
 			<Annotation v-else input-only
+				:format-suggestion="escapeAutocompletionForAnnotation('regex')"
 				data-attribute-role="value"
 				class="input-sm bl-no-border-radius bl-token-attribute-main-input"
 				:dir="textDirection"
@@ -137,7 +138,7 @@ import CqlAddAttributeButton from '@/components/cql/CqlAddAttributeButton.vue';
 import Annotation from '@/pages/search/form/Annotation.vue';
 
 import useModel from './useModel';
-import { escapeRegex } from '@/utils';
+import { escapeAutocompletionForAnnotation, escapeRegex } from '@/utils';
 
 
 export default useModel<CqlAttributeData>().extend({
@@ -174,6 +175,7 @@ export default useModel<CqlAttributeData>().extend({
 		}
 	},
 	methods: {
+		escapeAutocompletionForAnnotation,
 		escapeRegex,
 		handleTextInput(event: Event) {
 			const target = event.target as HTMLInputElement;

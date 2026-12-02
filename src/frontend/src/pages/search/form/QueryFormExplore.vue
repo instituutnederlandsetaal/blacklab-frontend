@@ -125,6 +125,7 @@
 						/>
 
 						<Annotation v-else input-only
+							:format-suggestion="escapeAutocompletionForAnnotation('ngram')"
 							:annotation="token.annotation"
 							:placeholder="$tAnnotDisplayName(token.annotation)"
 							:dir="token.annotation.isMainAnnotation ? mainTokenTextDirection : undefined"
@@ -162,6 +163,7 @@
 </template>
 
 <script lang="ts">
+import { escapeAutocompletionForAnnotation } from '@/utils';
 import Vue from 'vue';
 
 import * as RootStore from '@/store/search';
@@ -297,6 +299,7 @@ export default ParallelFields.extend({
 		mainTokenTextDirection: CorpusStore.get.textDirection,
 	},
 	methods: {
+		escapeAutocompletionForAnnotation,
 		updateTokenAnnotation(index: number, id: string) {
 			ExploreStore.actions.ngram.token({
 				index,

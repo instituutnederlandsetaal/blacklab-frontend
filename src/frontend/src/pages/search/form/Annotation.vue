@@ -4,6 +4,7 @@
 		class="form-control"
 		useQuoteAsWordBoundary
 		:get-data="getSuggestions"
+		:format-suggestion="formatSuggestion"
 		v-bind="$attrs"
 		v-on="$listeners"
 	/>
@@ -46,6 +47,7 @@
 
 					:autocomplete="autocomplete"
 					:get-data="getSuggestions"
+					:format-suggestion="escapeAutocompletionForAnnotation('wildcards')"
 					v-model="value"
 				/>
 				<div v-if="!bare" class="input-group-btn">
@@ -99,7 +101,8 @@
 </template>
 
 <script lang="ts">
-import Vue from 'vue';
+import Vue, { PropType } from 'vue';
+import { escapeAutocompletionForAnnotation } from '@/utils';
 
 import * as RootStore from '@/store/search/';
 import * as CorpusStore from '@/store/search/corpus';
@@ -128,6 +131,7 @@ export default Vue.extend({
 		bare: Boolean,
 		/** Render just the text input. The parent supplies the value and handles edits. */
 		inputOnly: Boolean,
+		formatSuggestion: Function as PropType<(value: string) => string>,
 		/**
 		 * Set to true if this annotation is the "simple" annotation. I.e. the Annotation in the "simple" tab of the search form.
 		 * This will change which field the value is written to the vuex store.
@@ -193,6 +197,7 @@ export default Vue.extend({
 		}
 	},
 	methods: {
+		escapeAutocompletionForAnnotation,
 		onFileChanged(event: Event) {
 			const self = this;
 			const fileInput = event.target as HTMLInputElement;

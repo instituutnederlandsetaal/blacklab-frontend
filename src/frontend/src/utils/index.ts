@@ -29,89 +29,66 @@ const defaultRegexEscapeOptions = {
 	escapeQuotes: true
 }
 export type RegexEscapeOptions = Partial<typeof defaultRegexEscapeOptions>;
+const regexSpecialChars = new Set(['\\', '^', '$', '#', '@', '&', '~', '<', '>', '+', '.', '(', ')', '{', '}', '[', ']']);
+const preservedRegexEscapes = new Set(['|', '*', '?', '"']);
+
 /** Escape special characters in a string for use in a regular expression, the default escaping options are to escape wildcards, pipes, and quotes */
 export function escapeRegex(value: string, settings: RegexEscapeOptions = {}) {
-	settings = {...defaultRegexEscapeOptions, ...settings};
+	settings = { ...defaultRegexEscapeOptions, ...settings };
 
+	const escapeChar = (char: string) => {
+		if (regexSpecialChars.has(char)) return `\\${char}`;
+		if (char === '*' || char === '?') return settings.escapeWildcards ? `\\${char}` : char === '*' ? '.*' : '.';
+		if (char === '|') return settings.escapePipes ? '\\|' : '|';
+		if (char === '"') return settings.escapeQuotes ? '\\"' : '"';
+		return char;
+	};
+	const shouldEscape = (char: string) => {
+		if (char === '*' || char === '?') return settings.escapeWildcards;
+		if (char === '|') return settings.escapePipes;
+		if (char === '"') return settings.escapeQuotes;
+		return false;
+	};
 
-	// NOTE: take special care for characters we might let through.
-	// We want to be able to also let the user search for those characters verbatim.
-	// In which case they will have to escape them using a backslash.
-	// We must make sure that we do not double escape these already-present backslashes (but only when they're meaningful.)
-	// There might be a better way to accomplish this, but for now we'll just replace them with a placeholder and replace them back afterwards.
-
-	const specialEscapeSequences = [
-		{ input: '\\|', output: '__PIPE__', active: !settings.escapePipes},
-		{ input: '\\*', output: '__STAR__', active: !settings.escapeWildcards},
-		{ input: '\\?', output: '__QUESTION__', active: !settings.escapeWildcards},
-		{ input: '\\"', output: '__QUOTE__', active: !settings.escapeQuotes}
-	];
-	for (const {input, output, active} of specialEscapeSequences) {
-		if (active) value = value.replaceAll(input, output);
+	let result = '';
+	for (let i = 0; i < value.length; i += 1) {
+		const char = value[i];
+		const next = value[i + 1];
+		if (char === '\\' && preservedRegexEscapes.has(next) && !shouldEscape(next)) {
+			result += `\\${next}`;
+			i += 1;
+			continue;
+		}
+		result += escapeChar(char);
 	}
-
-	const escapeBase = (s: string) => s.replace(/([\\^$#@&+.(){}[\]])/g, '\\$1');
-	const escapeWildcards = (s: string) => s.replace(/([*?])/g, '\\$1');
-	const activateWildcards = (s: string) => s.replace(/\*/g, '.*').replace(/\?/g, '.');
-	const escapePipes = (s: string) => s.replace(/\|/g, '\\|');
-	const escapeQuotes = (s: string) => s.replace(/"/g, '\\"');
-	const identity = (s: string) => s;
-
-	const operations = [
-		escapeBase,
-		settings.escapeWildcards ? escapeWildcards : activateWildcards,
-		settings.escapePipes ? escapePipes : identity,
-		settings.escapeQuotes ? escapeQuotes : identity
-	]
-
-	value = operations.reduce((acc, op) => op(acc), value);
-	// Unescape the special escape sequences
-	for (const {input, output, active} of specialEscapeSequences) {
-		if (active) value = value.replaceAll(output, input);
-	}
-	return value;
+	return result;
 }
 
 export function unescapeRegex(value: string, settings: RegexEscapeOptions = {}) {
-	settings = {...defaultRegexEscapeOptions, ...settings};
+	settings = { ...defaultRegexEscapeOptions, ...settings };
 
-	// NOTE: take special care for characters we might let through.
-	// We want to be able to also let the user search for those characters verbatim.
-	// In which case they will have to escape them using a backslash.
-	// We must make sure that we do not remove these already-present backslashes (but only when they're meaningful.)
-	// There might be a better way to accomplish this, but for now we'll just replace them with a placeholder and replace them back afterwards.
-	const specialEscapeSequences = [
-		{ input: '\\|', output: '__PIPE__', active: !settings.escapePipes},
-		{ input: '\\*', output: '__STAR__', active: !settings.escapeWildcards},
-		{ input: '\\?', output: '__QUESTION__', active: !settings.escapeWildcards},
-		{ input: '\\"', output: '__QUOTE__', active: !settings.escapeQuotes}
-	];
-	for (const {input, output, active} of specialEscapeSequences) {
-		if (active) value = value.replaceAll(input, output);
+	const unescapeChar = (char: string) => {
+		if (char === '*' || char === '?') return settings.escapeWildcards ? char : `\\${char}`;
+		if (char === '|') return settings.escapePipes ? '|' : '\\|';
+		if (char === '"') return settings.escapeQuotes ? '"' : '\\"';
+		return regexSpecialChars.has(char) ? char : `\\${char}`;
+	};
+
+	let result = '';
+	for (let i = 0; i < value.length; i += 1) {
+		const char = value[i];
+		const next = value[i + 1];
+		if (char === '\\' && next) {
+			result += unescapeChar(next);
+			i += 1;
+		} else if (!settings.escapeWildcards && char === '.' && next === '*') {
+			result += '*';
+			i += 1;
+		} else {
+			result += !settings.escapeWildcards && char === '.' ? '?' : char;
+		}
 	}
-
-	const unescapeBase = (s: string) => s.replace(/\\([\\^$#@&+.(){}[\]])/g, '$1');
-	const unescapeWildcards = (s: string) => s.replace(/\\([*?])/g, '$1');
-	const deactivateWildcards = (s: string) => s.replace(/\\.|(\.\*)|(\.)/g,
-		(match, many, one) => many ? '*' : one ? '?' : match);
-	const unescapePipes = (s: string) => s.replace(/\\[|]/g, '|');
-	const unescapeQuotes = (s: string) => s.replace(/\\"/g, '"');
-	const identity = (s: string) => s;
-
-	// in reverse order, otherwise the base unescape could produce something that looks like a wildcard
-	const operations = [
-		settings.escapeQuotes ? unescapeQuotes : identity,
-		settings.escapePipes ? unescapePipes : identity,
-		settings.escapeWildcards ? unescapeWildcards : deactivateWildcards,
-		unescapeBase
-	]
-
-	value = operations.reduce((acc, op) => op(acc), value);
-	// Unescape the special escape sequences
-	for (const {input, output, active} of specialEscapeSequences) {
-		if (active) value = value.replaceAll(output, input);
-	}
-	return value;
+	return result;
 }
 
 /**
@@ -124,15 +101,15 @@ export function unescapeRegex(value: string, settings: RegexEscapeOptions = {}) 
  */
 export function escapeLucene(original: string, preserveWildcards: boolean) {
 	if (!preserveWildcards || original.match(/\s+/)) {
-		return `"${original.replace(/(")/g, '\\$1')}"`;
+		return `"${original.replace(/([\\"])/g, '\\$1')}"`;
 	}
 	return original.replace(/(\+|-|&&|\|\||!|\(|\)|{|}|\[|]|\^|"|~|:|\\|\/)/g, '\\$1');
 }
 
 /** Unescapes every lucene special character including double quotes, except wildcards */
 export function unescapeLucene(original: string) {
-	if (original.startsWith('"') && original.endsWith('"') && !original.endsWith('\\"')) {
-		return original.substr(1, original.length - 2).replace(/\\(")/g, '$1');
+	if (original.startsWith('"') && original.endsWith('"')) {
+		return original.slice(1, -1).replace(/\\([\\"])/g, '$1');
 	}
 
 	return original.replace(/\\(\+|-|&&|\|\||!|\(|\)|{|}|\[|]|\^|"|~|:|\\|\/|\*|\?)/g, '$1');
@@ -180,8 +157,8 @@ export const decodeAnnotationValue = (value: string|string[], type: Required<App
 					caseSensitive = true;
 				}
 				v = unescapeRegex(v, {escapePipes: false, escapeWildcards: false});
-				// Only surround with quotes when we're joining multiple values into one string and this sub-value contains whitespace
-				return Array.isArray(value) && v.match(/\s+/) ? `"${v}"` : v;
+				// N-gram inputs hold a single raw token. The search form joins formatted terms.
+				return Array.isArray(value) ? quoteSearchTerm(v) : v;
 			}).join(' ');
 
 			return {
@@ -211,6 +188,31 @@ type SplitString = {
 	isQuoted: boolean;
 };
 
+/** Encode one value for the search form tokenizer. Only backslashes next to a quote need doubling. */
+function quoteSearchTerm(value: string, quoted = /\s/.test(value)) {
+	const term = value.replace(/(\\*)"/g, '$1$1\\"');
+	return quoted ? '"' + term.replace(/(\\+)$/, '$1$1') + '"' : term;
+}
+
+/**
+ * Insert a literal corpus value into an annotation input.
+ * The query builder takes a regex. Wildcard inputs interpret |, * and ? themselves
+ * and escape other regex punctuation when compiling the query.
+ */
+export function escapeAutocompletionForAnnotation(mode: 'regex' | 'wildcards' | 'ngram') {
+	if (mode === 'regex') return escapeRegex;
+	return (value: string) => {
+		const literal = value.replace(/[|*?]/g, '\\$&');
+		// Each n-gram input already holds one token, including any spaces.
+		return mode === 'ngram' ? literal : quoteSearchTerm(literal);
+	};
+}
+
+/** In a metadata filter, a quoted term is literal even when it contains * or ?. */
+export function escapeAutocompletionForFilter(value: string) {
+	return quoteSearchTerm(value, true);
+}
+
 /**
  * Split a search pattern string into its terms.
  * For example strings input in the "Simple Search" input.
@@ -218,7 +220,7 @@ type SplitString = {
  * Double quotes and whitespace that has been used as separator is stripped from the value field of the returned structs.
  * Stripped quotes (not whitespace!) are however still reflected in the start and end properties. (meaning for a string that isQuoted, (end-start) === (value.length + 2))
  * This is because this function is also used to split out (and replace) the currently selected word/sequence of words for autocompleted annotations.
- * Note: quote escaping is not taken into consideration. Backslashes are treated as any other character
+ * A backslash before a quote escapes it; a pair before a quote represents one backslash.
  * Examples:
  * "split word" behind another few --> ["split word", "behind", "another", "few"]
  * "wild* in split words" and such --> ["wild.* in split words", "and", "such"]
@@ -231,10 +233,21 @@ export const splitIntoTerms = (value: string, useQuoteDelimiters: boolean): Spli
 	let seg = '';
 	let start = 0;
 	let segs: Array<{start: number, end: number, value: string, isQuoted: boolean}> = [];
-	for (const c of value) {
+	for (; i < value.length; i++) {
+		const c = value[i];
 		switch (c) {
 			case '"':
 				if (useQuoteDelimiters) {
+					// Count preceding backslashes to determine if the quote is escaped or not.
+					// Even = unescaped, odd = escaped.
+					const slashes = seg.match(/\\+$/)?.[0].length ?? 0;
+					if (slashes) {
+						seg = seg.slice(0, -Math.ceil(slashes / 2));
+						if (slashes % 2) {
+							seg += c;
+							break;
+						}
+					}
 					// start or end of section (possibly both?)
 					if (seg) {
 						segs.push({start, end: i+1, value: seg, isQuoted: inQuotes})
@@ -265,10 +278,9 @@ export const splitIntoTerms = (value: string, useQuoteDelimiters: boolean): Spli
 				seg += c;
 				break;
 		}
-		++i;
 	}
 	if (seg) {
-		segs.push({start, end: i+1, value: seg, isQuoted: inQuotes});
+		segs.push({start, end: i, value: seg, isQuoted: inQuotes});
 		seg = '';
 	}
 	return segs;

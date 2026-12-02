@@ -18,6 +18,7 @@
 				:dir="textDirection"
 
 				:get-data="getSuggestions"
+				:format-suggestion="escapeAutocompletionForFilter"
 				v-model="modelvalue"
 			/>
 		</div>
@@ -28,12 +29,14 @@
 </template>
 
 <script lang="ts">
+import { escapeAutocompletionForFilter } from '@/utils';
 import Autocomplete from '@/components/Autocomplete.vue';
 import FilterText from '@/components/filters/FilterText.vue';
 import { blacklab, getAutocompleteFromUrl } from '@/api';
 
 export default FilterText.extend({
 	components: { Autocomplete },
+	methods: { escapeAutocompletionForFilter },
 	computed: {
 		getSuggestions() {
 			const source = this.definition.metadata as { field: string } | string | undefined;
