@@ -352,7 +352,7 @@ describe('ResultsView', () => {
 	});
 
 	test('corrects invalid capture grouping in the store before retrying', async () => {
-		store.setGroupBy(['capture:word:i:capture']);
+		store.setGroupBy(['capture:word:ci:capture', 'decade:year', 'context:word:i:B1;H1']);
 		selectSearch();
 		shallowMount(ResultsView, {
 			global: { provide: { [resultsStateKey]: results }, plugins: [router, api, corpusContext, customizations] },
@@ -362,7 +362,7 @@ describe('ResultsView', () => {
 		requests[0].reject({ title: 'UNKNOWN_MATCH_INFO', isCancelledRequest: false });
 		await flush();
 
-		expect(store.state.groupBy).toEqual([]);
+		expect(store.state.groupBy).toEqual(['decade:year', 'context:word:i:B1;H1']);
 		expect(customizations.formatError).toHaveBeenCalledWith(expect.anything(), 'groups');
 		expect(api.blacklabApi.getHits).toHaveBeenCalledTimes(2);
 	});

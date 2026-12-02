@@ -1,5 +1,5 @@
 import type { SingleSelectFieldDefinition } from '@/features/form/fields/generic/select-field';
-import { stringPersistenceCodec } from '@/features/form/model/controllers/persistence-codec';
+import { scalar, stringPersistenceCodec } from '@/features/form/model/controllers/persistence-codec';
 import { defineFieldController, type FieldControllerConfig, type FieldControllerFor, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 import type { FormOutputName } from '@/features/form/model/types/form-output';
 import { groupDisplayModes } from '@/types/group-display-mode';
@@ -11,7 +11,7 @@ export type ResultControllerConfig = {
 type ResultFieldConfig = FieldControllerConfig<SingleSelectFieldDefinition, ResultControllerConfig>;
 
 function createOutputController<Kind extends string>(kind: Kind, output: Extract<FormOutputName, 'group' | 'sort'>): FieldControllerFor<Kind, SingleSelectFieldDefinition, ResultControllerConfig> {
-	const codec = stringPersistenceCodec(({ config }: FieldPersistenceContext<ResultFieldConfig>) => config.defaultValue ?? '');
+	const codec = output === 'group' ? scalar() : stringPersistenceCodec(({ config }: FieldPersistenceContext<ResultFieldConfig>) => config.defaultValue ?? '');
 	return defineFieldController<Kind, SingleSelectFieldDefinition, ResultControllerConfig>({
 		kind,
 		outputs: [output],

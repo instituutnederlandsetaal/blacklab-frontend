@@ -141,7 +141,7 @@ import { useCorpus } from '@/features/corpus/corpus-context';
 import { createCollocationHitsParameters } from '@/pages/search/model/results/collocation-request';
 import { isEffectiveCollocationParameters, type ExecutedSearchRequest } from '@/pages/search/model/results/result-types';
 import { useResultsState, type ResultView } from '@/pages/search/model/results/results-state';
-import { humanizeGroupByOrSortBy, humanizeSerializedGroupBy, parseGroupBy, parseSortBy, serializeSortByOrGroupBy } from '@/pages/search/results/groupby/grouping';
+import { humanizeGroupByOrSortBy, humanizeSerializedGroupBy, parseSortBy } from '@/pages/search/results/groupby/grouping';
 import type { DisplaySettingsForRendering } from '@/pages/search/results/table/table-layout';
 import { makeColumns, makeRows } from '@/pages/search/results/table/table-layout';
 import type { NormalizedAnnotation } from '@/types/apptypes';
@@ -355,11 +355,8 @@ function refresh() {
 				if (request.value !== nextRequest) return;
 				// Grouping on a capture group that no longer exists can only be detected after the request.
 				if (data.title === 'UNKNOWN_MATCH_INFO' && groupBy.value.length > 0) {
-					debugLog('results', 'grouping failed, clearing groupBy');
-					const okayGroups = parseGroupBy(groupBy.value, results.value ?? undefined).filter(
-						group => !((group.type === 'context' && group.context.type === 'label') || (group.type === 'metadata' && group.metadata.type === 'span-attribute')),
-					);
-					groupBy.value = serializeSortByOrGroupBy(okayGroups);
+					const remaining = groupBy.value.filter(group => !/^-?(capture|span-attribute):/i.test(group));
+					if (remaining.length < groupBy.value.length) groupBy.value = remaining;
 				}
 				setError(data, executed.operation === 'collocations' || !!params.group);
 			},

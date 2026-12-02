@@ -1,7 +1,7 @@
 import { toValue } from 'vue';
 
 import type { SingleSelectFieldDefinition } from '@/features/form/fields/generic/select-field';
-import { stringPersistenceCodec } from '@/features/form/model/controllers/persistence-codec';
+import { scalar } from '@/features/form/model/controllers/persistence-codec';
 import { defineFieldController, type FieldControllerConfig, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 import { anyToken } from '@/features/form/model/types/form-query-ir';
 
@@ -21,7 +21,7 @@ function defaultState(config: Config): string {
 }
 
 export function createExploreAnnotationController<Kind extends string, Extra extends ExploreAnnotationControllerConfig>(kind: Kind, diagnosticName: string, frequency: boolean) {
-	const codec = stringPersistenceCodec(({ config }: FieldPersistenceContext<Config<Extra>>) => defaultState(config)).refine((value, { config }) => {
+	const codec = scalar<FieldPersistenceContext<Config<Extra>>>().refine((value, { config }) => {
 		return !value || findOption(config.options, value) ? undefined : `Cannot restore ${diagnosticName} annotation '${value}' because it is not present in the current options.`;
 	});
 

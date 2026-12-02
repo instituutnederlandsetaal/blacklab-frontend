@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextTick, ref, shallowRef, type Ref } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 
+import { searchFormIds } from '@/customization-api/shared/form/ids';
 import type { CorpusContext } from '@/features/corpus/corpus-context';
 import { ContainerRenderer, createCollocationTarget, filterTextController, FormBuilder, FormRuntime, TextField, type CompiledFormResult } from '@/features/form';
 import { createSearchFormBinding } from '@/pages/search/bindings/search-form-binding';
@@ -16,7 +17,7 @@ import { ResultsState } from '@/pages/search/model/results/results-state';
 import { createSubmittedSearch, type SubmittedSearchState } from '@/pages/search/model/submitted-search';
 import type { Corpus } from '@/types/apptypes';
 
-import { createCorpus } from './form/search-form-fixture';
+import { createCorpus, createSearchFormFixture } from './form/search-form-fixture';
 
 let loadedCorpus: Ref<Corpus | undefined>;
 let submittedSearch: SubmittedSearchState;
@@ -233,6 +234,35 @@ describe('search URLs and browser history', () => {
 		await vi.waitFor(() => expect(results.view('hits').state.first).toBe(40));
 		expect(window.location.href).toBe(grouped);
 		expect(window.history.length).toBe(length + 2);
+	});
+
+	test('reopening regrouped Frequency results restores the submitted annotation and the edited results grouping', async () => {
+		const fixture = createSearchFormFixture();
+		cleanup.push(() => fixture.scope.stop());
+		const form = fixture.createRuntime(corpus);
+		const formId = searchFormIds.exploreForm('frequency');
+		const annotation = searchFormIds.exploreFrequencyAnnotation();
+		const { router, sync, searchForm } = await setup(path, {
+			beforeStateLoaded: async runtime => {
+				runtime.value = form;
+			},
+		});
+		await flushPromises();
+
+		form.state.state.value[annotation] = 'lemma';
+		await sync.run(() => searchForm.submit(form.compile(formId)));
+		await sync.run(() => results.view('hits').setGroupBy(['field:title']));
+		const link = router.currentRoute.value.fullPath;
+		await router.push(path);
+		await router.push(link);
+		await flushPromises();
+
+		expect(form.state.uiState.value[searchFormIds.root()]).toBe(searchFormIds.exploreSection());
+		expect(form.state.uiState.value[searchFormIds.exploreFormsContainer()]).toBe(formId);
+		expect(form.state.state.value[annotation]).toBe('lemma');
+		expect(results.parameters.value?.group).toBe('field:title');
+		await sync.run(() => searchForm.submit(form.compile(formId)));
+		expect(results.parameters.value?.group).toBe('hit:lemma');
 	});
 
 	test('incoming navigation supersedes a pending result change without saving it to history', async () => {

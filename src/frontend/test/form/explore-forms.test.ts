@@ -23,6 +23,36 @@ afterEach(() => {
 });
 
 describe('Explore forms', () => {
+	test.each([
+		['corpora', 'field:author', 'field:genre'],
+		['frequency', 'hit:word', 'hit:lemma'],
+		['ngram', 'hit:word', 'hit:lemma'],
+	] as const)('restores the submitted %s grouping after the configured default changes', (mode, originalGroup, newGroup) => {
+		const formId = ids.exploreForm(mode);
+		const submitted = fixture.createRuntime().compile(formId);
+		const config = UIStore.getState().explore;
+		config.defaultGroupAnnotationId = 'lemma';
+		config.defaultGroupMetadataId = 'genre';
+		const runtime = fixture.createRuntime();
+		expect(runtime.compile(formId).params.group).toBe(newGroup);
+
+		runtime.state.replaceState(readSearchFormState(runtime, { ...submitted.encoded, patt: submitted.params.patt, group: 'field:title' }));
+
+		expect(runtime.state.uiState.value[ids.exploreFormsContainer()]).toBe(formId);
+		expect(runtime.compile(formId).params.group).toBe(originalGroup);
+	});
+
+	test('preserves ungrouped Documents when metadata grouping options become available', () => {
+		const config = UIStore.getState().results.shared;
+		config.groupMetadataIds = [];
+		const formId = ids.exploreForm('corpora');
+		const submitted = fixture.createRuntime().compile(formId);
+		config.groupMetadataIds = ['author'];
+		const runtime = fixture.createRuntime();
+		runtime.state.replaceState(readSearchFormState(runtime, submitted.encoded));
+		expect(runtime.compile(formId).params.group).toBeNull();
+	});
+
 	test('builds Documents as a form with configuration-backed defaults, shared filters, and a result preset', () => {
 		const runtime = fixture.createRuntime();
 		const groupByFieldId = ids.exploreCorporaGroupBy();

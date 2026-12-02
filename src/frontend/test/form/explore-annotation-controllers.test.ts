@@ -46,7 +46,6 @@ describe('Explore annotation controllers', () => {
 		expect(controller.createDefaultState(config as never, runtime)).toBe('lemma');
 		expect(controller.createDefaultState({ ...config, defaultAnnotationId: 'removed' } as never, runtime)).toBe('word');
 		expect(controller.createDefaultState({ ...config, defaultAnnotationId: null, options: [] } as never, runtime)).toBe('');
-		expect(controller.persistence.codec.decode(null, { config: config as never, runtime })).toBe('lemma');
 	});
 
 	test('emits the frequency pattern before its exact hit grouping', () => {

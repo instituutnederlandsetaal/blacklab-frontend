@@ -10,6 +10,7 @@ import { computed, nextTick, reactive } from 'vue';
 
 import type { EffectiveSearchParameters } from '@/pages/search/model/results/result-types';
 import { type ResultsState, resultsStateKey } from '@/pages/search/model/results/results-state';
+import { parseGroupBy, serializeSortByOrGroupBy } from '@/pages/search/results/groupby/grouping';
 import type { Corpus } from '@/types/apptypes';
 import type { BLHitGroupResults, BLHitResults } from '@/types/blacklabtypes';
 
@@ -210,4 +211,13 @@ describe('GroupBy', () => {
 		wrapper.unmount();
 		expect(unmounted.request.cancel).toHaveBeenCalledOnce();
 	});
+});
+
+test('restores a capture on the target field of a cross-field relation', () => {
+	const results = hitResults('hello');
+	results.summary.pattern!.matchInfos = { alignment: { type: 'relation', targetField: 'contents__nl' } };
+	const input = 'capture:lemma:i:alignment:target';
+	const [group] = parseGroupBy([input], results);
+	expect(group).toMatchObject({ type: 'context', annotation: 'lemma', fieldName: 'contents__nl', caseSensitive: false, context: { type: 'label', relation: 'target' } });
+	expect(serializeSortByOrGroupBy(group)).toBe(input);
 });

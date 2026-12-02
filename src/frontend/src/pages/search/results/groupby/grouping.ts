@@ -38,8 +38,6 @@ export type GroupByContext<T extends ContextPositional | ContextLabel = ContextP
 type MetadataDocument = {
 	type: 'document';
 	field: string;
-	/** Sort/group by the decade of the year given in specified metadata field (rounds the value of the field down to the nearest multiple of 10, so 1976 becomes 1970). */
-	decade?: boolean;
 };
 /** Span-level metadata */
 type MetadataSpanAttribute = {
@@ -85,177 +83,118 @@ function never(x: never): never {
 	throw e;
 }
 
-function determineRelationPartField(results: BLSearchResult | undefined, label: string, relationPart: string | undefined, overriddenFieldName: string | undefined) {
-	const defaultFieldName = overriddenFieldName ?? results?.summary.pattern?.fieldName ?? '';
-	const matchInfoDef = results?.summary.pattern?.matchInfos?.[label];
-	if (matchInfoDef) {
-		// Make sure we return the correct field if we're referencing a crossfield relation target
-		if (relationPart === 'target') return matchInfoDef.targetField ?? defaultFieldName;
-		else return matchInfoDef.fieldName ?? defaultFieldName;
-	}
-	return defaultFieldName;
+function determineRelationPartField(results: BLSearchResult | undefined, label: string, relationPart: string | undefined, fallbackField: string | undefined) {
+	const pattern = results?.summary.pattern;
+	const matchInfo = pattern?.matchInfos?.[label];
+	return (relationPart === 'target' ? matchInfo?.targetField : matchInfo?.fieldName) ?? fallbackField ?? pattern?.fieldName;
 }
 
-/**
- * Parse a GroupBy or SortBy string. Without the leading '-' for sorting.
- * Shared between grouping and sorting as they largely use the same criterium syntax.
- * Dedicated grouping/sorting options are handled in the parseGroupBy/parseSortBy functions internally.
- *
- * https://blacklab.ivdnt.org/server/rest-api/corpus/hits/get.html#criteria-for-sorting-grouping-and-faceting
- */
+const positionBySection = { hit: 'H', before: 'B', after: 'A' } as const;
+const sectionByPosition = {
+	[positionBySection.hit]: 'hit',
+	[positionBySection.before]: 'before',
+	[positionBySection.after]: 'after',
+} as const;
+
+function parsePosition(type: string, spec?: string): ContextPositional | undefined {
+	if (type === 'context') {
+		// The slider represents one position or one closed interval.
+		const match = spec?.match(/^([BHAELR])(?:([1-9]\d*)(?:-([1-9]\d*))?)?$/);
+		if (!match) return;
+		const [, anchor, first, last] = match;
+		const position = (anchor === 'L' ? 'B' : anchor === 'R' ? 'A' : anchor) as ContextPositional['position'];
+		const start = Number(first ?? 1);
+		const end = last ? Number(last) : start;
+		if (start > end || (!first && position === 'E')) return;
+		return {
+			type: 'positional',
+			position,
+			whichTokens: first ? 'specific' : 'all',
+			start,
+			end,
+		};
+	}
+
+	if (type === 'wordleft' || type === 'wordright') {
+		if (spec !== undefined) return;
+		return { type: 'positional', position: type === 'wordleft' ? 'B' : 'A', whichTokens: 'first', start: 1, end: 1 };
+	}
+
+	const section = type === 'left' ? 'before' : type === 'right' ? 'after' : type;
+	if (section !== 'hit' && section !== 'before' && section !== 'after') return;
+	const position = positionBySection[section];
+	if (spec === undefined) return { type: 'positional', position, whichTokens: 'all', start: 1, end: 1 };
+	if (section !== 'hit' && /^[1-9]\d*$/.test(spec)) return { type: 'positional', position, whichTokens: 'specific', start: 1, end: Number(spec) };
+}
+
+// The frontend treats case- and diacritics sensitivity together (can't toggle one or the other independently), so preserve BlackLab's mixed modes (ci and di) as custom criteria.
+function isSupportedSensitivity(sensitivity: string | undefined) {
+	return sensitivity === undefined || sensitivity === 's' || sensitivity === 'i';
+}
+
+function parseAnnotation(name: string) {
+	const [fieldName, annotation, extra] = name.includes('%') ? name.split('%') : [undefined, name];
+	if (!annotation || extra !== undefined) return;
+	return { fieldName, annotation };
+}
+
+/** Keep the original BlackLab property whenever the editor cannot represent it in full. */
 function parseCriterium(criterium: string, results?: BLSearchResult): SortingOrGroupingCriterium {
-	const cast = <T>(x: T): T => x;
-
-	const parts = criterium.split(':');
-	const type = parts.length > 0 ? parts[0] : '';
-
-	// some group by options refer to an annotation, optionally preceded by a field name and %.
-	const [optFieldName, optAnnotName] = parts.length > 1 && parts[1].includes('%') ? parts[1].split('%') : [undefined, parts.length > 1 ? parts[1] : undefined];
+	const custom: GroupByCustom = { type: 'custom', value: criterium };
+	const [type, ...parts] = criterium.split(':');
 
 	switch (type) {
-		// grouping by metadata
-		case 'field':
-		case 'decade':
+		case 'field': {
+			const [field, sensitivity, extra] = parts;
+			if (!field || extra !== undefined || !isSupportedSensitivity(sensitivity)) return custom;
 			return {
 				type: 'metadata',
-				caseSensitive: parts[2] === 's',
-				metadata: {
-					type: 'document',
-					field: parts[1],
-					decade: type === 'decade',
-				},
-			};
-		case 'capture':
-			const [_, __, sensitivity, label, relationPart] = parts;
-			const actualFieldName = determineRelationPartField(results, label, relationPart, optFieldName);
-			return cast<GroupByContext>({
-				type: 'context',
-				fieldName: actualFieldName,
-				annotation: optAnnotName,
+				metadata: { type: 'document', field },
 				caseSensitive: sensitivity === 's',
-				context: {
-					type: 'label',
-					// label can be either a capture label (a:"word") or a relation (whether explicitly captured or not, e.g. _ a:--> _).
-					label,
-					relation: relationPart as 'source' | 'target' | 'full' | undefined,
-				},
-			});
+			};
+		}
 		case 'span-attribute': {
-			const [__, tagName, attributeName, sensitivity] = parts;
-			// @@@ TODO: how do we pass fieldName with span-attribute?
-			//           (or is that determined automatically by BL based on capture name..?)
-			//const actualFieldName = determineRelationPartField(results, tagName, 'source', optFieldName);
+			const [spanName, attributeName, sensitivity, extra] = parts;
+			if (!spanName || !attributeName || extra !== undefined || !isSupportedSensitivity(sensitivity)) return custom;
 			return {
 				type: 'metadata',
-				caseSensitive: sensitivity === 's', // NOTE: ignored, determined by how spans were indexed (the new default is case-insensitive)
-				metadata: {
-					type: 'span-attribute',
-					spanName: tagName,
-					attributeName: attributeName, ///@@@@@
-				},
+				metadata: { type: 'span-attribute', spanName, attributeName },
+				caseSensitive: sensitivity !== 'i',
+			};
+		}
+		case 'capture': {
+			const [name, sensitivity, label, relation, extra] = parts;
+			if (!name || !label || extra !== undefined || !isSupportedSensitivity(sensitivity)) return custom;
+			if (relation !== undefined && relation !== 'source' && relation !== 'target' && relation !== 'full') return custom;
+
+			const parsed = parseAnnotation(name);
+			if (!parsed) return custom;
+			return {
+				type: 'context',
+				annotation: parsed.annotation,
+				fieldName: determineRelationPartField(results, label, relation, parsed.fieldName),
+				caseSensitive: sensitivity === 's',
+				context: { type: 'label', label, relation },
 			};
 		}
 		case 'hit':
-			return cast<GroupByContext>({
-				type: 'context',
-				fieldName: optFieldName,
-				annotation: optAnnotName,
-				caseSensitive: parts[2] === 's',
-				context: {
-					type: 'positional',
-					position: 'H',
-					whichTokens: 'all',
-					start: 1,
-					end: 1,
-				},
-			});
-		// grouping by words in/around the hit
 		case 'left':
 		case 'before':
 		case 'right':
-		case 'after': {
-			const [_, _annot, caseSensitive, howManyWords] = parts;
-			const start = 1; // these always start at 1. The number is just "how many words before or after"
-			const end = Number(howManyWords);
-			const fullContext = isNaN(end);
-
-			return cast<GroupByContext>({
-				type: 'context',
-				fieldName: optFieldName,
-				annotation: optAnnotName,
-				caseSensitive: caseSensitive === 's',
-				context: {
-					type: 'positional',
-					position: type === 'left' || type === 'before' ? 'B' : 'A',
-
-					whichTokens: fullContext ? 'all' : 'specific',
-					start,
-					end,
-				},
-			});
-		}
-		// legacy; these are now before/after, but we still parse them for backwards compatibility.
+		case 'after':
 		case 'wordleft':
 		case 'wordright':
-			return cast<GroupByContext>({
-				type: 'context',
-				fieldName: optFieldName,
-				annotation: optAnnotName,
-				caseSensitive: parts[2] === 's',
-				context: {
-					type: 'positional',
-					position: type === 'wordleft' ? 'B' : 'A',
-					whichTokens: 'first',
-					start: 1,
-					end: 1,
-				},
-			});
-
-		// grouping by specific context (e.g. at (a) specific offset(s) within/before/after the hit)
-		// these are a bit more complex, and we don't support all options in the UI.
-		// when we encounter one we can't parse fully, we'll just returns the parts we can parse.
 		case 'context': {
-			const [_, _annot, caseSensitive, spec, _targetField] = parts;
-			const parsedSpec = spec.match(/(L|R|H|E|B|A)(\d*)-?(\d*)/);
-			if (parsedSpec) {
-				// this can contain more, like ; and a second(+) set of positions. We'll ignore that for now.
-				let [_, position, startMaybe, endMaybe] = parsedSpec;
-				// right/left -> before/after. Since BL 4
-				if (position === 'R') position = 'A';
-				if (position === 'L') position = 'B';
+			const [name, sensitivity, spec, extra] = parts;
+			if (!name || extra !== undefined || !isSupportedSensitivity(sensitivity)) return custom;
 
-				const fullContext = !startMaybe && !endMaybe;
-				let start = Number(startMaybe) || 1;
-				let end = Number(endMaybe) || 5;
-
-				return cast<GroupByContext>({
-					type: 'context',
-					fieldName: optFieldName,
-					annotation: optAnnotName,
-					caseSensitive: caseSensitive === 's',
-					context: {
-						type: 'positional',
-						position: position as any,
-
-						whichTokens: fullContext ? 'all' : 'specific',
-						start,
-						end,
-					},
-				});
-			} else {
-				return {
-					type: 'custom',
-					value: criterium,
-				};
-			}
+			const annotation = parseAnnotation(name);
+			const context = parsePosition(type, spec);
+			if (!annotation || !context) return custom;
+			return { type: 'context', ...annotation, context, caseSensitive: sensitivity !== 'i' };
 		}
-		default: {
-			console.warn(`Unknown group by/sort by criterium type: ${type} (full: ${criterium})`);
-			return {
-				type: 'custom',
-				value: criterium,
-			};
-		}
+		default:
+			return custom;
 	}
 }
 
@@ -272,7 +211,7 @@ export function parseSortBy(sortBy: string, results?: BLSearchResult): SortBy {
 	}
 
 	return {
-		...parseGroupBy([sortBy], results)[0],
+		...parseCriterium(sortBy, results),
 		inverted,
 	};
 }
@@ -285,12 +224,19 @@ export function parseGroupBy(groupBy: string[], results?: BLSearchResult): Group
 	return groupBy.map(part => parseCriterium(part, results));
 }
 
+function serializeContextProperty(annotation: string | undefined, caseSensitive: boolean, spec: string): string {
+	if (spec === 'H' || spec === 'B' || spec === 'A') {
+		const property = sectionByPosition[spec];
+		return `${property}:${annotation}${caseSensitive ? '' : ':i'}`;
+	}
+	return `context:${annotation}:${caseSensitive ? 's' : 'i'}:${spec}`;
+}
+
 /** See https://blacklab.ivdnt.org/server/rest-api/corpus/hits/get.html#criteria-for-sorting-grouping-and-faceting */
 export function serializeSortByOrGroupBy(groupBy: GroupBy | SortBy): string;
 export function serializeSortByOrGroupBy(groupBy: GroupBy[] | SortBy[]): string[];
 export function serializeSortByOrGroupBy(groupBy: GroupBy | SortBy | GroupBy[] | SortBy[]): string | string[] {
 	function serialize(g: GroupBy | SortBy): string {
-		const optTargetField = g.type === 'context' && g.fieldName ? `${g.fieldName}%` : '';
 		switch (g.type) {
 			case 'group-property': {
 				return g.property;
@@ -308,30 +254,15 @@ export function serializeSortByOrGroupBy(groupBy: GroupBy | SortBy | GroupBy[] |
 			}
 			case 'context': {
 				const ctx = g.context;
-				if (ctx.type === 'label') {
-					return `capture:${g.annotation}:${g.caseSensitive ? 's' : 'i'}:${ctx.label}${ctx.relation ? ':' + ctx.relation : ''}`;
-				} else if (ctx.type === 'positional') {
-					/*
-						Examples:
-						{ type: 'positional', position: 'B', whichTokens: 'specific', start: 1, end: 2 } ==> 'context:capture:s:B1-2'
-						{ type: 'positional', position: 'H', whichTokens: 'all' } ==> 'context:capture:s:H'
-						{ type: 'positional', position: 'A', whichTokens: 'first' } ==> 'context:capture:s:A1-1'
-					*/
+				const sensitivity = g.caseSensitive ? 's' : 'i';
+				if (ctx.type === 'label') return `capture:${g.annotation}:${sensitivity}:${ctx.label}${ctx.relation ? ':' + ctx.relation : ''}`;
 
-					const { position, whichTokens, start, end } = ctx;
-
-					let spec = position; // B, H, A, E
-					if (whichTokens === 'all') {
-					} else if (whichTokens === 'first') spec += '1-1';
-					else if (whichTokens === 'specific') spec += `${start}${end ? '-' + end : ''}`;
-					else {
-						never(whichTokens && g);
-					}
-
-					return `context:${optTargetField}${g.annotation}:${g.caseSensitive ? 's' : 'i'}:${spec}`;
-				} else {
-					never(ctx && g);
-				}
+				const annotation = g.fieldName ? `${g.fieldName}%${g.annotation}` : g.annotation;
+				const { position, whichTokens, start, end } = ctx;
+				let spec: string = position;
+				if (whichTokens === 'first') spec += '1-1';
+				if (whichTokens === 'specific') spec += `${start}-${end}`;
+				return serializeContextProperty(annotation, g.caseSensitive, spec);
 			}
 			case 'custom':
 				return g.value;

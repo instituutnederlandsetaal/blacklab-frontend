@@ -59,7 +59,7 @@ function persistField(context: GatherContext, field: FormFieldNode, state: unkno
 	if (!persistence || !key) return;
 	try {
 		const value = encodeFieldState(field, state, context.runtime);
-		if (value != null && value !== '') persistence.encoded[`${FORM_QUERY_PREFIX}${key}`] = value;
+		if (value != null) persistence.encoded[`${FORM_QUERY_PREFIX}${key}`] = value;
 	} catch (error) {
 		reportIssue(context, 'error', `Could not persist '${key}' for controller '${field.id}': ${error instanceof Error ? error.message : String(error)}`);
 	}
