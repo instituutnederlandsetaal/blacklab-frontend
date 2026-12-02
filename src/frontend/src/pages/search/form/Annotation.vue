@@ -38,6 +38,7 @@
 
 					:autocomplete="autocomplete"
 					:url="autocompleteUrl"
+					:format-suggestion="escapeAutocompletionForAnnotation('wildcards')"
 					v-model="value"
 				/>
 				<div v-if="!bare" class="input-group-btn">
@@ -92,6 +93,7 @@
 
 <script lang="ts">
 import Vue from 'vue';
+import { escapeAutocompletionForAnnotation } from '@/utils';
 
 import * as RootStore from '@/store/search/';
 import * as CorpusStore from '@/store/search/corpus';
@@ -178,6 +180,7 @@ export default Vue.extend({
 		}
 	},
 	methods: {
+		escapeAutocompletionForAnnotation,
 		onFileChanged(event: Event) {
 			const self = this;
 			const fileInput = event.target as HTMLInputElement;

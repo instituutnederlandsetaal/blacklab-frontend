@@ -1,5 +1,5 @@
 import { FilterValue, Option } from '@/types/apptypes';
-import { cast, escapeLucene, mapReduce, spanFilterId, splitIntoTerms, unescapeLucene } from '@/utils';
+import { cast, escapeAutocompletionForFilter, escapeLucene, mapReduce, spanFilterId, splitIntoTerms, unescapeLucene } from '@/utils';
 import { ASTNode, ASTRange } from 'lucene-query-parser';
 
 import { FullFilterState } from '@/store/search/form/filters';
@@ -231,7 +231,10 @@ export const DateUtils = {
 export const valueFunctions: Record<string, FilterValueFunctions<any, any>> = {
 	'filter-autocomplete': cast<FilterValueFunctions<never, string>>({
 		decodeInitialState(id, filterMetadata, filterValues) {
-			return (filterValues[id]?.values || []).map(unescapeLucene).map(val => val.match(/\s+/) ? `"${val}"` : val).join(' ') || null;
+			return filterValues[id]?.values.map(term => {
+				const value = unescapeLucene(term);
+				return term.startsWith('"') || /\s/.test(value) ? escapeAutocompletionForFilter(value) : value;
+			}).join(' ') || null;
 		},
 		luceneQuery(id, filterMetadata, value) {
 			if (!value || !value.trim()) { return null; }

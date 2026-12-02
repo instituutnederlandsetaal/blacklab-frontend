@@ -129,7 +129,7 @@
 							class="form-control"
 
 							useQuoteAsWordBoundary
-
+							:format-suggestion="escapeAutocompletionForAnnotation('ngram')"
 							:placeholder="$tAnnotDisplayName(token.annotation)"
 							:dir="token.annotation.isMainAnnotation ? mainTokenTextDirection : undefined"
 							:disabled="index >= ngramSize"
@@ -180,7 +180,7 @@ import SelectPicker, {Option, OptGroup} from '@/components/SelectPicker.vue';
 import Autocomplete from '@/components/Autocomplete.vue';
 import Lexicon from '@/pages/search/form/Lexicon.vue';
 import ParallelSource from '@/pages/search/form/ParallelSource.vue';
-import { getAnnotationSubset, getMetadataSubset } from '@/utils';
+import { escapeAutocompletionForAnnotation, getAnnotationSubset, getMetadataSubset } from '@/utils';
 import { blacklabPaths } from '@/api';
 
 import debug from '@/utils/debug';
@@ -304,6 +304,7 @@ export default ParallelFields.extend({
 		mainTokenTextDirection: CorpusStore.get.textDirection,
 	},
 	methods: {
+		escapeAutocompletionForAnnotation,
 		updateTokenAnnotation(index: number, id: string) {
 			ExploreStore.actions.ngram.token({
 				index,

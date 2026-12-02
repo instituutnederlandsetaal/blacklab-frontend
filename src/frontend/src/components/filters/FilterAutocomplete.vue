@@ -18,6 +18,7 @@
 				:dir="textDirection"
 
 				:url="autocompleteUrl"
+				:format-suggestion="escapeAutocompletionForFilter"
 				v-model="modelvalue"
 			/>
 		</div>
@@ -28,6 +29,7 @@
 </template>
 
 <script lang="ts">
+import { escapeAutocompletionForFilter } from '@/utils';
 import Autocomplete from '@/components/Autocomplete.vue';
 import FilterText from '@/components/filters/FilterText.vue';
 
@@ -40,6 +42,7 @@ export default FilterText.extend({
 			default: '',
 		}
 	},
+	methods: { escapeAutocompletionForFilter },
 	computed: {
 		autocompleteUrl(): string { return this.definition.metadata as string; },
 		modelvalue: {

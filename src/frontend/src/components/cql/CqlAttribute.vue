@@ -63,6 +63,7 @@
 			/>
 			<!-- Text input with optional autocomplete for free text -->
 			<Autocomplete v-else
+				:format-suggestion="escapeAutocompletionForAnnotation('regex')"
 				data-attribute-role="value"
 				type="text"
 				class="form-control input-sm bl-no-border-radius bl-token-attribute-main-input"
@@ -140,7 +141,7 @@ import Autocomplete from '@/components/Autocomplete.vue';
 import { blacklabPaths } from '@/api';
 
 import useModel from './useModel';
-import { escapeRegex } from '@/utils';
+import { escapeAutocompletionForAnnotation, escapeRegex } from '@/utils';
 
 
 export default useModel<CqlAttributeData>().extend({
@@ -181,6 +182,7 @@ export default useModel<CqlAttributeData>().extend({
 		}
 	},
 	methods: {
+		escapeAutocompletionForAnnotation,
 		escapeRegex,
 		handleTextInput(event: Event) {
 			const target = event.target as HTMLInputElement;
