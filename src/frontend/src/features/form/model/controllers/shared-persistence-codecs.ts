@@ -1,3 +1,4 @@
+import type { RangeFieldState } from '@/features/form/fields/generic/range-field';
 import { array, bool, object, scalar } from '@/features/form/model/controllers/persistence-codec';
 
 import { findOption } from '@/shared/utils/options';
@@ -21,5 +22,10 @@ export const rangeModePersistenceCodec = scalar().mapped({ strict: 's', permissi
 export const rangePersistenceCodec = object({
 	low: scalar().default('').at('l'),
 	high: scalar().default('').at('h'),
-	mode: rangeModePersistenceCodec.default(({ config }) => config.mode ?? 'strict').at('m'),
-}).default(({ config }) => ({ low: '', high: '', mode: config.mode ?? 'strict' }));
+	mode: rangeModePersistenceCodec.at('m'),
+})
+	.default(({ config }) => ({ low: '', high: '', mode: config.mode ?? 'strict' }))
+	.transform<RangeFieldState>({
+		encode: (state, { config }) => ({ ...state, mode: config.mode ?? state.mode }),
+		decode: (state, { config }) => ({ ...state, mode: config.mode ?? state.mode }),
+	});

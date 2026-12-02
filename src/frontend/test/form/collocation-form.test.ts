@@ -228,7 +228,7 @@ describe('Collocation form', () => {
 
 			const restored = readSearchFormState(replacementRuntime, {
 				'f.form': ids.collocationsForm(),
-				'f.collocations': 'q={s={word;s=god}}',
+				'f.collocations': 'q={s={word;s=god}};b=5;d=5;w=p;a=word;s=0',
 				within: 'p',
 			});
 			expect(restored.rawOverrides).not.toHaveProperty('within');
@@ -236,7 +236,7 @@ describe('Collocation form', () => {
 			replacementRuntime.state.replaceState(restored);
 			const compiled = replacementRuntime.compile(ids.collocationsForm());
 			expect(compiled.params).toMatchObject({ within: 'p' });
-			expect(compiled.encoded['f.collocations']).not.toContain(';w=');
+			expect(compiled.encoded['f.collocations']).toContain(';w=p');
 		} finally {
 			unregister();
 		}
@@ -266,8 +266,8 @@ describe('Collocation form', () => {
 			const replacementRuntime = system.runtime.value!;
 			const restored = readSearchFormState(replacementRuntime, {
 				'f.form': ids.collocationsForm(),
-				'f.collocations': 'q={s={word;s=god}}',
-				'f.witness_year_from-witness_year_to': 'l=1300;h=1310',
+				'f.collocations': 'q={s={word;s=god}};b=5;d=5;a=word;s=0',
+				'f.witness_year_from-witness_year_to': 'l=1300;h=1310;m=s',
 				filter: '(witness_year_from:[1300 TO 1310] AND witness_year_to:[1300 TO 1310])',
 			});
 			expect(restored.state['witnessYear-range']).toEqual({ low: '1300', high: '1310', mode: 'strict' });

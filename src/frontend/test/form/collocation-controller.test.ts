@@ -125,6 +125,16 @@ describe('collocation controller', () => {
 		}
 	});
 
+	test('restores a submitted keyword with its original grouping annotation and within setting after defaults change', () => {
+		const value = withExpertPatterns('[word="ship"]');
+		const codec = collocationController.persistence.codec;
+		const encoded = codec.encode(value, { config, runtime });
+		const restored = codec.decode(encoded, { config: { ...config, defaultAnnotation: 'lemma', defaultWithin: 's' }, runtime });
+		expect(restored.annotation).toBe('word');
+		expect(restored.within).toBe('');
+		expect(collect(restored)).toEqual(collect(value));
+	});
+
 	test('emits a symmetric context as a number', () => {
 		expect(collect(withExpertPatterns('[word="ship"]'))).toContainEqual({ name: 'context', value: 5 });
 	});

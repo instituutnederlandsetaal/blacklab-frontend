@@ -128,8 +128,7 @@ describe('parallel field persistence', () => {
 		const config = { ...parallelConfig, defaultSource: 'contents__en' };
 		const state = { source: 'contents__en', targets: ['contents__nl'], alignBy: 'word-alignment', childStates: { contents__en: '', contents__nl: '' } };
 		const encoded = encode(parallelController, state, config);
-		expect(encoded).toBe('t={contents__nl}');
-		expect(restore(parallelController, encoded!, config)).toEqual(state);
+		expect(restore(parallelController, encoded!, { ...config, defaultSource: 'contents__de', defaultAlignBy: 'sentence' })).toEqual(state);
 	});
 });
 

@@ -197,6 +197,18 @@ describe('Explore forms', () => {
 		expect(compiled.params.patt).not.toContain('=>');
 	});
 
+	test('restores the submitted N-gram source and wildcard tokens after defaults change', () => {
+		const formId = ids.exploreForm('ngram');
+		const corpus = createParallelCorpus();
+		const original = fixture.createRuntime(corpus);
+		const submitted = original.compile(formId);
+		UIStore.getState().explore.defaultSearchAnnotationId = 'lemma';
+		const runtime = fixture.createRuntime({ ...corpus, parallelAnnotatedFields: [...corpus.parallelAnnotatedFields].reverse() });
+		const restored = readSearchFormState(runtime, submitted.encoded);
+		expect(restored.state[ids.exploreParallelSource('ngram')]).toBe('contents__en');
+		expect(restored.state[ids.exploreNgramTokens()]).toEqual(original.state.state.value[ids.exploreNgramTokens()]);
+	});
+
 	test('restores a scoped N-gram URL including active anonymous token state', () => {
 		const runtime = fixture.createRuntime();
 		runtime.state.state.value[ids.exploreNgramTokens()] = [

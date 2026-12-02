@@ -55,8 +55,8 @@ type PersistedParallelState = {
 const nullableScalar = scalar().transform<string | null>({ encode: value => value ?? '', decode: value => value || null });
 
 const persistedParallelCodec = object({
-	source: nullableScalar.default(({ config, runtime }) => createDefaultParallelFieldState(config, runtime).source).at('s'),
-	alignBy: nullableScalar.default(({ config, runtime }) => createDefaultParallelFieldState(config, runtime).alignBy).at('a'),
+	source: nullableScalar.default(null).at('s'),
+	alignBy: nullableScalar.default(null).at('a'),
 	targets: array(scalar()).default([]).at('t'),
 	childPayloads: record(scalar()).default({}).at('q'),
 });
@@ -68,7 +68,7 @@ const parallelPersistenceCodec = persistedParallelCodec
 			for (const fieldId of new Set([state.source, ...state.targets].filter((id): id is string => id != null))) {
 				const childState = state.childStates[fieldId] ?? createDefaultParallelChildState(config, runtime);
 				const payload = encodeFieldState(config.childFieldTemplate, childState, runtime);
-				if (payload) childPayloads[fieldId] = payload;
+				if (payload != null) childPayloads[fieldId] = payload;
 			}
 			return { source: state.source, alignBy: state.alignBy, targets: state.targets, childPayloads };
 		},
@@ -101,7 +101,7 @@ const parallelPersistenceCodec = persistedParallelCodec
 			};
 		},
 	})
-	.default(({ config, runtime }) => createDefaultParallelFieldState(config, runtime));
+	.default({ source: null, targets: [], alignBy: null, childStates: {} });
 
 export const parallelController = defineFieldController<'parallel', ParallelFieldDefinition>({
 	kind: 'parallel',

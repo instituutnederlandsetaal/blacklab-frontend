@@ -136,20 +136,17 @@ const contextValue = number<CollocationPersistenceContext>().refine(value =>
 const keywordPattern = patternStateCodec('keyword');
 const collocatePattern = patternStateCodec('collocate');
 
-const stateCodec = object({
+const persistenceCodec = object({
 	keyword: keywordPattern.at('q'),
 	collocateEnabled: bool<CollocationPersistenceContext>().default(false).at('ce'),
 	collocatePattern: collocatePattern.at('cp'),
-	before: contextValue.default(5).at('b'),
-	after: contextValue.default(5).at('d'),
-	within: scalar<CollocationPersistenceContext>()
-		.default(({ config }) => config.defaultWithin)
-		.at('w'),
+	before: contextValue.at('b'),
+	after: contextValue.at('d'),
+	within: scalar<CollocationPersistenceContext>().default('').at('w'),
 	annotation: scalar<CollocationPersistenceContext>()
-		.default(({ config }) => config.defaultAnnotation)
 		.refine((value, { config }) => (findOption(config.annotationOptions, value) ? undefined : `Cannot restore collocation grouping annotation '${value}' because it is not available.`))
 		.at('a'),
-	sensitive: bool<CollocationPersistenceContext>().default(false).at('s'),
+	sensitive: bool<CollocationPersistenceContext>().at('s'),
 }).transform<CollocationFieldState>({
 	encode: state => ({ ...state, collocateEnabled: state.collocate.enabled, collocatePattern: state.collocate.pattern }),
 	decode: ({ collocateEnabled, collocatePattern, ...state }) => ({
@@ -157,7 +154,6 @@ const stateCodec = object({
 		collocate: { enabled: collocateEnabled, pattern: collocatePattern },
 	}),
 });
-const persistenceCodec = stateCodec.default(context => createDefaultState(context.config, context.runtime)).omitWhen((state, context) => stateCodec.encode(state, context) === '');
 
 /** @public */
 export const collocationController = defineFieldController<'collocation', CollocationFieldDefinition, CollocationControllerConfig>({

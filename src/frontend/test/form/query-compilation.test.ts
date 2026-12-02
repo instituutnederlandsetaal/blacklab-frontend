@@ -5,7 +5,7 @@ import { compileFormNode } from '@/features/form/model/compile/form';
 import { hasEmissions } from '@/features/form/model/compile/gather';
 import { combineCqlPatterns, compileCql, compileFilter } from '@/features/form/model/compile/query-artifact';
 import { annotationTextController, type AnnotationTextFieldConfig } from '@/features/form/model/controllers/annotation-controller';
-import { resultGroupDisplayModeController } from '@/features/form/model/controllers/result-controllers';
+import { resultGroupDisplayModeController, resultSortController } from '@/features/form/model/controllers/result-controllers';
 import { createFormFieldNode } from '@/features/form/model/form-node';
 import { createDefaultFormState } from '@/features/form/model/form-state';
 import type { FieldController, FieldControllerProps, FormRuntimeContext } from '@/features/form/model/types/form-controllers';
@@ -351,6 +351,19 @@ describe('query serialization and normalization', () => {
 });
 
 describe('compiled result presets', () => {
+	test.each(['field:title', ''])('persists a default sort of %j alongside the selected display mode', sort => {
+		const builder = createTestBuilder();
+		const sortField = builder.newField('sort', resultSortController, SelectField, { displayName: 'Sort', defaultValue: sort, options: ['field:title'], persistKey: 'sort' });
+		const display = builder.newField('display', resultGroupDisplayModeController, SelectField, { displayName: 'Display', defaultValue: 'table', options: ['table', 'tokens'], persistKey: 'display' });
+		const form = builder.newForm('docs', ContainerRenderer, {}).addChildren(sortField, display);
+		const runtime = createTestRuntime(builder);
+		expect(runtime.compile(form.id)).toMatchObject({
+			encoded: { 'f.sort': sort, 'f.display': 'table' },
+			params: { sort: sort || null },
+			resultPreset: 'table',
+		});
+	});
+
 	test('includes a field-provided table-mode preset in compiled output', () => {
 		const builder = createTestBuilder();
 		const resultPresetController: FieldController<'result-preset-text', TestTextFieldState, TestTextFieldConfig> = {

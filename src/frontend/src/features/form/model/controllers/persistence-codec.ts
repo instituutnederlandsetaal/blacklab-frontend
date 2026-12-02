@@ -311,10 +311,6 @@ export function scalar<Context = any>(): PersistenceCodec<string, Context> {
 	});
 }
 
-export function stringPersistenceCodec<Context = unknown>(defaultValue: DefaultValue<string, Context> = ''): PersistenceCodec<string, Context> {
-	return scalar<Context>().default(defaultValue);
-}
-
 export function bool<Context = any>(): PersistenceCodec<boolean, Context> {
 	return new PersistenceCodec({
 		encode: value => {

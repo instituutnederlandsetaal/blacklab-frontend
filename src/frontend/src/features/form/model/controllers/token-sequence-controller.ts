@@ -41,24 +41,22 @@ function createDefaultState(config: FieldControllerProps<TokenSequenceFieldConfi
 	return Array.from({ length: tokenSequenceLengthBounds(config).defaultValue }, (_, index) => createDefaultTokenSequenceToken(config, runtime, index));
 }
 
-const tokenSequencePersistenceCodec = array(persistedTokenCodec)
-	.transform<TokenSequenceFieldState>({
-		encode(state, { config, runtime }) {
-			return state.map((token, index) => {
-				const field = createTokenSequenceFieldNode(config, index, token.fieldId);
-				return {
-					fieldId: token.fieldId,
-					payload: encodeFieldState(field, token.fieldState, runtime) ?? '',
-				};
-			});
-		},
-		decode(tokens, { config, runtime }) {
-			const bounds = tokenSequenceLengthBounds(config);
-			if (tokens.length < bounds.min || tokens.length > bounds.max) throw new Error(`Cannot restore token sequence length ${tokens.length}; expected ${bounds.min}-${bounds.max}.`);
-			return tokens.map((token, index) => restoreToken(index, token, config, runtime));
-		},
-	})
-	.default(({ config, runtime }) => createDefaultState(config, runtime));
+const tokenSequencePersistenceCodec = array(persistedTokenCodec).transform<TokenSequenceFieldState>({
+	encode(state, { config, runtime }) {
+		return state.map((token, index) => {
+			const field = createTokenSequenceFieldNode(config, index, token.fieldId);
+			return {
+				fieldId: token.fieldId,
+				payload: encodeFieldState(field, token.fieldState, runtime) ?? '',
+			};
+		});
+	},
+	decode(tokens, { config, runtime }) {
+		const bounds = tokenSequenceLengthBounds(config);
+		if (tokens.length < bounds.min || tokens.length > bounds.max) throw new Error(`Cannot restore token sequence length ${tokens.length}; expected ${bounds.min}-${bounds.max}.`);
+		return tokens.map((token, index) => restoreToken(index, token, config, runtime));
+	},
+});
 
 export const tokenSequenceController = defineFieldController<'token-sequence', TokenSequenceFieldDefinition>({
 	kind: 'token-sequence',

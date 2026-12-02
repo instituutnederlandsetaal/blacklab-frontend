@@ -6,7 +6,7 @@ import { createDefaultRadioFieldState, type RadioFieldDefinition } from '@/featu
 import { createDefaultRangeFieldState, type RangeFieldDefinition } from '@/features/form/fields/generic/range-field';
 import { createDefaultSelectFieldState, type SelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { createDefaultTextFieldState, type TextFieldDefinition } from '@/features/form/fields/generic/text-field';
-import { object, scalar, stringPersistenceCodec } from '@/features/form/model/controllers/persistence-codec';
+import { object, scalar } from '@/features/form/model/controllers/persistence-codec';
 import { rangeModePersistenceCodec, rangePersistenceCodec, selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/controllers/shared-persistence-codecs';
 import { booleanNode, filter, filterRange, summary, type LuceneNode } from '@/features/form/model/types';
 import { defineFieldController, type FieldControllerConfig, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
@@ -31,9 +31,9 @@ function metadataPersistKey(config: MetadataFilterControllerConfig | BiMetadataF
 	return isBiFieldConfig(config) ? `${config.fromField}-${config.toField}` : config.metadataFieldId;
 }
 
-const radioPersistenceCodec = stringPersistenceCodec<FieldPersistenceContext<MetadataFilterRadioConfig>>().refine((value, { config }) =>
-	!value || findOption(config.options, value) ? undefined : `Cannot restore values no longer present in the current options: ${value}.`,
-);
+const radioPersistenceCodec = scalar<FieldPersistenceContext<MetadataFilterRadioConfig>>()
+	.default('')
+	.refine((value, { config }) => (!value || findOption(config.options, value) ? undefined : `Cannot restore values no longer present in the current options: ${value}.`));
 
 const datePartCodec = scalar()
 	.refine(value => (value.split('-').length <= 3 ? undefined : `Cannot restore date value '${value}' with more than three components.`))
@@ -49,7 +49,7 @@ const datePartCodec = scalar()
 const datePersistenceCodec = object({
 	startDate: datePartCodec.at('s'),
 	endDate: datePartCodec.at('e'),
-	mode: rangeModePersistenceCodec.default(({ config }) => config.mode ?? 'strict').at('m'),
+	mode: rangeModePersistenceCodec.at('m'),
 })
 	.transform<DateFieldState>({
 		encode: (state, { config }) => ({

@@ -24,7 +24,6 @@ import {
 	type FormEmission,
 	type TokenSequenceCreateField,
 } from '@/features/form';
-import { type CollocationFieldState } from '@/features/form/fields/collocation-field';
 import { compileCql } from '@/features/form/model/compile/query-artifact';
 import { type CqlPatternNode } from '@/features/form/model/types/form-query-ir';
 
@@ -65,14 +64,14 @@ describe('collocation field persistence', () => {
 		});
 
 		const restored = restoreForm(builder, { 'f.form': form.id, 'f.collocations': encoded.replace('m=e', 'm=invalid') });
-		expect(collocationController.persistence.codec.encode(restored.state.state[field.id] as CollocationFieldState, codecContext)).toBeNull();
+		expect(restored.state.state[field.id]).toMatchObject({ keyword: { mode: 'simple', expert: '' } });
 		expect(restored.state.issues).toContainEqual({
 			severity: 'error',
 			message: "Could not restore persisted field 'collocations' for 'collocations.field': Cannot decode unmapped value 'invalid'.",
 		});
 
-		const unavailable = restoreForm(builder, { 'f.form': form.id, 'f.collocations': 'a=removed' });
-		expect(collocationController.persistence.codec.encode(unavailable.state.state[field.id] as CollocationFieldState, codecContext)).toBeNull();
+		const unavailable = restoreForm(builder, { 'f.form': form.id, 'f.collocations': encoded.replace('a=word', 'a=removed') });
+		expect(unavailable.state.state[field.id]).toMatchObject({ annotation: 'word' });
 		expect(unavailable.state.issues).toContainEqual({
 			severity: 'error',
 			message: "Could not restore persisted field 'collocations' for 'collocations.field': Cannot restore collocation grouping annotation 'removed' because it is not available.",
@@ -257,7 +256,7 @@ describe('field controller persistence', () => {
 
 	test('range persistence decodes compact bounds', () => {
 		const rangeConfig = { kind: 'field' as const, id: 'range', displayName: 'Range', metadataFieldId: 'range' };
-		expect(restore(filterRangeController, 'l=10;h=20', rangeConfig)).toEqual({ low: '10', high: '20', mode: 'strict' });
+		expect(restore(filterRangeController, 'l=10;h=20;m=s', rangeConfig)).toEqual({ low: '10', high: '20', mode: 'strict' });
 	});
 
 	test('shared range persistence resolves configured modes per field', () => {
@@ -265,16 +264,16 @@ describe('field controller persistence', () => {
 		const withinConfig = { kind: 'field' as const, id: 'within-range', displayName: 'Range', elementName: 's', attributeName: 'length', mode: 'permissive' as const };
 		const state = { low: '10', high: '', mode: 'permissive' as const };
 
-		expect(encode(filterRangeController, state, metadataConfig)).toBe('l=10');
-		expect(restore(filterRangeController, 'l=10', metadataConfig)).toEqual(state);
-		expect(encode(withinAttributeRangeController, state, withinConfig)).toBe('l=10');
-		expect(restore(withinAttributeRangeController, 'l=10', withinConfig)).toEqual(state);
-		expect(restore(filterRangeController, 'l=10', { ...metadataConfig, mode: 'strict' })).toEqual({ ...state, mode: 'strict' });
+		expect(encode(filterRangeController, state, metadataConfig)).toBe('l=10;m=p');
+		expect(restore(filterRangeController, 'l=10;m=p', { ...metadataConfig, mode: undefined })).toEqual(state);
+		expect(encode(withinAttributeRangeController, state, withinConfig)).toBe('l=10;m=p');
+		expect(restore(withinAttributeRangeController, 'l=10;m=p', withinConfig)).toEqual(state);
+		expect(restore(filterRangeController, 'l=10;m=p', { ...metadataConfig, mode: 'strict' })).toEqual({ ...state, mode: 'strict' });
 	});
 
-	test('range persistence rejects an unstructured scalar', () => {
+	test('range persistence rejects an unsupported root value', () => {
 		const rangeConfig = { kind: 'field' as const, id: 'range', displayName: 'Range', metadataFieldId: 'range' };
-		expect(() => restore(filterRangeController, '10', rangeConfig)).toThrow('Object contains an unsupported root value.');
+		expect(() => restore(filterRangeController, '10;m=s', rangeConfig)).toThrow('Object contains an unsupported root value.');
 	});
 
 	test('date persistence decodes compact structured state', () => {
@@ -438,6 +437,6 @@ describe('field controller persistence', () => {
 			range: true,
 		};
 
-		expect(() => restore(filterDateController, 's=2020;unexpected=value', dateConfig)).toThrow("Unsupported object key 'unexpected'.");
+		expect(() => restore(filterDateController, 's=2020;m=s;unexpected=value', dateConfig)).toThrow("Unsupported object key 'unexpected'.");
 	});
 });
