@@ -130,7 +130,7 @@
               <goal>install-node-and-npm</goal>
             </goals>
             <configuration>
-              <nodeVersion>v26.13.1</nodeVersion>
+              <nodeVersion>v24.23.0</nodeVersion>
               <npmVersion>12.2.3</npmVersion>
             </configuration>
           </execution>

@@ -15,9 +15,6 @@ ARG BLACKLAB_IMAGE_VERSION=dev
 # See https://docs.docker.com/reference/dockerfile/#automatic-platform-args-in-the-global-scope
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS builder
 
-# The Node.js Linux build requires libatomic.
-RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
-
 # Copy source
 WORKDIR /app
 COPY . .
