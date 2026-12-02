@@ -93,7 +93,7 @@ export default Vue.extend({
 			} : null;
 		},
 
-		isEnabled(): boolean { return !!(this.getStatistics || this.distributionData || this.growthData); },
+		isEnabled(): boolean { return DOCUMENT_LENGTH >= 0 && !!(this.getStatistics || this.distributionData || this.growthData); },
 		isLoading(): boolean { return this.request != null; }
 	},
 	methods: {

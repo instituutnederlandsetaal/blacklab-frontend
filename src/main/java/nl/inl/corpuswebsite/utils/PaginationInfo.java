@@ -26,7 +26,7 @@ public class PaginationInfo {
     /**
      *
      * @param pageSize if omitted, pagination is disabled, otherwise a non-zero positive integer is expected
-     * @param documentLength the length of the displayed annotated field
+     * @param documentLength the length of the displayed annotated field, or -1 when BlackLab has no count
      * @param requestedPageStart the requested start of the page by the client
      * @param requestedPageEnd the requested end of the page by the client
      * @param hitStart if no (or invalid) requestedPageStart and requestedPageEnd, center around this value based on the page size.
@@ -42,6 +42,13 @@ public class PaginationInfo {
         this.documentLength = documentLength;
 
         this.pageSize = pageSize.orElse(Integer.MAX_VALUE);
+        if (documentLength < 0) {
+            this.clientPageStart = 0;
+            this.clientPageEnd = 0;
+            this.blacklabPageStart = Optional.empty();
+            this.blacklabPageEnd = Optional.empty();
+            return;
+        }
         if (pageSize.isEmpty()) {
             // Pagination is disabled.
             this.clientPageEnd = this.documentLength;

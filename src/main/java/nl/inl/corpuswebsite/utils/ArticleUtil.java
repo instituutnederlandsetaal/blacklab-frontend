@@ -227,7 +227,7 @@ public class ArticleUtil {
         Optional<String> fieldToShow = getParameter("field", request);
         int documentLength = documentMetadata.map(xml -> getDocumentLength(xml, corpus.getMainAnnotatedField(), fieldToShow,
                 BlackLabApi.getBlackLabVersionIfKnown(config).orElseThrow()))
-                .getResult(Integer.MAX_VALUE);
+                .getResult(-1);
         return new PaginationInfo(pageSize, documentLength, pageStart, pageEnd, hitStart);
     }
 
@@ -255,18 +255,20 @@ public class ArticleUtil {
             xpath.declareVariable(requested);
             xpath.declareVariable(main);
             String countElement = version == Version.V4 ? "tokenCount" : "tokens";
-            String legacyFallback = version == Version.V4 ? ", $doc/lengthInTokens" : "";
+            String legacyFallback = version == Version.V4
+                    ? ", $doc/lengthInTokens[$requested = $main or $qualified = $main]" : "";
             var selector = xpath.compile("""
                     let $doc := /blacklabResponse/docInfo,
+                        $qualified := concat(substring-before(concat($main, '__'), '__'), '__', $requested),
                         $counts := $doc/tokenCounts/tokenCount[not(normalize-space(%1$s) = ('', 'null', '(null)'))]
                     return ($counts[fieldName = $requested]/%1$s,
-                            $counts[fieldName = concat(substring-before(concat($main, '__'), '__'), '__', $requested)]/%1$s,
-                            $counts[fieldName = $main]/%1$s%2$s)[1]
+                            $counts[fieldName = $qualified]/%1$s%2$s)[1]
                     """.formatted(countElement, legacyFallback)).load();
             selector.setContextItem(document);
             selector.setVariable(requested, new XdmAtomicValue(field.orElse(mainField)));
             selector.setVariable(main, new XdmAtomicValue(mainField));
-            return Integer.parseInt(selector.evaluateSingle().getStringValue().trim());
+            var value = selector.evaluateSingle();
+            return value == null ? -1 : Integer.parseInt(value.getStringValue().trim());
         } catch (Exception e) {
             throw new IllegalArgumentException("Cannot decode document size", e);
         }

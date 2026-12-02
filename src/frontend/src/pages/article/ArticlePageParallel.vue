@@ -46,7 +46,7 @@ export default Vue.extend({
 		fieldDisplayName() {
 			if (this.fieldDisplayName) {
 				document.getElementById('parallel-version')!.innerText = ` (${this.fieldDisplayName})`;
-				document.getElementById('docLengthTokens')!.innerText = `${this.lengthTokens}`;
+				document.getElementById('docLengthTokens')!.innerText = this.lengthTokens >= 0 ? `${this.lengthTokens}` : '';
 				const contentTitle = document.getElementById('content-title')
 				if (contentTitle)
 					contentTitle.innerHTML = document.getElementById('meta-title')?.innerHTML ?? '??'
