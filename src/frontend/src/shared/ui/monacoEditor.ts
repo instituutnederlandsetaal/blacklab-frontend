@@ -1,6 +1,6 @@
 // Register services before JSON mode loads additional Monaco editor contributions.
 import 'monaco-editor/editor/common/services/treeViewsDndService';
-import 'monaco-editor/editor/contrib/codelens/browser/codelensCache';
+import 'monaco-editor/editor/contrib/codelens/browser/codeLensCache';
 import 'monaco-editor/features/bracketMatching/register';
 import 'monaco-editor/features/clipboard/register';
 import 'monaco-editor/features/comment/register';
