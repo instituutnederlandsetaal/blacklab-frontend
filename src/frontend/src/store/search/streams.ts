@@ -358,7 +358,8 @@ export default () => {
 				// @ts-ignore
 				Vue.$plausible.trackEvent('search', { props: {
 					pattern: cur.params?.patt || '',
-					filter: cur.params?.filter || ''
+					filter: cur.params?.filter || '',
+					form: cur.state.interface.form === 'search' ? cur.state.interface.patternMode : cur.state.interface.exploreMode
 				}});
 			}
 		},
