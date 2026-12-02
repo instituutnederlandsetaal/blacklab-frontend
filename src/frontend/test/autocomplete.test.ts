@@ -3,6 +3,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { expect, test, vi } from 'vitest';
 
+import { escapeRegex, escapeAutocompletionForAnnotation, tokenizeString } from '@/shared/utils/string-utils';
+
 import Autocomplete from '@/shared/ui/Autocomplete.vue';
 import SelectPicker from '@/shared/ui/SelectPicker.vue';
 
@@ -131,4 +133,17 @@ test('quotes a multiword value and leaves the caret after its closing quote', ()
 	expect(select(wrapper, 'new value')).toBe(false);
 	expect(element.value).toBe('"new value" beta');
 	expect([element.selectionStart, element.selectionEnd]).toEqual([11, 11]);
+});
+
+test('a selected annotation matches the literal suggestion alongside a typed wildcard', () => {
+	const wrapper = mount(Autocomplete, {
+		props: { getData: () => Promise.resolve([]), useQuoteAsWordBoundary: true, formatSuggestion: escapeAutocompletionForAnnotation('wildcards') },
+	});
+	const element = input(wrapper).element;
+	element.value = 'V* N tail';
+	element.setSelectionRange(4, 4);
+	const suggestion = 'N(soort)|"A*?" ' + '\\';
+	select(wrapper, suggestion);
+	const terms = tokenizeString(element.value, true).map(term => escapeRegex(term.value, { escapePipes: false, escapeWildcards: false }));
+	expect(terms).toEqual(['V.*', escapeRegex(suggestion), 'tail']);
 });

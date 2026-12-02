@@ -20,6 +20,7 @@
 					:placeholder="placeholder || displayName"
 					:dir="textDirection || 'ltr'"
 					:getData="autocomplete"
+					:formatSuggestion
 					:disabled
 					v-model="value"
 				/>

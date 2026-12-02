@@ -14,6 +14,8 @@ import { type FormFieldNode } from '@/features/form/model/types/form-shape';
 
 import { createTestContext } from './helpers';
 
+import { escapeAutocompletionForFilter } from '@/shared/utils/string-utils';
+
 import SelectField from '@/features/form/fields/generic/SelectField.vue';
 
 describe('field query emissions', () => {
@@ -48,8 +50,12 @@ describe('field query emissions', () => {
 		expect(pattern && compileCql(pattern)).toBe('[lemma="this is"] [lemma="a.|example"] [lemma="sentence.*"]');
 	});
 
-	test('metadata text fields distinguish quoted literals from wildcards', () => {
-		const node = lucene(filterTextController, { kind: 'field', id: 'author', displayName: 'Author', metadataFieldId: 'author' }, { value: 'Alice* "Bob?"', caseSensitive: false });
+	test('a metadata suggestion is a literal alongside a typed wildcard', () => {
+		const node = lucene(
+			filterTextController,
+			{ kind: 'field', id: 'author', displayName: 'Author', metadataFieldId: 'author' },
+			{ value: 'Alice* ' + escapeAutocompletionForFilter('Bob?'), caseSensitive: false },
+		);
 		expect(node && compileFilter(node)).toBe(String.raw`author:(/Alice.*|Bob\?/)`);
 	});
 

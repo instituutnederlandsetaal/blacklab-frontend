@@ -29,6 +29,7 @@ import SelectPicker from './SelectPicker.vue';
 const modelValue = defineModel<string>({ default: '' });
 const props = withDefaults(
 	defineProps<{
+		formatSuggestion?: (value: string) => string;
 		getData: (term: string) => RequestLike<string[]>;
 		autocomplete?: boolean;
 		useQuoteAsWordBoundary?: boolean;
@@ -91,7 +92,8 @@ function _getWordAroundCursor(inputElement: HTMLInputElement, lookForward: boole
 	return { start, end, value: value.substring(start, end) };
 }
 function _autocompleteSelected({ value: v }: Option) {
-	if (props.useQuoteAsWordBoundary && v.match(/\s/)) v = `"${v}"`;
+	if (props.formatSuggestion) v = props.formatSuggestion(v);
+	else if (props.useQuoteAsWordBoundary && v.match(/\s/)) v = `"${v}"`;
 
 	const input = inputElement.value;
 	if (!input) return false;

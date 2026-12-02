@@ -38,6 +38,7 @@ import type { NormalizedAnnotation, NormalizedMetadataField, Tagset } from '@/ty
 import type { BlackLabApi } from '@/shared/api/lib/api-types';
 import { debugLog } from '@/shared/debug/debug';
 import type { Translate } from '@/shared/i18n';
+import { escapeAutocompletionForAnnotation, escapeAutocompletionForFilter } from '@/shared/utils/string-utils';
 
 /** Implementations checked against every constructor in the public API. */
 type SearchFormNodeConstructorImplementations = {
@@ -171,6 +172,7 @@ export function createSearchFormNodeConstructors({
 				...annotationCommon(annotation, options),
 				controls: options.controls,
 				annotationId: annotation.id,
+				formatSuggestion: escapeAutocompletionForAnnotation('wildcards'),
 				autocomplete: (term: string) => blacklabApi.getTermAutocomplete(corpus.id, annotation.annotatedFieldId, annotation.id, term),
 				caseSensitive: annotation.caseSensitive,
 			});
@@ -246,6 +248,7 @@ export function createSearchFormNodeConstructors({
 			return createFormFieldNode(options.id, filterTextController, TextField, {
 				...metadataCommon(field, options),
 				controls: options.controls,
+				formatSuggestion: escapeAutocompletionForFilter,
 				autocomplete: (term: string) => blacklabApi.getMetadataAutocomplete(corpus.id, metadataFieldId, term),
 				metadataFieldId,
 			});

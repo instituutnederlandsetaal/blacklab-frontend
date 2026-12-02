@@ -138,6 +138,30 @@ type SplitString = {
 	isQuoted: boolean;
 };
 
+/** Encode one value for the search form tokenizer. Only backslashes next to a quote need doubling. */
+function quoteSearchTerm(value: string, quoted = /\s/.test(value)) {
+	const term = value.replace(/(\\*)"/g, '$1$1\\"');
+	return quoted ? '"' + term.replace(/(\\+)$/, '$1$1') + '"' : term;
+}
+
+/**
+ * Insert a literal corpus value into an annotation input.
+ * The query builder takes a regex. Wildcard inputs interpret |, * and ? themselves
+ * and escape other regex punctuation when compiling the query.
+ */
+export function escapeAutocompletionForAnnotation(mode: 'regex' | 'wildcards') {
+	if (mode === 'regex') return escapeRegex;
+	return (value: string) => {
+		const literal = value.replace(/[|*?]/g, '\\$&');
+		return quoteSearchTerm(literal);
+	};
+}
+
+/** In a metadata filter, a quoted term is literal even when it contains * or ?. */
+export function escapeAutocompletionForFilter(value: string) {
+	return quoteSearchTerm(value, true);
+}
+
 /**
  * Tokenizes a string into words.
  * For example strings input in the "Simple Search" input.
@@ -159,10 +183,21 @@ export const tokenizeString = (value: string, useQuoteDelimiters: boolean): Spli
 	let seg = '';
 	let start = 0;
 	let segs: Array<{ start: number; end: number; value: string; isQuoted: boolean }> = [];
-	for (const c of value) {
+	for (; i < value.length; i++) {
+		const c = value[i];
 		switch (c) {
 			case '"':
-				if (useQuoteDelimiters && !isEscapedAt(value, i)) {
+				if (useQuoteDelimiters) {
+					// Count preceding backslashes to determine if the quote is escaped or not.
+					// Even = unescaped, odd = escaped.
+					const slashes = seg.match(/\\+$/)?.[0].length ?? 0;
+					if (slashes) {
+						seg = seg.slice(0, -Math.ceil(slashes / 2));
+						if (slashes % 2) {
+							seg += c;
+							break;
+						}
+					}
 					// start or end of section (possibly both?)
 					if (seg) {
 						segs.push({ start, end: i + 1, value: seg, isQuoted: inQuotes });
@@ -171,9 +206,6 @@ export const tokenizeString = (value: string, useQuoteDelimiters: boolean): Spli
 					inQuotes = !inQuotes;
 					start = i;
 				} else {
-					if (useQuoteDelimiters && seg.endsWith('\\')) {
-						seg = seg.slice(0, -1);
-					}
 					seg += c;
 				}
 				break;
@@ -196,7 +228,6 @@ export const tokenizeString = (value: string, useQuoteDelimiters: boolean): Spli
 				seg += c;
 				break;
 		}
-		++i;
 	}
 	if (seg) {
 		segs.push({ start, end: i, value: seg, isQuoted: inQuotes });
@@ -209,12 +240,4 @@ export const tokenizeString = (value: string, useQuoteDelimiters: boolean): Spli
  */
 export function tokenizedStringValues(value: string, useQuoteDelimiters: boolean): string[] {
 	return tokenizeString(value, useQuoteDelimiters).map(seg => seg.value);
-}
-
-function isEscapedAt(value: string, index: number): boolean {
-	let backslashes = 0;
-	for (let i = index - 1; i >= 0 && value[i] === '\\'; i--) {
-		backslashes += 1;
-	}
-	return backslashes % 2 === 1;
 }

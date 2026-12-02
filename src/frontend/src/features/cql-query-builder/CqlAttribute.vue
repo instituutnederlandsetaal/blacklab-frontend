@@ -71,6 +71,7 @@
 				data-class="form-control input-sm bl-no-border-radius bl-token-attribute-main-input"
 				:dir="options.textDirection"
 				:getData="autocomplete"
+				:formatSuggestion="escapeAutocompletionForAnnotation('regex')"
 				:disabled
 				useQuoteAsWordBoundary
 				v-model="textValue"
@@ -137,7 +138,7 @@ import { computed, ref } from 'vue';
 import type { CqlAnnotationCombinator, CqlAttributeData, CqlQueryBuilderOptions } from './model';
 
 import { useI18n } from '@/shared/i18n';
-import { escapeRegex } from '@/shared/utils/string-utils';
+import { escapeAutocompletionForAnnotation, escapeRegex } from '@/shared/utils/string-utils';
 
 import CqlAddAttributeButton from './CqlAddAttributeButton.vue';
 import Autocomplete from '@/shared/ui/Autocomplete.vue';
