@@ -5,8 +5,6 @@ ARG BLACKLAB_IMAGE_VERSION=dev
 #--------------------------------------
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS builder
 
-RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
-
 # Copy source
 WORKDIR /app
 COPY . .
