@@ -7,6 +7,7 @@ import BaseUrlStateParser from '@/store/util/url-state-parser-base';
 import { applyWithinClauses, decodeAnnotationValue, getCorrectUiType, getParallelFieldName, mapReduce, spanFilterId, uiTypeSupport, unescapeRegex, unparenQueryPart } from '@/utils';
 import { Condition, parseBcql, Result, Token } from '@/utils/bcql-json-interpreter';
 import { debugLog } from '@/utils/debug';
+import { parseGroupBy } from '@/utils/grouping';
 import parseLucene from '@/utils/luceneparser';
 
 import * as CorpusModule from '@/store/search/corpus';
@@ -212,27 +213,21 @@ export default class UrlStateParser extends BaseUrlStateParser<HistoryModule.His
 		}
 	}
 
-	/**
-	 * Return the frequency form state, if the query fits in there in its entirity.
-	 * Null is returned otherwise.
-	 */
+	/** Explore can reproduce a single whole-hit group with BlackLab's default sensitivity. */
+	@memoize
+	private get exploreGroupAnnotation(): string|null {
+		if (this.groupBy.length !== 1) return null;
+		const [group] = parseGroupBy(this.groupBy);
+		if (group.type !== 'context' || group.fieldName || !group.caseSensitive ||
+			group.context.type !== 'positional' || group.context.position !== 'H' || group.context.whichTokens !== 'all') return null;
+		const annotation = group.annotation;
+		return annotation && Object.prototype.hasOwnProperty.call(CorpusModule.get.allAnnotationsMap(), annotation) ? annotation : null;
+	}
+
 	@memoize
 	private get frequencies(): null|ExploreModule.ModuleRootState['frequency'] {
-		if (this.expertPattern.query !== '[]' || this.groupBy.length !== 1) {
-			return null;
-		}
-
-		const group = this.groupBy[0];
-		if (!group.startsWith('hit:')) {
-			return null;
-		}
-
-		const annotationId = group.substring(4);
-		if (!CorpusModule.get.allAnnotationsMap().hasOwnProperty(annotationId)) {
-			return null;
-		}
-
-		return { annotationId };
+		const annotationId = this.exploreGroupAnnotation;
+		return annotationId && this.expertPattern.query === '[]' ? { annotationId } : null;
 	}
 
 	@memoize
@@ -244,6 +239,13 @@ export default class UrlStateParser extends BaseUrlStateParser<HistoryModule.His
 			}
 			if (!UIModule.getState().search.advanced.enabled && uiStateFromUrl.form === 'search' && uiStateFromUrl.patternMode === 'advanced') {
 				uiStateFromUrl.patternMode = 'expert';
+			}
+			// The results editor can change the grouping after an Explore query was submitted.
+			// Restore its BCQL directly if resubmitting the Explore form would change the request.
+			if (uiStateFromUrl.form === 'explore' && this.expertPattern.query &&
+				(uiStateFromUrl.exploreMode === 'frequency' || uiStateFromUrl.exploreMode === 'ngram') &&
+				!this.exploreGroupAnnotation) {
+				return { ...InterfaceModule.defaults, ...uiStateFromUrl, form: 'search', patternMode: 'expert', viewedResults: this.viewedResults };
 			}
 			return {
 				...InterfaceModule.defaults,
@@ -341,20 +343,8 @@ export default class UrlStateParser extends BaseUrlStateParser<HistoryModule.His
 	@memoize
 	private get ngrams(): null|ExploreModule.ModuleRootState['ngram'] {
 		const allAnnotations = CorpusModule.get.allAnnotationsMap();
-
-		if (this.groupBy.length === 0) {
-			return null;
-		}
-
-		const group = this.groupBy[0];
-		if (!group.startsWith('hit:')) {
-			return null;
-		}
-
-		const groupAnnotationId = group.substring(4);
-		if (!allAnnotations[groupAnnotationId]) {
-			return null;
-		}
+		const groupAnnotationId = this.exploreGroupAnnotation;
+		if (!groupAnnotationId) return null;
 
 		if (this._parsedCql == null || this._parsedCql.length > 1)
 			return null; // no query, or parallel query; can't interpret as ngram

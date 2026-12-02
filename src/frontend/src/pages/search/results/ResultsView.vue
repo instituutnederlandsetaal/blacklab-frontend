@@ -173,7 +173,7 @@ import debug, { debugLogCat } from '@/utils/debug';
 
 import * as BLTypes from '@/types/blacklabtypes';
 import { NormalizedIndex } from '@/types/apptypes';
-import { humanizeGroupByOrSortBy, humanizeSerializedGroupBy, parseGroupBy, parseSortBy, serializeSortByOrGroupBy } from '@/utils/grouping';
+import { humanizeGroupByOrSortBy, humanizeSerializedGroupBy, parseSortBy } from '@/utils/grouping';
 import { TranslateResult } from 'vue-i18n';
 import { ColumnDefs, DisplaySettingsCommon, DisplaySettingsForColumns, DisplaySettingsForRendering, DisplaySettingsForRows, makeColumns, makeRows, Rows } from '@/pages/search/results/table/table-layout';
 import { isHitParams } from '@/utils';
@@ -287,17 +287,11 @@ export default Vue.extend({
 				r => { if (nonce === this.refreshParameters) this.setSuccess(r)},
 				e => {
 					if (nonce === this.refreshParameters) {
-						// This happens when grouping on a capture group that no longer exists.
-						// We can only detect it after trying to do so unfortunately.
-						// (Blacklab does not return the group info when calling the parse query endpoint, so we can't check beforehand.)
-						// We simply remove the offending grouping clause and try again.
 						if (e.title === 'UNKNOWN_MATCH_INFO' && this.groupBy.length > 0) {
-							// remove the group on label.
-							debugLogCat('results', 'grouping failed, clearing groupBy');
-							const okayGroups = parseGroupBy(this.groupBy, this.results ?? undefined)
-								.filter(g => !((g.type === 'context' && g.context.type === 'label') || (g.type === 'metadata' && g.metadata.type === 'span-attribute')));
-							const newGroupBy = serializeSortByOrGroupBy(okayGroups);
-							this.groupBy = newGroupBy;
+							// Retry without properties that depend on the missing match info.
+							const remaining = this.groupBy.filter(g => !/^-?(capture|span-attribute):/i.test(g));
+							if (remaining.length < this.groupBy.length)
+								this.groupBy = remaining;
 						}
 						this.setError(e, !!params.group)
 					}
