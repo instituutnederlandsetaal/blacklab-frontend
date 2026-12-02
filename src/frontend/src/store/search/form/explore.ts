@@ -8,6 +8,7 @@ import cloneDeep from 'clone-deep';
 import {RootState} from '@/store/search/';
 import * as UIStore from '@/store/search/ui'; // Is initialized before we are.
 import {escapeRegex} from '@/utils';
+import {serializeContextProperty} from '@/utils/grouping';
 
 type Token = {
 	/** Annotation ID */
@@ -78,7 +79,7 @@ const get = {
 		tokens: b.read(state => state.ngram.tokens, 'ngram_tokens'),
 		groupAnnotationId: b.read(state => state.ngram.groupAnnotationId, 'ngram_groupAnnotationId'),
 
-		groupBy: b.read(state => `hit:${state.ngram.groupAnnotationId}`, 'ngram_groupBy'),
+		groupBy: b.read(state => serializeContextProperty(state.ngram.groupAnnotationId, true, 'H'), 'ngram_groupBy'),
 		patternString: b.read(state => state.ngram.tokens
 			.slice(0, state.ngram.size)
 			.map(({id, value}) => id && value ? `[${id}="${escapeRegex(value, {escapePipes: false, escapeWildcards: false})}"]` : '[]')
@@ -89,7 +90,7 @@ const get = {
 	frequency: {
 		annotationId: b.read(state => state.frequency.annotationId, 'frequency_annotationId'),
 		patternString: b.read(() => '[]', 'frequency_patternString'), // always search for all tokens.
-		groupBy: b.read(state => `hit:${state.frequency.annotationId}`, 'frequency_groupBy')
+		groupBy: b.read(state => serializeContextProperty(state.frequency.annotationId, true, 'H'), 'frequency_groupBy')
 	},
 
 	corpora: {
