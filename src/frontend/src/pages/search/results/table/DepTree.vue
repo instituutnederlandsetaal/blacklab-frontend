@@ -1,5 +1,5 @@
 <template>
-	<reactive-dep-tree v-if="connlu && renderTree" ref="tree"
+	<reactive-dep-tree v-if="connlu && renderTree"
 		minimal
 		interactive
 		:shown-features="shownFeatures"
@@ -8,16 +8,14 @@
 </template>
 
 <script lang="ts">
-// https://github.com/kirianguiller/reactive-dep-tree/
 import Vue from 'vue';
-
-// @ts-ignore
-import {ReactiveDepTree} from '@/../node_modules/reactive-dep-tree/dist/reactive-dep-tree.umd.js';
+import 'reactive-dep-tree';
 import { BLHit, BLHitSnippetPart, BLMatchInfoRelation } from '@/types/blacklabtypes';
 import Spinner from '@/components/Spinner.vue';
 import { NormalizedAnnotation } from '@/types/apptypes';
 import { DisplaySettingsForRendering, HitRowData } from '@/pages/search/results/table/table-layout';
 
+Vue.config.ignoredElements.push('reactive-dep-tree');
 
 /* https://universaldependencies.org/format.html
 Sentences consist of one or more word lines, and word lines contain the following fields:
@@ -75,7 +73,6 @@ function flatten(h?: BLHitSnippetPart, values?: string[]): Array<Record<string, 
 
 export default Vue.extend({
 	components: {
-		ReactiveDepTree,
 		Spinner
 	},
 	props: {

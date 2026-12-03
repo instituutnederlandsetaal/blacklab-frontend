@@ -75,14 +75,14 @@ import { NormalizedFormat, Option } from '@/types/apptypes';
 import * as Api from '@/api';
 
 import SelectPicker from '@/components/SelectPicker.vue'
-import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api';
+import type * as monaco from 'monaco-editor/editor';
 import { Options } from '@/components/SelectPicker.vue';
 
 export default Vue.extend({
 	components: {
 		Modal,
 		SelectPicker,
-		// this causes the monaco editor to become its own js bundle, nice, since it's literally bigger than all of our other code combined
+		// Load Monaco when the format editor opens.
 		MonacoEditor: () => import('@/components/MonacoEditor.vue')
 	},
 	props: {
@@ -119,7 +119,7 @@ export default Vue.extend({
 		editorOptions(): monaco.editor.IStandaloneEditorConstructionOptions {
 			return {
 				automaticLayout: true,
-				minimap: { autohide: true, },
+				minimap: { autohide: 'mouseover' },
 			}
 		},
 		formatOptions(): Options {

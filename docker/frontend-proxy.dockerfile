@@ -3,7 +3,8 @@ ARG BLACKLAB_IMAGE_VERSION=dev
 
 # Stage "builder": build the WAR file
 #--------------------------------------
-FROM maven:3.9-eclipse-temurin-17 AS builder
+# Build native Node dependencies on the builder's architecture.
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-17 AS builder
 
 # Copy source
 WORKDIR /app
@@ -11,8 +12,7 @@ COPY . .
 
 # Build the WAR.
 RUN --mount=type=cache,target=/root/.m2  \
-    --mount=type=cache,target=/app/src/frontend/node \
-    --mount=type=cache,target=/app/src/frontend/node_modules \
+    --mount=type=cache,target=/root/.npm \
     mvn --no-transfer-progress clean package
 
 

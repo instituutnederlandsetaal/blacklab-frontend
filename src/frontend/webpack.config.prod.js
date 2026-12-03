@@ -2,7 +2,8 @@ const path = require('path');
 const webpack = require('webpack');
 const {VueLoaderPlugin} = require('vue-loader');
 // const BundleAnalyzerPlugin = require('webpack-bundle-analyzer').BundleAnalyzerPlugin;
-const CleanWebpackPlugin = require('clean-webpack-plugin');
+const {CleanWebpackPlugin} = require('clean-webpack-plugin');
+const MinimizerPlugin = require('minimizer-webpack-plugin');
 
 module.exports = {
 	entry: {
@@ -16,6 +17,7 @@ module.exports = {
 	},
 	output: {
 		filename: '[name].js',
+		workerChunkFilename: 'monaco/[name].[contenthash].js',
 		// Path on disk for output file
 		path: path.resolve(__dirname, 'dist'),
 		// Have bundle paths be relative to the root of the website (e.g. relative to the script requesting another part of the bundle, so basically to themselves)
@@ -28,6 +30,8 @@ module.exports = {
 			// Enable importing source files by their absolute path by prefixing with "@/"
 			// Note: this also requires typescript to be able to find the imports (though it doesn't use them other than for type checking), see tsconfig.json
 			"@": path.join(__dirname, "src"),
+			// monaco-worker-manager still imports the worker under Monaco's old package path.
+			'monaco-editor/esm/vs/editor/editor.worker.js$': 'monaco-editor/editor/editor.worker.js',
 			// Make import Vue from 'vue' import the version that includes the template compiler.
 			// Normally you don't need this, but we allow plugin components that may have to be compiled runtime.
 			// Hence we need this alias.
@@ -53,7 +57,6 @@ module.exports = {
 		}, {
 			test: /\.tsx$/,
 			use: [{
-				// required for jsx
 				loader: 'babel-loader'
 			}, {
 				loader: 'ts-loader',
@@ -89,7 +92,7 @@ module.exports = {
 			}]
 		}, {
 			test: /\.js$/,
-			exclude: [/node_modules/, '/src/vendor'],
+			exclude: /node_modules/,
 			loader: 'babel-loader',
 		}, {
 			test: /\.ttf$/,
@@ -108,10 +111,29 @@ module.exports = {
 		}),
 		new VueLoaderPlugin(),
 		// new BundleAnalyzerPlugin(),
-		new CleanWebpackPlugin(['dist'], {
-			verbose: false,
-		}),
+		new CleanWebpackPlugin(),
 	],
+	optimization: {
+		splitChunks: {
+			cacheGroups: {
+				highcharts: {
+					test: /[\\/]node_modules[\\/]highcharts(?:-vue)?[\\/]/,
+					name: 'highcharts',
+					filename: 'highcharts.[contenthash].js',
+					chunks: 'async',
+					enforce: true,
+				},
+			},
+		},
+		minimizer: [new MinimizerPlugin({
+			// Highcharts ships minified.
+			exclude: /^highcharts\.[\da-f]+\.js$/,
+			// Share a single esbuild process across bundles.
+			parallel: false,
+			minify: MinimizerPlugin.esbuildMinify,
+			minimizerOptions: { target: 'es2020' },
+		})],
+	},
 	devtool: 'source-map',
 	// Sometimes we get false-positive errors when importing a typescript type definition from a file which itself imported it from a third file
 	// The cause for this is the "transpileOnly" setting in our ts-loader configuration above.
@@ -129,7 +151,5 @@ module.exports = {
 	// We can safely ignore these warnings.
 	// We run a second typescript compiler in a separate thread that does do actual deep validation, so we will still get warnings for genuine typescript errors.
 	// (that process happens in the ForkTsCheckerWebpackPlugin we enabled above)
-	stats: {
-		warningsFilter: /export .* was not found in/
-	}
+	ignoreWarnings: [/export .* was not found in/],
 };

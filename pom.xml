@@ -90,7 +90,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-war-plugin</artifactId>
-        <version>3.4.0</version>
+        <version>3.5.1</version>
         <configuration>
           <webResources>
             <resource>
@@ -98,13 +98,28 @@
               <filtering>false</filtering>
               <targetPath>js</targetPath>
             </resource>
+            <resource>
+              <directory>src/frontend/node_modules/monaco-editor</directory>
+              <includes>
+                <include>LICENSE</include>
+                <include>ThirdPartyNotices.txt</include>
+              </includes>
+              <targetPath>js/monaco</targetPath>
+            </resource>
+            <resource>
+              <directory>src/frontend/node_modules/monaco-yaml</directory>
+              <includes>
+                <include>LICENSE.md</include>
+              </includes>
+              <targetPath>js/monaco</targetPath>
+            </resource>
           </webResources>
         </configuration>
       </plugin>
       <plugin>
         <groupId>com.github.eirslett</groupId>
         <artifactId>frontend-maven-plugin</artifactId>
-        <version>1.15.1</version>
+        <version>2.0.2</version>
         <configuration>
           <workingDirectory>src/frontend</workingDirectory>
         </configuration>
@@ -116,28 +131,18 @@
               <goal>install-node-and-npm</goal>
             </goals>
             <configuration>
-              <nodeVersion>v22.14.0</nodeVersion>
-              <npmVersion>10.9.2</npmVersion>
+              <nodeVersion>v24.23.0</nodeVersion>
+              <npmVersion>12.2.3</npmVersion>
             </configuration>
           </execution>
           <execution>
             <?m2e ignore?>
-            <id>npm install</id>
+            <id>npm ci</id>
             <goals>
               <goal>npm</goal>
             </goals>
             <configuration>
-              <arguments>install</arguments>
-            </configuration>
-          </execution>
-          <execution>
-            <?m2e ignore?>
-            <id>npm rebuild</id>
-            <goals>
-              <goal>npm</goal>
-            </goals>
-            <configuration>
-              <arguments>rebuild --force</arguments>
+              <arguments>ci</arguments>
             </configuration>
           </execution>
           <execution>

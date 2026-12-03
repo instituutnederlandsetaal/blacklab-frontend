@@ -46,14 +46,11 @@ Vue.mixin({
 		while(components[components.length-1].$options.parent) {
 			components.push(components[components.length-1].$options.parent as Vue)
 		}
-		return (
-			<div class="well">
-				<h3>Error in component! ({components.map(c => (c.$options as any)._componentTag).reverse().filter(v => !!v).join(' // ')})</h3>
-				<pre style="color: red;">
-					{err.stack}
-				</pre>
-			</div>
-		)
+		const componentStack = components.map(c => (c.$options as any)._componentTag).reverse().filter(v => !!v).join(' // ');
+		return h('div', { class: 'well' }, [
+			h('h3', `Error in component! (${componentStack})`),
+			h('pre', { style: { color: 'red' } }, err.stack),
+		]);
 	}
 	// tslint:enable
 });

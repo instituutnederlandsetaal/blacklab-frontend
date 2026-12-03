@@ -51,19 +51,14 @@ export function init(which: keyof typeof endpoints, url: string, auth: User|null
 	if (endpoints[which]) throw new Error(`Endpoint ${which} already initialized`);
 	const endpoint = createEndpoint({
 		baseURL: url.replace(/\/*$/, '/'),
-		paramsSerializer: params => qs.stringify(params),
+		paramsSerializer: { serialize: params => qs.stringify(params) },
 		params: which === 'blacklab' ? {
 			api: '4' // backward compat
 		} : undefined,
 	});
 	endpoint.interceptors.request.use(config => {
 		const user = typeof auth === 'function' ? auth() : auth;
-		if (user) {
-			const headers = config.headers || (config.headers = {});
-			const hasAuthorization = [headers, headers[config.method || 'get'], headers.common]
-				.some(group => group && Object.keys(group).some(key => key.toLowerCase() === 'authorization'));
-			if (!hasAuthorization) headers.Authorization = `Bearer ${user.access_token}`;
-		}
+		if (user) config.headers.set('Authorization', `Bearer ${user.access_token}`, false);
 		return config;
 	});
 	endpoints[which] = endpoint;
@@ -246,9 +241,9 @@ export const blacklab = {
 					...(requestParameters || {}).headers,
 					'Content-Type': 'multipart/form-data',
 				},
-				onUploadProgress: (event: ProgressEvent) => {
-					if (onProgress) {
-						onProgress(event.loaded / event.total * 100);
+				onUploadProgress: ({ loaded, total }) => {
+					if (onProgress && total) {
+						onProgress(loaded / total * 100);
 					}
 				},
 				cancelToken: cancelToken.token

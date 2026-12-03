@@ -1,13 +1,6 @@
 import 'bootstrap';
 import $ from 'jquery';
 import Vue from 'vue';
-// @ts-ignore
-import * as Highcharts from 'highcharts';
-// @ts-ignore
-import HighchartsVue from 'highcharts-vue';
-import HighchartsExporting from 'highcharts/modules/exporting';
-import HighchartsExportingData from 'highcharts/modules/export-data';
-import HighchartsBoost from 'highcharts/modules/boost';
 
 //@ts-ignore
 import VuePlausible from 'vue-plausible/lib/esm/vue-plugin.js';
@@ -34,10 +27,6 @@ import '@/utils/i18n';
 // Vue initialization & config
 // ---------------------------
 
-HighchartsExporting(Highcharts);
-HighchartsExportingData(Highcharts);
-HighchartsBoost(Highcharts);
-
 if (PLAUSIBLE_DOMAIN && PLAUSIBLE_APIHOST) {
 	Vue.use(VuePlausible, {
 		domain: PLAUSIBLE_DOMAIN,
@@ -47,7 +36,6 @@ if (PLAUSIBLE_DOMAIN && PLAUSIBLE_APIHOST) {
 	//@ts-ignore
 	Vue.$plausible.trackPageview();
 }
-Vue.use(HighchartsVue);
 
 $(document).ready(async () => {
 	const getUser = await loginSystem.awaitInit();

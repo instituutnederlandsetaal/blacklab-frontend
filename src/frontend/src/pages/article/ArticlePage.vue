@@ -51,9 +51,6 @@ import {blacklab} from '@/api';
 import * as BLTypes from '@/types/blacklabtypes';
 import * as AppTypes from '@/types/apptypes';
 
-import AnnotationDistributions from '@/pages/article/AnnotationDistributions.vue';
-import AnnotationGrowths from '@/pages/article/AnnotationGrowths.vue';
-
 function _preventClicks(e: Event) {
 	e.preventDefault();
 	e.stopPropagation();
@@ -62,8 +59,8 @@ function _preventClicks(e: Event) {
 
 export default Vue.extend({
 	components: {
-		AnnotationDistributions,
-		AnnotationGrowths,
+		AnnotationDistributions: () => import('./AnnotationDistributions.vue'),
+		AnnotationGrowths: () => import('./AnnotationGrowths.vue'),
 	},
 	data: () => ({
 		request: null as null|Promise<BLTypes.BLHitSnippet>,

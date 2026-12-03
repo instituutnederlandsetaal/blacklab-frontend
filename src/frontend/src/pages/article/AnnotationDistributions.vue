@@ -4,11 +4,12 @@
 
 <script lang="ts">
 import Vue from 'vue';
-import * as Highcharts from 'highcharts';
+import Highcharts, { Chart } from './highcharts';
 
 import * as BLTypes from '@/types/blacklabtypes';
 
 export default Vue.extend({
+	components: { Highcharts: Chart },
 	props: {
 		snippet: Object as () => BLTypes.BLHitSnippet,
 		baseColor: String,
@@ -50,6 +51,9 @@ export default Vue.extend({
 					animation: true,
 					dataLabels: {
 						format: '<b>{point.name}</b>: {point.percentage:.1f} %',
+						style: {
+							fontSize: '10px'
+						}
 					},
 					colors: (() => {
 						const colors = [];
@@ -59,7 +63,7 @@ export default Vue.extend({
 						for (let i = 0; i < numColors; i += 1) {
 							// Start out with a darkened base color (negative brighten), and end
 							// up with a much brighter color
-							colors.push((Highcharts as any).Color(base).brighten(-0.4 + i / ((numColors+1) * 0.7)).get());
+							colors.push(Highcharts.color(base).brighten(-0.4 + i / ((numColors+1) * 0.7)).get());
 						}
 						return colors;
 					})(),

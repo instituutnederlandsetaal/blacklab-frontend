@@ -9,7 +9,7 @@ This guide helps you set up a development environment for the BlackLab Frontend 
   - [Eclipse](https://www.eclipse.org/) ([setup guide](https://eclipse.dev/webtools/community/education/web/t320/Configuring_an_Application_Server_in_Eclipse.pdf))
   - [Visual Studio Code](https://code.visualstudio.com/) ([Tomcat setup](https://code.visualstudio.com/docs/java/java-tomcat-jetty))
 - **Node.js:**  
-  - [Download Node.js](https://nodejs.org/) (use 22.x for this branch)
+  - [Download Node.js](https://nodejs.org/) (use 24.23.0 for this branch)
 - **Frontend Editor:**  
   - [Visual Studio Code](https://code.visualstudio.com/) with the Vue extension (VSCode will prompt to install it when opening `src/frontend`)
 
@@ -68,7 +68,7 @@ Run the following in `src/frontend/`:
 
 ```bash
 cd src/frontend/
-npm install
+npm ci
 npm start
 ```
 
