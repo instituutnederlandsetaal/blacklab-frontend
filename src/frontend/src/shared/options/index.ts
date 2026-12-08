@@ -90,6 +90,7 @@ export function filterOptions<T extends Option | OptGroup | SimpleOption>(option
 			const { matched: kept, unmatched: removed } = filterOptions(option.options, find);
 			if (kept.length > 0) {
 				(keptOptions as Options).push({ ...option, options: kept });
+				for (const match of kept) seen.add(optionValue(match));
 			}
 			if (removed.length > 0) {
 				(removedOptions as Options).push({ ...option, options: removed });

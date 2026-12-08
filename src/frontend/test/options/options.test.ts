@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { ref } from 'vue';
 
-import { isOptGroup, optionLabel, optionText, optionTitle, type OptGroup } from '@/shared/options';
+import { filterOptions, isOptGroup, optionLabel, optionText, optionTitle, type OptGroup } from '@/shared/options';
 
 describe('options', () => {
 	test('resolves plain, ref, and getter-backed option text', () => {
@@ -30,5 +30,16 @@ describe('options', () => {
 
 		expect(isOptGroup(deferred)).toBe(true);
 		expect(isOptGroup(unlabeled)).toBe(true);
+	});
+
+	test('does not report matched grouped options as unknown', () => {
+		const choice = { value: 'code', label: 'Readable label' };
+		const group = { label: 'Group', options: [choice, 'other'] };
+
+		expect(filterOptions([group], ['code', 'custom'])).toEqual({
+			matched: [{ ...group, options: [choice] }],
+			unmatched: [{ ...group, options: ['other'] }],
+			unknown: ['custom'],
+		});
 	});
 });
