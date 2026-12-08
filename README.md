@@ -9,6 +9,8 @@ It is developed by the [Dutch Language Institute](https://ivdnt.org/) and is use
 
 At the [Dutch Language Institute](https://ivdnt.org/), we use it to publish our corpora such as [CHN](https://chn.ivdnt.org/) (CLARIN login required), [Letters as Loot](https://brievenalsbuit.ivdnt.org/). We also host an instance where you can try it out by uploading your own corpus data (privately), called [AutoSearch](https://portal.clarin.inl.nl/autocorp/) (CLARIN login required).
 
+For local development, see the [one-command backend startup and servlet tests](docs/src/050_development/development_setup.md#start-the-local-backend).
+
 ---------
 
 If you have any further questions or experience any issues, please contact [Jan Niestadt](mailto:jan.niestadt@ivdnt.org) and/or [Koen Mertens](mailto:koen.mertens@ivdnt.org).

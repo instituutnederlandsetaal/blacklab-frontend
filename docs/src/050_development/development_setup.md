@@ -2,6 +2,24 @@
 
 This guide helps you set up a development environment for the BlackLab Frontend project, covering both the Java backend and JavaScript frontend.
 
+## Start the local backend
+
+From the repository root, Docker Compose can run BlackLab Server and the frontend servlet together on port 8080. Docker builds the image on first use and reuses it on subsequent starts.
+
+```sh
+docker compose --project-directory docker up -d
+```
+
+Open the [frontend](http://localhost:8080/blacklab-frontend/) or the [BlackLab API](http://localhost:8080/blacklab-server/). After changing the servlet or bundled frontend, add `--build` to the startup command. To stop the service, run `docker compose --project-directory docker stop`.
+
+Servlet unit tests need JDK 17+ and Maven 3.9+. They can run independently of Docker and the JavaScript build.
+
+```sh
+mvn -Dskip.installnodenpm -Dskip.npm test
+```
+
+For IDE debugging and Vite hot reload, follow the setup below.
+
 ## 1. Prerequisites
 
 - **Java IDE:**  
