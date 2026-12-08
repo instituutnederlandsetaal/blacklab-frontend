@@ -1,7 +1,8 @@
 import type { LocationQuery } from 'vue-router';
 
-import { queryNumber, queryString } from '@/app/router/url/query';
 import type { Corpus } from '@/types/apptypes';
+
+import { queryNumber, queryString } from './blacklab-parameters';
 
 import { resolveAnnotatedField } from '@/shared/blacklab-helpers/corpus';
 

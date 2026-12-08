@@ -54,9 +54,9 @@ Missing URL counts use the preference at hydration time. The preference is never
 
 ## URL and history boundary
 
-The search and article URL bindings share `createUrlBinding` in `app/router/url/url-binding.ts`. On incoming navigation it stops publishing, lets the page restore URL-visible state synchronously, then watches for changes. Draft restoration can finish later. Each outgoing write carries an identity until navigation settles, so Back and Forward can restore that same entry on later visits.
+The search and article URL bindings share `createUrlBinding` in `shared/url/binding.ts`. On incoming navigation it stops publishing, lets the page restore URL-visible state synchronously, then watches for changes. Draft restoration can finish later. Each outgoing write carries an identity until navigation settles, so Back and Forward can restore that same entry on later visits.
 
-`article-query.ts` reads article parameters and writes the query used by both result links and the article URL binding.
+`shared/url/article-query.ts` reads article parameters and writes the query used by both result links and the article URL binding.
 
 `search-query.ts` reads and writes the submitted query, selected view controls, and extension parameters. Opening a link preserves its spelling and hash. When a shared link requests sampling without a seed, the search binding replaces the URL with the generated seed.
 

@@ -96,13 +96,13 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { useRouter, isNavigationFailure, NavigationFailureType } from 'vue-router';
 
-import { routerPath } from '@/app/router/router-path';
 import { useCorpus } from '@/features/corpus/corpus-context';
 import * as HistoryStore from '@/pages/search/history/query-history-store';
 import { useSearchFormSystem } from '@/pages/search/model/form/search-form-system';
 import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/grouping';
 
 import { useI18n } from '@/shared/i18n';
+import { routerPath } from '@/shared/url/router-path';
 import useUid from '@/shared/utils/uid';
 
 import Modal from '@/shared/ui/Modal.vue';

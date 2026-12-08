@@ -135,7 +135,6 @@
 import { computed, markRaw, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { articleFieldParams, writeArticleQuery } from '@/app/router/url/article-query';
 import { useCustomizations } from '@/customization-api/internal/internal-api';
 import { useCorpus } from '@/features/corpus/corpus-context';
 import { createCollocationHitsParameters } from '@/pages/search/model/results/collocation-request';
@@ -153,6 +152,7 @@ import { debugLog } from '@/shared/debug/debug';
 import { ApiError } from '@/shared/http/error';
 import type { CancelableRequest } from '@/shared/http/request';
 import { useI18n } from '@/shared/i18n';
+import { articleFieldParams, writeArticleQuery } from '@/shared/url/article-query';
 import { localStorageSynced } from '@/shared/utils/localstore';
 
 import BreadCrumbs from '@/pages/search/results/BreadCrumbs.vue';

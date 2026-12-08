@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { articleFieldParams, writeArticleQuery } from '@/app/router/url/article-query';
+import { articleFieldParams, writeArticleQuery } from '@/shared/url/article-query';
 
 test.each([
 	{ mainField: 'contents', field: 'contents', searchfield: 'contents', expected: { patt: '[]' } },

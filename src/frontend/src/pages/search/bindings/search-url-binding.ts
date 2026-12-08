@@ -1,12 +1,13 @@
 import { computed, ref, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import type { LocationQueryRaw, Router } from 'vue-router';
 
-import { queryString } from '@/app/router/url/query';
-import { createUrlBinding } from '@/app/router/url/url-binding';
 import { readSearchQuery, writeSearchQuery } from '@/pages/search/bindings/search-query';
 import type { ResultsState } from '@/pages/search/model/results/results-state';
 import type { SubmittedSearchState } from '@/pages/search/model/submitted-search';
 import type { Corpus } from '@/types/apptypes';
+
+import { createUrlBinding } from '@/shared/url/binding';
+import { queryString } from '@/shared/url/blacklab-parameters';
 
 type SearchUrlDependencies = {
 	corpus: MaybeRefOrGetter<Corpus | undefined>;

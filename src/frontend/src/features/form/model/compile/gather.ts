@@ -2,7 +2,8 @@ import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 
 import type { NewFormState } from '@/features/form/model/form-state';
 import { isContainerNode } from '@/features/form/model/form-utils';
-import { FORM_QUERY_KEYS, formQueryCodec, resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
+import { FORM_QUERY_KEYS, FORM_SELECTOR_QUERY_KEY, formQueryCodec } from '@/features/form/model/persistence/query';
+import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
 import { encodeFieldState, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import { isFormOutputName, isValidEmission, type Emit, type FormEmission, type FormIssue, type FormOutputName, type ResultPreset, type SummaryEntry } from '@/features/form/model/types/form-output';
 import type { ScopedFormQuery } from '@/features/form/model/types/form-result';
@@ -144,7 +145,7 @@ function gather(runtime: FormRuntimeContext, formState?: NewFormState): GatherCo
 }
 
 export function collectFormValues(node: FormBoundaryNode, formState: NewFormState, runtime: FormRuntimeContext, schema = resolvePersistenceSchema(node, runtime)) {
-	const encoded: ScopedFormQuery = { [formQueryCodec.key(FORM_QUERY_KEYS.formSelector)]: node.id };
+	const encoded: ScopedFormQuery = { [FORM_SELECTOR_QUERY_KEY]: node.id };
 	const tabs = new Set<string>();
 	const context = gather(runtime, formState);
 	context.values.issues.push(...schema.issues);

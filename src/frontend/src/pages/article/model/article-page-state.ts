@@ -1,7 +1,6 @@
 import { readonly, shallowRef } from 'vue';
 
-import type { ArticleParameters } from '@/app/router/url/article-query';
-
+import type { ArticleParameters } from '@/shared/url/article-query';
 import createAppInjection from '@/shared/vue/injection';
 
 type ArticleQuery = ArticleParameters & { indexId: string | null; docId: string | null };

@@ -1,10 +1,11 @@
 import { toValue, type MaybeRefOrGetter } from 'vue';
 import type { LocationQueryRaw, RouteLocationNormalizedLoaded, Router } from 'vue-router';
 
-import { readArticleQuery, writeArticleQuery } from '@/app/router/url/article-query';
-import { createUrlBinding } from '@/app/router/url/url-binding';
 import type { ArticleState } from '@/pages/article/model/article-page-state';
 import type { Corpus } from '@/types/apptypes';
+
+import { readArticleQuery, writeArticleQuery } from '@/shared/url/article-query';
+import { createUrlBinding } from '@/shared/url/binding';
 
 export function createArticleUrlBinding(router: Router, state: ArticleState, corpus: MaybeRefOrGetter<Corpus | undefined>) {
 	let extras: LocationQueryRaw = {};

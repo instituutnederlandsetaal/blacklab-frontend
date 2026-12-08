@@ -1,16 +1,8 @@
 import { getAllNodes } from '@/features/form/model/form-utils';
+import { formQueryCodec } from '@/features/form/model/persistence/query';
 import { getFieldPersistKey, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import type { FormIssue } from '@/features/form/model/types/form-output';
 import type { FormFieldNode, FormNode } from '@/features/form/model/types/form-shape';
-
-import { createScopedQueryCodec } from '@/shared/persistence-codec';
-
-export const FORM_QUERY_KEYS = {
-	formSelector: 'form',
-	tabSelections: 'tab',
-} as const;
-
-export const formQueryCodec = createScopedQueryCodec({ prefix: 'f.', reservedKeys: Object.values(FORM_QUERY_KEYS) });
 
 export type PersistenceSchema = {
 	keys: ReadonlyMap<FormFieldNode, string>;

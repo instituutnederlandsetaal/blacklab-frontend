@@ -1,6 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 
-import type { ArticleParameters } from '@/app/router/url/article-query';
 import { getArticlePagination } from '@/pages/article/model/article-pagination';
 import type { BLHitResults, BLSearchParameters } from '@/types/blacklabtypes';
 
@@ -10,6 +9,7 @@ import { getDocumentSnippet } from '@/shared/blacklab-helpers/document-snippet';
 import { combine } from '@/shared/loadable/combine';
 import { Loadable } from '@/shared/loadable/core';
 import { useRequestResource, type RequestLike, type RequestRun } from '@/shared/loadable/request-resource';
+import type { ArticleParameters } from '@/shared/url/article-query';
 import { stableStringify } from '@/shared/utils/stable-stringify';
 
 export type Input = Partial<ArticleParameters> & {

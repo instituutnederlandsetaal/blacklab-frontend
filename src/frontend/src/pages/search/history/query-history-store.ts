@@ -2,16 +2,17 @@ import { stripIndent } from 'common-tags';
 import { shallowRef } from 'vue';
 import { parseQuery } from 'vue-router';
 
-import { queryString } from '@/app/router/url/query';
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import { type CorpusContext } from '@/features/corpus/corpus-context';
 import type { FormRuntime } from '@/features/form';
+import { FORM_SELECTOR_QUERY_KEY } from '@/features/form/model/persistence/query';
 import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
 import { readGroupBy, readSubmittedSearch } from '@/pages/search/bindings/search-query';
 import { summarizeSubmittedSearch } from '@/pages/search/model/search-summary';
 import type { Corpus } from '@/types/apptypes';
 
 import { debugLog } from '@/shared/debug/debug';
+import { queryString } from '@/shared/url/blacklab-parameters';
 import { stableStringify } from '@/shared/utils/stable-stringify';
 
 type HistoryEntryInput = { url: string; timestamp?: number; displayValues?: { pattern: string; filters: string } };
@@ -35,7 +36,7 @@ type LocalStorageState = {
 // Track current corpus for localStorage keying
 let corpus: Corpus | null = null;
 function exportView(query: Record<string, unknown>, viewedResults: string | null) {
-	const formId = queryString(query, 'f.form');
+	const formId = queryString(query, FORM_SELECTOR_QUERY_KEY);
 	const exportResults = (['corpora', 'frequency', 'ngram'] as const).find(mode => searchFormIds.exploreForm(mode) === formId) ?? viewedResults;
 	try {
 		const ui = JSON.parse(queryString(query, 'interface') ?? 'null');

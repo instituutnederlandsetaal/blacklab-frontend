@@ -1,6 +1,6 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 
-import { queryNumber, queryString } from '@/app/router/url/query';
+import { FORM_QUERY_PREFIX } from '@/features/form/model/persistence/query';
 import { COLLOCATION_STRING_PARAMS } from '@/features/form/model/types/blacklab-params';
 import type { ResultSettings, ResultViewState, SharedResultSettings } from '@/pages/search/model/results/results-state';
 import { samplingParameters } from '@/pages/search/model/results/search-parameters';
@@ -9,6 +9,7 @@ import { isBLCollocationType } from '@/types/blacklabtypes';
 import { groupDisplayModes } from '@/types/group-display-mode';
 
 import { cleanQueryParams } from '@/shared/http/parameters';
+import { queryNumber, queryString } from '@/shared/url/blacklab-parameters';
 
 function parseCollocationContext(value: string): number | string | null {
 	const parts = value.trim().split(':');
@@ -36,7 +37,7 @@ export function readSubmittedSearch(query: Partial<LocationQuery>) {
 	}
 	const form: LocationQuery = {};
 	for (const [key, value] of Object.entries(query)) {
-		if (key.startsWith('f.') && value !== undefined) form[key] = value;
+		if (key.startsWith(FORM_QUERY_PREFIX) && value !== undefined) form[key] = value;
 	}
 	return { params, form, legacyInterface: queryString(query, 'interface') ?? undefined } satisfies SubmittedSearch;
 }
@@ -113,7 +114,7 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 		sampleSeed: integer('sampleseed', Number.MIN_SAFE_INTEGER),
 		context: collocations ? null : integer('context'),
 	};
-	const extras = Object.fromEntries(Object.entries(query).filter(([key, value]) => value !== undefined && !searchQueryKeys.has(key) && !key.startsWith('f.')));
+	const extras = Object.fromEntries(Object.entries(query).filter(([key, value]) => value !== undefined && !searchQueryKeys.has(key) && !key.startsWith(FORM_QUERY_PREFIX)));
 	return { submitted, view, global, extras };
 }
 
