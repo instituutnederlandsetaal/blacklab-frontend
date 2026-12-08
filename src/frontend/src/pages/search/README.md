@@ -19,14 +19,14 @@ initial load / Back / Forward / saved search ──> restore application state
 | Global result controls                               | Results instance (global controls)          | Controls, incoming search                  |
 | Each view's selection, grouping, sort, display state | Results instance (views)                    | Controls, submission, incoming search      |
 | Expanded request range                               | Pure derivation of selection and preference | Never stored or serialized                 |
-| Unknown URL parameters and hash                      | URL binding                                 | Preserved from incoming search             |
+| Unknown URL parameters and hash                      | Search navigation                           | Preserved from incoming search             |
 
-`SearchPage.vue` creates the state after the corpus loads. The editable draft and its submission and restore actions live in `bindings/search-form-binding.ts`. Results requests derive from the submitted snapshot, corpus and selected view controls through `results.parameters`.
+`SearchPage.vue` creates the state after the corpus loads. The form runtime holds the editable draft. `model/form/search-form-session.ts` handles submission and restores the draft from the submitted snapshot. Results requests derive from the submitted snapshot, corpus and selected view controls through `results.parameters`.
 
 ## State transitions
 
 - **Submit:** capture the compiled form as a submitted query, apply its result presets, select the target view, and reset every view to the first preferred page. Later draft edits do not affect that snapshot.
-- **Result control or tab change:** update the relevant store immediately. Switching views retains each view's selection. Requests derive from the selected view, and the binding updates the URL afterward.
+- **Result control or tab change:** update the relevant store immediately. Switching views retains each view's selection. Requests derive from the selected view, and search navigation updates the URL afterward.
 - **Initial load, browser navigation, or saved-search loading:** decode query and result settings synchronously, reset all views to defaults, then hydrate only the matched view. Restore the editable form asynchronously without replacing result controls. The form accepts edits once its configured scripts and draft restoration have settled.
 - **Reset:** clear the submitted query and selected view and reset the form and result views.
 - **Form runtime replacement:** restore the new form from the submitted search, preserving result settings. Changes to the submitted search, corpus, or runtime can supersede a restoration while the before-state-loaded hook runs.
@@ -50,16 +50,16 @@ An ordinary page satisfies `first % oldPreference === 0 && number === oldPrefere
 
 Each `ResultView` receives the persisted page-size preference from its results instance. Each view exposes `selectedRange` for its stored selection and `expandedRequestRange` for requests. Reset uses the same current preference.
 
-Missing URL counts use the preference at hydration time. The preference is never imported from a URL. `results/pagination.ts` contains the range derivations, shared by view requests and preference changes.
+Missing URL counts use the preference at hydration time. The preference is never imported from a URL. `model/results/pagination.ts` contains the range derivations, shared by view requests and preference changes.
 
 ## URL and history boundary
 
-`shared/url/search.ts` owns the link format used by the search page, history replay and file import. `shared/url/search-navigation.ts` reads the route when the page mounts and on successful navigation. It subscribes to edits after applying the incoming query so opening a bookmark preserves its spelling and fragment. A link that requests sampling without a seed gets its generated seed through a history replacement.
+`url/search-query.ts` owns the link format used by the search page, history replay and file import. `url/search-navigation.ts` reads the route when the page mounts and on successful navigation. It subscribes to edits after applying the incoming query so opening a bookmark preserves its spelling and fragment. A link that requests sampling without a seed gets its generated seed through a history replacement.
 
-Only the mounted page publishes edits. A result change can update the address while a user types in the form. A Back, Forward or saved-search navigation restores the submitted draft and resets inactive views. `shared/url/article.ts` constructs the article links used by result rows and reads them in the article page.
+Only the mounted page publishes edits. A result change can update the address while a user types in the form. A Back, Forward or saved-search navigation restores the submitted draft and resets inactive views. Result rows build article links with `shared/url/article-link.ts`. The reader handles navigation in `pages/article/article-navigation.ts`.
 
-For v4 links, explicit `f.*` fields take precedence over the old `interface` hint. A single-word Simple search and a Frequency list with a supported annotation can reopen in their original forms. Other raw patterns can open in the Expert field. The examples in `test/url/v4-search.test.ts` exercise editing and resubmitting those drafts.
+The reader recognizes v4 links that used the `interface` parameter. A single-word Simple search and a Frequency list with a supported annotation can reopen in their original forms. Other raw patterns can open in the Expert field. The examples in `test/url/v4-search.test.ts` exercise editing and resubmitting those drafts.
 
-The search feature records a history entry after Vue Router accepts a result URL. Opening a saved search restores its draft even if its URL is already current. Importing a link adds it to history and leaves the active search alone. The history store decodes each entry once and uses its submitted search and grouping for deduplication. On import it uses the form runtime to reconstruct the display summary.
+The search feature records a history entry after Vue Router accepts a result URL. Opening a saved search restores its draft even if its URL is already current. Importing a link adds it to history and leaves the active search alone. The history store identifies entries by destination corpus, submitted search and grouping. For an imported link to the current corpus, the dialog can use that corpus’s configured form and field labels. For another corpus it displays the query and grouping from the link.
 
-The browser smoke suite exercises submissions, reloads, Back/Forward, saved searches, ordinary and custom pagination, preference persistence, tab selection, and collocations against BlackLab. Unit tests cover range invariants, URL normalization, snapshot isolation, and asynchronous restoration/navigation races.
+The browser smoke suite exercises submissions, reloads, Back/Forward, saved searches, ordinary and custom pagination, preference persistence, tab selection, and collocations against BlackLab. Unit tests cover range invariants, URL normalization, snapshot isolation, and restoration while corpus scripts load.
