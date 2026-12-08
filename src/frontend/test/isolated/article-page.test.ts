@@ -7,6 +7,7 @@ import { flushPromises, mount, shallowMount } from '@vue/test-utils';
 import type * as VueUse from '@vueuse/core';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { defineComponent, nextTick, ref, shallowRef, type Ref } from 'vue';
+import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 
 import * as ArticleStore from '@/app/legacy-stores/article-configuration-store';
 import type { CFPageConfig, Corpus } from '@/types/apptypes';
@@ -32,9 +33,6 @@ vi.mock('@vueuse/core', async importOriginal => ({
 }));
 vi.mock('@/pages/article/expandable-tooltips', () => ({ default: mock.createTooltips }));
 vi.mock('@/app/router/page-bootstrap', () => ({ usePageBootstrap: () => ({ markScriptsReady: mock.markScriptsReady }) }));
-vi.mock('@/pages/article/model/article-page-state', () => ({
-	useArticlePageState: () => ({ query: ref({ indexId: 'test', docId: 'document' }), showPage: vi.fn(), showHit: vi.fn() }),
-}));
 vi.mock('@/pages/article/model/article-resources', () => ({
 	createArticleResources: (_blacklab: unknown, _frontend: unknown, _inputs: unknown, enabled: () => boolean) => {
 		mock.statisticsEnabled = enabled;
@@ -56,7 +54,10 @@ const StatisticsProbe = defineComponent({
 let api: ReturnType<typeof createMockApi>;
 let corpusContext: ReturnType<typeof createMockCorpusContext>;
 
-beforeEach(() => {
+let router: Router;
+beforeEach(async () => {
+	router = createRouter({ history: createMemoryHistory(), routes: [{ name: 'article', path: '/:corpus/docs/:docId', component: {} }] });
+	await router.push('/test/docs/document');
 	mock.cfPageConfig = ref({ pageSize: null });
 	mock.createTooltips.mockReset();
 	mock.createTooltips.mockImplementation(() => vi.fn());
@@ -78,7 +79,7 @@ beforeEach(() => {
 function mountArticle() {
 	return mount(ArticlePage, {
 		global: {
-			plugins: [api, corpusContext],
+			plugins: [router, api, corpusContext],
 			mocks: { $t: (key: string) => key },
 			stubs: { ArticlePageStatistics: StatisticsProbe, Collapsible: true, Debug: true, Pagination: true, Spinner: true },
 		},
@@ -133,7 +134,7 @@ describe('ArticlePage statistics tab', () => {
 	test('shows the localized not-configured state without retrieving statistics', async () => {
 		const wrapper = shallowMount(ArticlePage, {
 			global: {
-				plugins: [api, corpusContext],
+				plugins: [router, api, corpusContext],
 				mocks: {
 					$t: (key: string) => (key === 'article.statistics.notConfigured' ? en.article.statistics.notConfigured : key),
 				},
@@ -175,7 +176,7 @@ test('replaces and disposes tooltip contexts with article contents', async () =>
 	const firstCleanup = vi.fn();
 	const secondCleanup = vi.fn();
 	mock.createTooltips.mockReturnValueOnce(firstCleanup).mockReturnValueOnce(firstCleanup).mockReturnValueOnce(secondCleanup).mockReturnValueOnce(secondCleanup);
-	const wrapper = shallowMount(ArticlePage, { global: { plugins: [api, corpusContext] } });
+	const wrapper = shallowMount(ArticlePage, { global: { plugins: [router, api, corpusContext] } });
 
 	resources.contents.value = Loadable.Loaded({ html: document.createElement('div') });
 	await nextTick();

@@ -22,7 +22,7 @@
 						:maxPage="hitToHighlight.value.totalHits - 1"
 						:editable="false"
 						:showOffsets="false"
-						@change="hits.isLoaded() ? articleState.showHit(hits.value[$event][0]) : void 0"
+						@change="hits.isLoaded() ? article.showHit(hits.value[$event][0]) : void 0"
 						@active="scrollCurrentHitIntoView"
 					/>
 				</div>
@@ -98,19 +98,20 @@
 <script setup lang="ts">
 import { useDraggable, useLocalStorage, useWindowSize } from '@vueuse/core';
 import { computed, defineAsyncComponent, ref, useTemplateRef, watch, watchEffect } from 'vue';
+import { useRouter } from 'vue-router';
 
 import * as ArticleStore from '@/app/legacy-stores/article-configuration-store';
 import { usePageBootstrap } from '@/app/router/page-bootstrap';
 import { useLayout } from '@/app/shell/layout';
 import { useCfPageConfig, useCorpus } from '@/features/corpus/corpus-context';
 import createTooltips from '@/pages/article/expandable-tooltips';
-import { useArticlePageState } from '@/pages/article/model/article-page-state';
 
 import { createArticleResources, type Input } from './model/article-resources';
 
 import { useBlackLabApi, useFrontendApi } from '@/shared/api';
 import type { ApiError } from '@/shared/http/error';
 import { Loadable } from '@/shared/loadable/core';
+import { createArticleNavigation } from '@/shared/url/article';
 
 import Collapsible from '@/shared/ui/Collapsible.vue';
 import HtmlRenderer from '@/shared/ui/HtmlRenderer.vue';
@@ -125,13 +126,10 @@ const blacklab = useBlackLabApi();
 const pageBootstrap = usePageBootstrap();
 const corpus = useCorpus().value;
 const cfPageConfig = useCfPageConfig();
-const articleState = useArticlePageState();
+const article = createArticleNavigation(useRouter(), corpus);
 const activeArticleTab = ref<'content' | 'metadata' | 'statistics'>('content');
 
-const inputs = computed<Input>(() => {
-	const query = articleState.query.value;
-	return { ...query, indexId: query.indexId === corpus.id ? corpus.id : null, mainField: corpus.mainAnnotatedField, pageSize: cfPageConfig.value.pageSize };
-});
+const inputs = computed<Input>(() => ({ ...article.document.value, indexId: corpus.id, mainField: corpus.mainAnnotatedField, pageSize: cfPageConfig.value.pageSize }));
 
 const statisticsEnabled = computed(() => ArticleStore.get.statisticsEnabled());
 const {
@@ -148,7 +146,7 @@ const viewField = computed(() => corpus.allAnnotatedFieldsMap[inputs.value.field
 
 function handlePageNavigation(page: number) {
 	if (!validPaginationInfo.value.isLoaded() || validPaginationInfo.value.value.pageSize == null) return;
-	void articleState.showPage(page, validPaginationInfo.value.value.pageSize);
+	void article.showPage(page, validPaginationInfo.value.value.pageSize);
 }
 function scrollCurrentHitIntoView() {
 	const hit = hitToHighlight.value.value?.hl;

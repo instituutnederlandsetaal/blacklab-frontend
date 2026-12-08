@@ -9,7 +9,7 @@ import { getDocumentSnippet } from '@/shared/blacklab-helpers/document-snippet';
 import { combine } from '@/shared/loadable/combine';
 import { Loadable } from '@/shared/loadable/core';
 import { useRequestResource, type RequestLike, type RequestRun } from '@/shared/loadable/request-resource';
-import type { ArticleParameters } from '@/shared/url/article-query';
+import type { ArticleParameters } from '@/shared/url/article';
 import { stableStringify } from '@/shared/utils/stable-stringify';
 
 export type Input = Partial<ArticleParameters> & {

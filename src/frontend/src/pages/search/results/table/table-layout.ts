@@ -36,7 +36,7 @@ import * as Highlights from './hit-highlighting';
 import { getLargestGroupSize, getMatchingDocuments, getMatchingHits, getSearchParameters, getSubcorpusSize } from '@/shared/blacklab-helpers/normalize/result-helpers';
 import type { Translate } from '@/shared/i18n';
 import type { OptGroup, Option, Options } from '@/shared/options';
-import type { ArticleParameters } from '@/shared/url/article-query';
+import type { ArticleParameters } from '@/shared/url/article';
 
 /**
  * The columns can display various computed data, such as relative group size, or relative frequency.

@@ -152,7 +152,7 @@ import { debugLog } from '@/shared/debug/debug';
 import { ApiError } from '@/shared/http/error';
 import type { CancelableRequest } from '@/shared/http/request';
 import { useI18n } from '@/shared/i18n';
-import { articleFieldParams, writeArticleQuery } from '@/shared/url/article-query';
+import { articleLocation } from '@/shared/url/article';
 import { localStorageSynced } from '@/shared/utils/localstore';
 
 import BreadCrumbs from '@/pages/search/results/BreadCrumbs.vue';
@@ -488,8 +488,7 @@ const renderDisplaySettings = computed<DisplaySettingsForRendering>(() => {
 
 	return {
 		articleUrl(docId, parameters) {
-			const query = writeArticleQuery({ ...parameters, ...articleFieldParams(parameters, currentCorpus.mainAnnotatedField) });
-			const { href } = router.resolve({ name: 'article', params: { corpus: currentCorpus.id, docId }, query });
+			const { href } = router.resolve(articleLocation(currentCorpus, docId, parameters));
 			return new URL(href, window.location.origin).href;
 		},
 		mainAnnotation: allAnnotationsMap[concordanceAnnotationId.value],

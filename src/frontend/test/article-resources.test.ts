@@ -6,8 +6,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { effectScope, shallowRef, type EffectScope } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
-import { createArticleUrlBinding } from '@/pages/article/bindings/article-url-binding';
-import { createArticlePageState } from '@/pages/article/model/article-page-state';
 import type { Input } from '@/pages/article/model/article-resources';
 import { createArticleResources } from '@/pages/article/model/article-resources';
 import type { Corpus } from '@/types/apptypes';
@@ -16,6 +14,7 @@ import { type BLDocInfo, type BLHitInDoc, type BLHitResults, type BLDocument } f
 import { ApiError } from '@/shared/http/error';
 import { CancelableRequest } from '@/shared/http/request';
 import { LoadableState } from '@/shared/loadable/core';
+import { createArticleNavigation } from '@/shared/url/article';
 
 const ids = {
 	MOCK_DOC_ID: 'test',
@@ -443,24 +442,19 @@ test('requests a document only for the corpus that owns its article route', asyn
 	const loadedCorpus = shallowRef(corpus);
 	const router = createRouter({ history: createMemoryHistory(), routes: [{ name: 'article', path: '/:corpus/docs/:docId', component: {} }] });
 	await router.push('/test/docs/old');
-	const state = createArticlePageState();
-	const binding = createArticleUrlBinding(router, state, loadedCorpus);
+	const article = createArticleNavigation(router, loadedCorpus);
 	const { blacklabApi, frontendApi } = createMockApi({ blacklab: { getDocumentInfo: values.MOCK_DOC }, frontend: { getDocumentMetadata: '', getDocumentContents: '' } });
-	try {
-		scope.run(() => createArticleResources(blacklabApi, frontendApi, () => ({ ...state.query.value, mainField: loadedCorpus.value.mainAnnotatedField }), false));
-		await router.push('/second/docs/new');
-		await flushPromises();
-		expect(blacklabApi.getDocumentInfo.mock.calls).toEqual([['test', 'old']]);
+	scope.run(() => createArticleResources(blacklabApi, frontendApi, () => ({ ...article.document.value, indexId: loadedCorpus.value.id, mainField: loadedCorpus.value.mainAnnotatedField }), false));
+	await router.push('/second/docs/new');
+	await flushPromises();
+	expect(blacklabApi.getDocumentInfo.mock.calls).toEqual([['test', 'old']]);
 
-		loadedCorpus.value = secondCorpus;
-		await flushPromises();
-		expect(blacklabApi.getDocumentInfo.mock.calls).toEqual([
-			['test', 'old'],
-			['second', 'new'],
-		]);
-	} finally {
-		binding.stop();
-	}
+	loadedCorpus.value = secondCorpus;
+	await flushPromises();
+	expect(blacklabApi.getDocumentInfo.mock.calls).toEqual([
+		['test', 'old'],
+		['second', 'new'],
+	]);
 });
 
 test.each([
