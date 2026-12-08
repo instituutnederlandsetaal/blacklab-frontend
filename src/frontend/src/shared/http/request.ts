@@ -1,6 +1,10 @@
-import type { Canceler } from 'axios';
+import axios, { type Canceler } from 'axios';
 
-import type { ApiError } from './error';
+import { ApiError } from './error';
+
+export function isRequestCancelled(error: unknown): boolean {
+	return (error instanceof ApiError && error.isCancelledRequest) || axios.isCancel(error);
+}
 
 export class CancelableRequest<T> implements Promise<T> {
 	constructor(

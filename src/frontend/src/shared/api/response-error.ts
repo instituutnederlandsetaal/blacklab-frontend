@@ -1,9 +1,9 @@
 import type { AxiosError } from 'axios';
-import axios from 'axios';
 
 import { isBLError } from '@/types/blacklabtypes';
 
 import { ApiError } from '@/shared/http/error';
+import { isRequestCancelled } from '@/shared/http/request';
 
 const MAX_RESPONSE_DIAGNOSTIC_LENGTH = 2000;
 const MAX_RESPONSE_PREVIEW_LENGTH = 240;
@@ -34,8 +34,7 @@ function responsePreview(data: unknown): string {
  * For use with axios. Always returns a rejected promise containing the error.
  */
 export async function handleError(error: AxiosError): Promise<never> {
-	if (axios.isCancel(error)) {
-		// is a cancelled request, message containing details
+	if (isRequestCancelled(error)) {
 		return Promise.reject(ApiError.CANCELLED);
 	}
 

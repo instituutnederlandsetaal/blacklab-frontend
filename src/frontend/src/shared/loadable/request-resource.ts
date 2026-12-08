@@ -1,9 +1,9 @@
-import axios from 'axios';
 import { computed, onScopeDispose, shallowReadonly, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
 
 import { Loadable, type Empty, type Loaded, type LoadingError } from './core';
 
 import { ApiError } from '@/shared/http/error';
+import { isRequestCancelled } from '@/shared/http/request';
 
 export type RequestLike<T> = PromiseLike<T> & { cancel?: () => void };
 
@@ -90,8 +90,7 @@ export function useRequestResource<I = void, T = unknown>(
 			finish(run, { loading: false, settled: Loadable.Loaded(value) });
 		} catch (error) {
 			if (run.signal.aborted) return;
-			const cancelled = (error instanceof ApiError && error.isCancelledRequest) || axios.isCancel(error);
-			finish(run, cancelled ? EMPTY_STATE : { loading: false, settled: Loadable.LoadingError(ApiError.wrap(error)) });
+			finish(run, isRequestCancelled(error) ? EMPTY_STATE : { loading: false, settled: Loadable.LoadingError(ApiError.wrap(error)) });
 		}
 	}
 
