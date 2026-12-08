@@ -19,7 +19,7 @@ export function createArticleNavigation(router: Router, corpus: MaybeRefOrGetter
 		const patt = queryString(query, 'patt', 'query');
 		return {
 			docId: params.docId,
-			// v4 bookmarks used #N for the zero-based hit on the displayed page.
+			// v4 bookmarks used #N for the zero-based highlight element on the displayed page.
 			hitOnPage: /^#\d+$/.test(hash) ? Number(hash.slice(1)) : undefined,
 			...articleFields({ field, searchfield, patt }, index.mainAnnotatedField),
 			wordstart: queryNumber(query, 'wordstart'),

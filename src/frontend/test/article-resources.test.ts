@@ -362,16 +362,23 @@ describe('pagination', () => {
 });
 
 describe('hitToHighlight', () => {
-	test('a v4 document bookmark selects the numbered hit on its page', async () => {
+	test.each([
+		{ markup: '<span class="hl">first</span><span class="hl">second</span>', index: 3, text: 'second' },
+		{
+			markup: '<span class="hl" start="12" end="13">first</span><span class="hl" start="12" end="13">continuation</span><span class="hl" start="16" end="17">second</span>',
+			index: 2,
+			text: 'continuation',
+		},
+	])('a v4 document bookmark selects the numbered highlight "$text" on its page', async ({ markup, index, text }) => {
 		const corpus = { id: 'test', mainAnnotatedField: 'contents', allAnnotatedFieldsMap: {} } as unknown as Corpus;
 		const router = createRouter({ history: createMemoryHistory(), routes: [{ name: 'article', path: '/:corpus/docs/:docId', component: {} }] });
 		const article = createArticleNavigation(router, corpus);
 		await router.push('/test/docs/test?patt=test&wordstart=10&wordend=20#1');
-		const { hitToHighlight } = createTestResources(hitResultsAt(3, 5, 12, 16, 23), '<span class="hl">first</span><span class="hl">second</span>');
+		const { hitToHighlight } = createTestResources(hitResultsAt(3, 5, 12, 16, 23), markup);
 		input.value = { ...baseInputs, ...article.document.value };
 		await flushPromises();
-		expect(hitToHighlight.value.value?.hl?.textContent).toBe('second');
-		expect(hitToHighlight.value.value?.hitIndexToHighlight).toBe(3);
+		expect(hitToHighlight.value.value?.hl?.textContent).toBe(text);
+		expect(hitToHighlight.value.value?.hitIndexToHighlight).toBe(index);
 		await article.showPage(2, 10);
 		expect(router.currentRoute.value.hash).toBe('');
 	});

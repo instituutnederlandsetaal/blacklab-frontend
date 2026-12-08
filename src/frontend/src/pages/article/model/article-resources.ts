@@ -110,7 +110,14 @@ export function createArticleResources(blacklab: BlackLabApi, frontend: Frontend
 		params =>
 			frontend.getDocumentContents(params).then(markup => {
 				const html = parseHtml(markup);
-				return { html, highlights: Array.from(html.querySelectorAll<HTMLElement>('.hl')) };
+				// BlackLab stylesheets copy start/end, and our built-in stylesheets expose data-hit-start/end.
+				const highlights = Array.from(html.querySelectorAll<HTMLElement>('.hl'), element => {
+					const start = element.dataset.hitStart ?? element.getAttribute('start');
+					const end = element.dataset.hitEnd ?? element.getAttribute('end');
+					const range = start !== null && end !== null ? ([Number(start), Number(end)] as const) : null;
+					return { element, range };
+				});
+				return { html, highlights };
 			}),
 	);
 	const contents = computed(() => Loadable.map(combine([pagination.value, contentsRequest.value] as const), ([, content]) => content));
@@ -119,22 +126,22 @@ export function createArticleResources(blacklab: BlackLabApi, frontend: Frontend
 			const firstHitIndex = findHitIndex(hits, pagination.wordstart);
 			const overlapping = hits.findIndex(([start, end]) => start < pagination.wordend && end > pagination.wordstart);
 			const firstVisibleHitIndex = overlapping >= 0 ? overlapping : hits.length ? Math.min(Math.max(firstHitIndex < 0 ? -firstHitIndex - 1 : firstHitIndex, 0), hits.length - 1) : 0;
-			let hitIndexToHighlight = firstVisibleHitIndex;
 			const hitOnPage = toValue(inputs).hitOnPage;
-			if (pagination.findhit != null) hitIndexToHighlight = findHitIndex(hits, pagination.findhit);
-			else if (hitOnPage !== undefined && overlapping >= 0) {
-				const range = hits[overlapping + hitOnPage];
-				if (range && range[0] < pagination.wordend) hitIndexToHighlight = overlapping + hitOnPage;
+			if (pagination.findhit == null && hitOnPage !== undefined && overlapping >= 0) {
+				// v4 numbered rendered highlights. Several elements can belong to a single hit.
+				const marker = highlights[hitOnPage];
+				if (marker) {
+					const range = marker.range;
+					const index = range ? hits.findIndex(([s, e]) => s === range[0] && e === range[1]) : overlapping + hitOnPage;
+					if (hits[index] && hits[index][0] < pagination.wordend) return { totalHits: hits.length, hitIndexToHighlight: index, hl: marker.element, isHitVisible: true };
+				}
 			}
-			const localHitIndexToHighlight = hitIndexToHighlight - firstVisibleHitIndex;
-			// Generated BlackLab stylesheets copy start/end; our built-ins expose data-hit-start/end.
-			const positioned = highlights.filter(highlight => highlight.hasAttribute('data-hit-start') || highlight.hasAttribute('start'));
+			const hitIndexToHighlight = pagination.findhit != null ? findHitIndex(hits, pagination.findhit) : firstVisibleHitIndex;
 			const range = hits[hitIndexToHighlight];
-			const hl = positioned.length
-				? positioned.find(
-						highlight => Number(highlight.dataset.hitStart ?? highlight.getAttribute('start')) === range?.[0] && Number(highlight.dataset.hitEnd ?? highlight.getAttribute('end')) === range?.[1],
-					)
-				: highlights[localHitIndexToHighlight];
+			const marker = highlights.some(marker => marker.range)
+				? range && highlights.find(marker => marker.range?.[0] === range[0] && marker.range[1] === range[1])
+				: highlights[hitIndexToHighlight - firstVisibleHitIndex];
+			const hl = marker?.element;
 			return {
 				totalHits: hits.length,
 				hitIndexToHighlight,
