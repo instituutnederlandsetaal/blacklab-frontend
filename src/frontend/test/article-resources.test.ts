@@ -362,6 +362,20 @@ describe('pagination', () => {
 });
 
 describe('hitToHighlight', () => {
+	test('a v4 document bookmark selects the numbered hit on its page', async () => {
+		const corpus = { id: 'test', mainAnnotatedField: 'contents', allAnnotatedFieldsMap: {} } as unknown as Corpus;
+		const router = createRouter({ history: createMemoryHistory(), routes: [{ name: 'article', path: '/:corpus/docs/:docId', component: {} }] });
+		const article = createArticleNavigation(router, corpus);
+		await router.push('/test/docs/test?patt=test&wordstart=10&wordend=20#1');
+		const { hitToHighlight } = createTestResources(hitResultsAt(3, 5, 12, 16, 23), '<span class="hl">first</span><span class="hl">second</span>');
+		input.value = { ...baseInputs, ...article.document.value };
+		await flushPromises();
+		expect(hitToHighlight.value.value?.hl?.textContent).toBe('second');
+		expect(hitToHighlight.value.value?.hitIndexToHighlight).toBe(3);
+		await article.showPage(2, 10);
+		expect(router.currentRoute.value.hash).toBe('');
+	});
+
 	test('finds generated BlackLab highlights when preceding hits are split across XML tags', async () => {
 		const { hitToHighlight } = createTestResources(
 			values.MOCK_HITS,

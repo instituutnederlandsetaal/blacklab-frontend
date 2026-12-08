@@ -14,6 +14,7 @@ import { stableStringify } from '@/shared/utils/stable-stringify';
 
 export type Input = Partial<ArticleParameters> & {
 	indexId: string | null;
+	hitOnPage?: number;
 	mainField: string;
 	docId?: string | null;
 	pageSize?: number | null;
@@ -118,7 +119,13 @@ export function createArticleResources(blacklab: BlackLabApi, frontend: Frontend
 			const firstHitIndex = findHitIndex(hits, pagination.wordstart);
 			const overlapping = hits.findIndex(([start, end]) => start < pagination.wordend && end > pagination.wordstart);
 			const firstVisibleHitIndex = overlapping >= 0 ? overlapping : hits.length ? Math.min(Math.max(firstHitIndex < 0 ? -firstHitIndex - 1 : firstHitIndex, 0), hits.length - 1) : 0;
-			const hitIndexToHighlight = pagination.findhit != null ? findHitIndex(hits, pagination.findhit) : firstVisibleHitIndex;
+			let hitIndexToHighlight = firstVisibleHitIndex;
+			const hitOnPage = toValue(inputs).hitOnPage;
+			if (pagination.findhit != null) hitIndexToHighlight = findHitIndex(hits, pagination.findhit);
+			else if (hitOnPage !== undefined && overlapping >= 0) {
+				const range = hits[overlapping + hitOnPage];
+				if (range && range[0] < pagination.wordend) hitIndexToHighlight = overlapping + hitOnPage;
+			}
 			const localHitIndexToHighlight = hitIndexToHighlight - firstVisibleHitIndex;
 			// Generated BlackLab stylesheets copy start/end; our built-ins expose data-hit-start/end.
 			const positioned = highlights.filter(highlight => highlight.hasAttribute('data-hit-start') || highlight.hasAttribute('start'));
