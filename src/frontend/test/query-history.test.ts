@@ -4,7 +4,10 @@ import { File } from 'node:buffer';
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { searchFormIds } from '@/customization-api/shared/form/ids';
 import { QueryHistory } from '@/pages/search/history/query-history-store';
+
+import { createSearchFormFixture } from './form/search-form-fixture';
 
 let history: QueryHistory;
 const corpus = { id: 'test-corpus', timeModified: 'now' };
@@ -32,6 +35,19 @@ describe('URL query history', () => {
 		expect(other.getState().map(entry => entry.path)).toEqual(['/other/search/docs?filter=author:Austen']);
 	});
 
+	test('keeps links with the same query in different corpora and uses the matching corpus form for summaries', () => {
+		const fixture = createSearchFormFixture();
+		try {
+			const runtime = fixture.createRuntime();
+			const query = '/search/hits?patt=[word="de"]&f.form=' + encodeURIComponent(searchFormIds.searchForm('simple')) + '&f.word=de';
+			history.actions.addEntry({ url: '/test-corpus' + query }, runtime);
+			history.actions.addEntry({ url: '/other' + query }, runtime);
+			expect(new QueryHistory(corpus).getState().map(entry => entry.displayValues.pattern)).toEqual(['[word="de"]', 'word: de']);
+		} finally {
+			fixture.scope.stop();
+		}
+	});
+
 	test('imports the v4 tutorial link from another deployment and replays its local search path', () => {
 		const url = 'http://localhost:8080/blacklab-frontend/example/search/docs?patt=""';
 		expect(history.actions.addEntry({ url })).toBe(true);
@@ -50,7 +66,7 @@ describe('URL query history', () => {
 
 	test('rejects malformed or non-search links without losing other saved searches', () => {
 		history.actions.addEntry({ url: '/test/search/hits?patt=[]' });
-		for (const url of ['http://[', '/test/search/%f0', '/search/hits', 'file:///test/search/hits']) expect(history.actions.addEntry({ url })).toBe(false);
+		for (const url of ['http://[', '/test/search/%f0', '/%f0/search/hits', '/search/hits', 'file:///test/search/hits']) expect(history.actions.addEntry({ url })).toBe(false);
 		expect(history.getState()).toHaveLength(1);
 	});
 

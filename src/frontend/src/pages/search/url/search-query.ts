@@ -17,8 +17,9 @@ export function readSearchLink(href: string, origin: string) {
 		const url = new URL(href, origin);
 		const path = url.pathname.match(/\/([^/]+)\/search\/([^/]+)\/?$/);
 		if (!path || !['https:', 'http:'].includes(url.protocol)) return null;
+		const corpus = decodeURIComponent(path[1]);
 		const results = decodeURIComponent(path[2]);
-		return { href: url.href, path: path[0] + url.search + url.hash, query: parseQuery(url.search), results };
+		return { href: url.href, path: path[0] + url.search + url.hash, query: parseQuery(url.search), corpus, results };
 	} catch {
 		return null;
 	}

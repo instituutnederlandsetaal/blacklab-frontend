@@ -36,7 +36,8 @@ function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntr
 	const { submitted, view, exploreMode } = readSearchQuery(link.query, defaults.pageSize);
 	const { params, form } = submitted;
 	const { groupBy } = view;
-	const summary = summarizeSubmittedSearch(submitted, runtime && restoreSubmittedForm(runtime, submitted).submittedResult);
+	const compiled = runtime?.definition.context.corpus.indexId === link.corpus ? restoreSubmittedForm(runtime, submitted).submittedResult : null;
+	const summary = summarizeSubmittedSearch(submitted, compiled);
 	return Object.freeze({
 		url: link.href,
 		path: link.path,
@@ -46,7 +47,7 @@ function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntr
 		collocation: !!params.colltype,
 		hasGapValues: !!params.pattgapdata,
 		exportResults: exploreMode ?? link.results,
-		identity: stableStringify({ params, form, groupBy: [...groupBy].sort() }),
+		identity: stableStringify({ corpus: link.corpus, params, form, groupBy: [...groupBy].sort() }),
 		displayValues: { pattern: displayValues?.pattern || summary.pattern || '-', filters: displayValues?.filters || summary.filter || '-' },
 	});
 }
