@@ -82,7 +82,7 @@ async function setup(initialUrl: string, configure = () => {}) {
 			return { results: useResultsState() };
 		},
 		render() {
-			return h(History, { runtime: this.runtime });
+			return h(History);
 		},
 	});
 	const wrapper = mount(RouterView, {
@@ -95,12 +95,7 @@ async function setup(initialUrl: string, configure = () => {}) {
 	onTestFinished(() => wrapper.unmount());
 	await flushPromises();
 	const dialog = () => wrapper.getComponent(History);
-	async function importLink(url: string) {
-		await dialog().get('.btn-open-import').trigger('click');
-		await dialog().get('input[type="url"]').setValue(url);
-		await dialog().get('form.history-table-import-url').trigger('submit');
-	}
-	return { commonStores, bootstrap, layout, wrapper, router, scriptsReadyAtFormMount, page: () => wrapper.getComponent(probe).vm, dialog, importLink };
+	return { commonStores, bootstrap, layout, wrapper, router, scriptsReadyAtFormMount, page: () => wrapper.getComponent(probe).vm, dialog };
 }
 
 describe('lazy search feature', () => {
@@ -160,39 +155,19 @@ describe('lazy search feature', () => {
 
 	test('replays the current saved search, restores its draft and closes the dialog', async () => {
 		const path = `/test-corpus/search/hits?f.form=${searchFormIds.searchForm('simple')}&f.word=saved`;
-		const { page, router, dialog, importLink } = await setup(path);
+		const { page, router, dialog } = await setup(path);
+		page().results.view('hits').setRange({ first: 20, number: 20 });
+		await flushPromises();
+		const savedPath = router.currentRoute.value.fullPath;
 		const { runtime } = page();
 		const field = searchFormIds.queryField('simple');
 		runtime!.state.state.value[field] = { value: 'unsent', caseSensitive: false };
-		await importLink('https://old.example/v4' + path.replace('saved', '%73aved'));
 		const button = dialog().get('tbody button');
 		await button.trigger('click');
 		await flushPromises();
 		expect(dialog().emitted('close')).toHaveLength(1);
 		expect(runtime!.state.state.value[field]).toMatchObject({ value: 'saved' });
-		expect(router.currentRoute.value.fullPath).toBe(path);
+		expect(router.currentRoute.value.fullPath).toBe(savedPath);
 	});
 
-	test('imports current and foreign corpus links through the dialog without changing the active search', async () => {
-		const activePath = '/test-corpus/search/hits?patt=%5Bword%3D%22sea%22%5D';
-		const { page, router, dialog, importLink } = await setup(activePath);
-		const group = 'span-attribute:speech:person';
-		const urls = [
-			{
-				url: `https://example.test/test-corpus/search/hits?patt=%5Bword%3D%22ship%22%5D&f.form=${encodeURIComponent(searchFormIds.searchForm('simple'))}&f.word=ship&group=${group}`,
-				cells: ['word: ship', '-', 'speech person'],
-			},
-			{
-				url: `https://example.test/other/search/hits?query=%5Bword%3D%22water%22%5D&filter=author%3AAusten&group=${group}`,
-				cells: ['[word="water"]', 'author:Austen', group],
-			},
-		];
-		for (const { url, cells } of urls) {
-			await importLink(url);
-			const row = dialog().get('tbody tr');
-			expect(row.findAll('td.history-table-contain-text').map(cell => cell.text())).toEqual(cells);
-		}
-		expect(router.currentRoute.value.fullPath).toBe(activePath);
-		expect(page().results.parameters.value?.patt).toBe('[word="sea"]');
-	});
 });

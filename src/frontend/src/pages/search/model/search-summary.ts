@@ -18,7 +18,7 @@ export function summarizeCompiledForm(result: CompiledFormResult) {
 	};
 }
 
-export function summarizeSubmittedSearch(submitted?: SubmittedSearch, compiled?: CompiledFormResult | null): SearchSummary {
+function summarizeSubmittedSearch(submitted?: SubmittedSearch, compiled?: CompiledFormResult | null): SearchSummary {
 	const summaries = compiled ? summarizeCompiledForm(compiled) : undefined;
 	return { pattern: summaries?.pattern || submitted?.params.patt || undefined, filter: summaries?.filter || submitted?.params.filter || undefined };
 }

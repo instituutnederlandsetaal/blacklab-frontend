@@ -6,7 +6,7 @@
 		</template>
 	</FormSystem>
 	<QueryFormSettings v-if="settingsOpen" id="settings" @close="settingsOpen = false" />
-	<History v-if="historyOpen" :runtime="runtime" id="history" @close="historyOpen = false" />
+	<History v-if="historyOpen" id="history" @close="historyOpen = false" />
 </template>
 
 <script setup lang="ts">

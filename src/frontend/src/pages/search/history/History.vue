@@ -77,18 +77,6 @@
 				{{ $t('history.clearSearchHistoryConfirmation') }}
 			</Modal>
 		</template>
-		<template #footer>
-			<form v-if="importUrlVisible" @submit.prevent.stop="importFromUrl" :name="`${uid}_import`" class="history-table-import-url">
-				<div class="input-group" style="width: 100%">
-					<input type="url" class="form-control" autocomplete="off" autofocus :placeholder="$t('history.copyUrlHere')" ref="importUrlInput" />
-					<span class="input-group-btn"
-						><button type="submit" class="btn btn-primary">{{ $t('history.importUrl') }}</button></span
-					>
-				</div>
-				<div v-if="importUrlError" class="text-danger">{{ $t('history.invalidSearchUrl') }}</div>
-			</form>
-			<button v-else class="btn btn-link btn-open-import" @click="importUrlVisible = !importUrlVisible"><span class="fa fa-lg fa-plus"></span> {{ $t('history.importFromLink') }}</button>
-		</template>
 	</Modal>
 </template>
 
@@ -97,33 +85,26 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useCorpus } from '@/features/corpus/corpus-context';
-import type { FormRuntime } from '@/features/form';
 import { writeQueryFile } from '@/pages/search/history/query-file';
 import { useQueryHistory, type HistoryEntry } from '@/pages/search/history/query-history';
 import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/grouping';
 import { replaySearch } from '@/pages/search/url/search-navigation';
 
 import { useI18n } from '@/shared/i18n';
-import useUid from '@/shared/utils/uid';
 
 import Modal from '@/shared/ui/Modal.vue';
 
 const emit = defineEmits<{ close: [] }>();
 const router = useRouter();
-const props = defineProps<{ runtime: FormRuntime | null }>();
 const history = useQueryHistory();
 const corpus = useCorpus();
 const translate = useI18n();
-const importUrlInput = useTemplateRef<HTMLInputElement>('importUrlInput');
 const shareUrlInput = useTemplateRef<HTMLInputElement>('shareUrlInput');
 
 const sessionStart = Date.now();
 const shownOlderEntries = ref(0);
 const sharingUrl = ref<string | null>(null);
-const importUrlError = ref(false);
-const importUrlVisible = ref(false);
 const clearHistoryVisible = ref(false);
-const uid = useUid();
 const recentHistory = computed(() => {
 	let olderEntryCount = 0;
 	return history.entries
@@ -161,23 +142,6 @@ function downloadAsFile(entry: HistoryEntry) {
 	import('file-saver').then(({ saveAs }) => saveAs(file, fileName));
 }
 
-function importFromUrl() {
-	const input = importUrlInput.value!;
-	const importUrl = input.value;
-	if (!importUrl) {
-		importUrlError.value = false;
-		importUrlVisible.value = false;
-		return;
-	}
-	if (!input.checkValidity() || !history.addEntry({ url: importUrl }, props.runtime)) {
-		importUrlError.value = true;
-		return;
-	}
-
-	importUrlError.value = false;
-	importUrlVisible.value = false;
-}
-
 function clearHistory() {
 	history.clear();
 	clearHistoryVisible.value = false;
@@ -186,19 +150,6 @@ function clearHistory() {
 
 <style lang="scss">
 #history {
-	.modal-footer {
-		display: flex;
-
-		justify-content: flex-end;
-		// align-items: flex-start;
-		// justify-content: space-between;
-
-		.history-table-import-url {
-			flex-grow: 1;
-			margin-right: 25px;
-		}
-	}
-
 	.modal-body {
 		padding-bottom: 110px; // space for dropdown menu
 	}
@@ -251,13 +202,6 @@ function clearHistory() {
 			text-align: right;
 		}
 	}
-}
-
-.btn-open-import {
-	padding-left: 6px;
-	padding-right: 6px;
-	width: 100%;
-	text-align: left;
 }
 
 .history-dropdown {

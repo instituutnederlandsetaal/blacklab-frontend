@@ -1,9 +1,6 @@
 import { shallowRef } from 'vue';
 
-import type { FormRuntime } from '@/features/form';
 import { defaults } from '@/pages/search/model/results/results-state';
-import { summarizeSubmittedSearch } from '@/pages/search/model/search-summary';
-import { restoreSubmittedForm } from '@/pages/search/model/submitted-search';
 import { readSearchQuery, readSearchLink } from '@/pages/search/url/search-query';
 import type { Corpus } from '@/types/apptypes';
 
@@ -29,14 +26,12 @@ type LocalStorageState = {
 	history: HistoryEntryInput[];
 };
 
-function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntryInput, runtime?: FormRuntime | null): HistoryEntry | null {
+function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntryInput): HistoryEntry | null {
 	const link = readSearchLink(url, window.location.origin);
 	if (!link) return null;
 	const { submitted, view } = readSearchQuery(link.query, defaults.pageSize);
 	const { params, form } = submitted;
 	const { groupBy } = view;
-	const compiled = runtime?.definition.context.corpus.indexId === link.corpus ? restoreSubmittedForm(runtime, submitted).submittedResult : null;
-	const summary = summarizeSubmittedSearch(submitted, compiled);
 	return Object.freeze({
 		url: link.href,
 		corpusId: link.corpus,
@@ -47,7 +42,7 @@ function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntr
 		collocation: !!params.colltype,
 		hasGapValues: !!params.pattgapdata,
 		identity: stableStringify({ corpus: link.corpus, params, form, groupBy: [...groupBy].sort() }),
-		displayValues: { pattern: displayValues?.pattern || summary.pattern || '-', filters: displayValues?.filters || summary.filter || '-' },
+		displayValues: { pattern: displayValues?.pattern || params.patt || '-', filters: displayValues?.filters || params.filter || '-' },
 	});
 }
 
@@ -66,11 +61,10 @@ export class QueryHistory {
 		return this.storedEntries.value;
 	}
 
-	addEntry(entry: HistoryEntryInput, runtime?: FormRuntime | null) {
-		const fullEntry = createEntry(entry, runtime);
-		if (!fullEntry) return false;
+	addEntry(entry: HistoryEntryInput) {
+		const fullEntry = createEntry(entry);
+		if (!fullEntry) return;
 		this.save([fullEntry, ...this.entries.filter(entry => entry.identity !== fullEntry.identity)].slice(0, 200));
-		return true;
 	}
 
 	removeEntry(index: number) {
