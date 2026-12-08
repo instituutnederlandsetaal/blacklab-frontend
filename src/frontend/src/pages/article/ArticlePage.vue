@@ -104,6 +104,7 @@ import * as ArticleStore from '@/app/legacy-stores/article-configuration-store';
 import { usePageBootstrap } from '@/app/router/page-bootstrap';
 import { useLayout } from '@/app/shell/layout';
 import { useCfPageConfig, useCorpus } from '@/features/corpus/corpus-context';
+import { createArticleNavigation } from '@/pages/article/article-navigation';
 import createTooltips from '@/pages/article/expandable-tooltips';
 
 import { createArticleResources, type Input } from './model/article-resources';
@@ -111,7 +112,6 @@ import { createArticleResources, type Input } from './model/article-resources';
 import { useBlackLabApi, useFrontendApi } from '@/shared/api';
 import type { ApiError } from '@/shared/http/error';
 import { Loadable } from '@/shared/loadable/core';
-import { createArticleNavigation } from '@/shared/url/article';
 
 import Collapsible from '@/shared/ui/Collapsible.vue';
 import HtmlRenderer from '@/shared/ui/HtmlRenderer.vue';

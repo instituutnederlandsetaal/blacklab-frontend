@@ -36,7 +36,7 @@ import * as Highlights from './hit-highlighting';
 import { getLargestGroupSize, getMatchingDocuments, getMatchingHits, getSearchParameters, getSubcorpusSize } from '@/shared/blacklab-helpers/normalize/result-helpers';
 import type { Translate } from '@/shared/i18n';
 import type { OptGroup, Option, Options } from '@/shared/options';
-import type { ArticleParameters } from '@/shared/url/article';
+import type { ArticleLinkParameters } from '@/shared/url/article-link';
 
 /**
  * The columns can display various computed data, such as relative group size, or relative frequency.
@@ -314,7 +314,7 @@ function isOutsideSelectedResults(indexInRequestedResults: number, selectedRange
 // ===================
 
 export type DisplaySettingsForRendering = {
-	articleUrl(docId: string, parameters: Partial<ArticleParameters>): string;
+	articleUrl(docId: string, parameters: ArticleLinkParameters): string;
 
 	/** Annotation shown in the before/hit/after columns and expanded concordance */
 	mainAnnotation: NormalizedAnnotation;

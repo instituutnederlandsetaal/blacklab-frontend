@@ -2,9 +2,10 @@ import { expect, test } from 'vitest';
 import { shallowRef } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
+import { createArticleNavigation } from '@/pages/article/article-navigation';
 import type { Corpus } from '@/types/apptypes';
 
-import { articleLocation, createArticleNavigation } from '@/shared/url/article';
+import { articleLocation } from '@/shared/url/article-link';
 
 function corpus(mainAnnotatedField: string, ...fields: string[]) {
 	return { id: 'test', mainAnnotatedField, allAnnotatedFieldsMap: Object.fromEntries([mainAnnotatedField, ...fields].map(id => [id, { id }])) } as unknown as Corpus;

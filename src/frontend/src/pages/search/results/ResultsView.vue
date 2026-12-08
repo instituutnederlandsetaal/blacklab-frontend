@@ -152,7 +152,7 @@ import { debugLog } from '@/shared/debug/debug';
 import { ApiError } from '@/shared/http/error';
 import type { CancelableRequest } from '@/shared/http/request';
 import { useI18n } from '@/shared/i18n';
-import { articleLocation } from '@/shared/url/article';
+import { articleLocation } from '@/shared/url/article-link';
 import { localStorageSynced } from '@/shared/utils/localstore';
 
 import BreadCrumbs from '@/pages/search/results/BreadCrumbs.vue';

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { effectScope, shallowRef, type EffectScope } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
+import { createArticleNavigation } from '@/pages/article/article-navigation';
 import type { Input } from '@/pages/article/model/article-resources';
 import { createArticleResources } from '@/pages/article/model/article-resources';
 import type { Corpus } from '@/types/apptypes';
@@ -14,7 +15,6 @@ import { type BLDocInfo, type BLHitInDoc, type BLHitResults, type BLDocument } f
 import { ApiError } from '@/shared/http/error';
 import { CancelableRequest } from '@/shared/http/request';
 import { LoadableState } from '@/shared/loadable/core';
-import { createArticleNavigation } from '@/shared/url/article';
 
 const ids = {
 	MOCK_DOC_ID: 'test',

@@ -9,10 +9,10 @@ import { getDocumentSnippet } from '@/shared/blacklab-helpers/document-snippet';
 import { combine } from '@/shared/loadable/combine';
 import { Loadable } from '@/shared/loadable/core';
 import { useRequestResource, type RequestLike, type RequestRun } from '@/shared/loadable/request-resource';
-import type { ArticleParameters } from '@/shared/url/article';
+import type { ArticleLinkParameters } from '@/shared/url/article-link';
 import { stableStringify } from '@/shared/utils/stable-stringify';
 
-export type Input = Partial<ArticleParameters> & {
+export type Input = ArticleLinkParameters & {
 	indexId: string | null;
 	hitOnPage?: number;
 	mainField: string;
