@@ -45,7 +45,7 @@ const pages = {
 	global: closure([main]),
 	corpora: closure([main, locale, entry('/pages/corpora/CorporaPage.vue')]),
 	search: closure([main, locale, entry('/pages/search/SearchPage.vue')]),
-	article: closure([main, locale, entry('/pages/article/entrypoint.ts')]),
+	article: closure([main, locale, entry('/pages/article/ArticlePage.vue')]),
 	config: closure([main, locale, entry('/pages/config/entrypoint.ts')]),
 	info: closure([main, locale, entry('/pages/info/InfoPage.vue')]),
 };

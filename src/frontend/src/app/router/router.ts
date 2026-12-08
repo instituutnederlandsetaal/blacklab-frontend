@@ -7,11 +7,6 @@ import type { PageMeta } from '@/app/router/page-meta';
 
 import CorpusRouteLayout from '@/pages/corpus/CorpusRouteLayout.vue';
 
-function getRouteParamString(value: unknown): string | null {
-	const raw = Array.isArray(value) ? value[0] : value;
-	return typeof raw === 'string' && raw.length > 0 ? raw : null;
-}
-
 // make sure we always have a route meta object
 declare module 'vue-router' {
 	interface RouteMeta extends PageMeta {}
@@ -80,7 +75,7 @@ function createBlfRouter(pageBootstrap: PageBootstrap) {
 						name: 'article',
 						path: 'docs/:docId',
 						meta: { name: 'article', getTitle: (displayName: string) => `${displayName} Article`, customScriptTiming: 'after-page-bootstrap' },
-						component: () => import('@/pages/article/entrypoint').then(feature => feature.ArticlePage),
+						component: () => import('@/pages/article/ArticlePage.vue'),
 					},
 					{
 						name: 'page',
@@ -130,8 +125,9 @@ function createBlfRouter(pageBootstrap: PageBootstrap) {
 		],
 	});
 
-	router.beforeResolve((to, from) => {
-		const samePage = to.name === from.name && to.params.pageName === from.params.pageName && getRouteParamString(to.params.corpus) === getRouteParamString(from.params.corpus);
+	router.afterEach((to, from, failure) => {
+		if (failure) return;
+		const samePage = to.name === from.name && to.params.pageName === from.params.pageName && to.params.corpus === from.params.corpus;
 		pageBootstrap.changePage(to.meta, samePage);
 	});
 
