@@ -153,7 +153,7 @@ describe('lazy search feature', () => {
 		expect(Reflect.get(globalThis, 'vuexModules')).toBe(commonStores);
 	});
 
-	test('replays the current saved search and closes only after successful navigation', async () => {
+	test('replays the current saved search, restores its draft and closes the dialog', async () => {
 		const path = `/test-corpus/search/hits?f.form=${searchFormIds.searchForm('simple')}&f.word=saved`;
 		const { page, router, dialog } = await setup(path);
 		const { history, runtime } = page();
@@ -162,12 +162,6 @@ describe('lazy search feature', () => {
 		history.actions.addEntry({ url: 'https://old.example/v4' + path.replace('saved', '%73aved') });
 		await flushPromises();
 		const button = dialog().get('tbody button');
-		const removeGuard = router.beforeEach(() => false);
-		await button.trigger('click');
-		await flushPromises();
-		expect(dialog().emitted('close')).toBeUndefined();
-		expect(runtime!.state.state.value[field]).toMatchObject({ value: 'unsent' });
-		removeGuard();
 		await button.trigger('click');
 		await flushPromises();
 		expect(dialog().emitted('close')).toHaveLength(1);

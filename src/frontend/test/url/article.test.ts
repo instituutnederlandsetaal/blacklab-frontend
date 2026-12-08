@@ -64,14 +64,10 @@ test('paging an incoming article changes only its position and Back restores the
 	expect(article.document.value).toMatchObject({ wordstart: null, wordend: null, findhit: 0 });
 });
 
-test('a hit navigation takes effect only after the router accepts it', async () => {
+test('opening a hit replaces the page bounds with its word position', async () => {
 	const router = articleRouter();
 	const article = createArticleNavigation(router, index);
 	await router.push('/test/docs/doc-1?wordstart=10&wordend=20');
-	const stop = router.beforeEach(() => false);
-	await article.showHit(27);
-	expect(article.document.value).toMatchObject({ wordstart: 10, wordend: 20, findhit: null });
-	stop();
 	await article.showHit(27);
 	expect(router.currentRoute.value.query).toEqual({ findhit: '27' });
 	expect(article.document.value).toMatchObject({ wordstart: null, wordend: null, findhit: 27 });

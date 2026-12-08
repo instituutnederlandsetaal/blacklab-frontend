@@ -1,17 +1,15 @@
 import { watch } from 'vue';
-import { isNavigationFailure, NavigationFailureType, type RouteLocationNormalized, type Router } from 'vue-router';
+import { isNavigationFailure, NavigationFailureType, type RouteLocationNormalized, type RouteLocationResolved, type Router } from 'vue-router';
 
 import type { ResultsState } from '@/pages/search/model/results/results-state';
 import type { SubmittedSearchState } from '@/pages/search/model/submitted-search';
 
 import { readSearchQuery, writeSearchQuery } from './search-query';
 
-import { stableStringify } from '@/shared/utils/stable-stringify';
-
 /** Loading the current saved search also discards its unsent draft. */
 export async function replaySearch(router: Router, path: string) {
 	const failure = await router.push(path);
-	if (!isNavigationFailure(failure, NavigationFailureType.duplicated) || router.currentRoute.value !== failure.from) return !failure;
+	if (!isNavigationFailure(failure, NavigationFailureType.duplicated)) return !failure;
 	const current = failure.from;
 	return !(await router.replace({ path: current.path, query: current.query, hash: current.hash, force: true }));
 }
@@ -26,27 +24,22 @@ type SearchPage = {
 /** Connect one mounted search page to browser navigation. */
 export function createSearchNavigation(router: Router, { corpus, search, results, onResultsUrl }: SearchPage) {
 	let stopEdits: (() => void) | undefined;
-	let writing: { id: number; fullPath: string; href: string; replace: boolean } | undefined;
+	let publishing: RouteLocationResolved | undefined;
 
-	async function navigate(fullPath: string, replace = false) {
-		const { path, hash, query, href } = router.resolve(fullPath);
-		// The same address can also arrive from Back or a saved search while a guard is pending.
-		const edit = { id: Math.random(), fullPath, href, replace };
-		writing = edit;
+	async function publish(to: RouteLocationResolved, replace = false) {
+		publishing = to;
 		try {
-			const failure = await router.push({ path, hash, query, replace, state: { blfSearchEdit: edit.id } });
-			if (writing === edit && !replace && isNavigationFailure(failure, NavigationFailureType.aborted | NavigationFailureType.cancelled)) read(router.currentRoute.value, true);
-		} catch (error) {
-			console.error('Failed to navigate to search results', error);
-			if (writing === edit && !replace) read(router.currentRoute.value, true);
+			const { path, hash, query } = to;
+			const failure = await router.push({ path, hash, query, replace });
+			if (!failure && publishing === to && !replace && to.params.results) onResultsUrl(to.href);
 		} finally {
-			if (writing === edit) writing = undefined;
+			if (publishing === to) publishing = undefined;
 		}
 	}
 
-	function read(route: RouteLocationNormalized, rollback = false) {
+	function read(route: RouteLocationNormalized) {
 		stopEdits?.();
-		writing = undefined;
+		publishing = undefined;
 		if (route.name !== 'search' || route.params.corpus !== corpus) {
 			search.reset();
 			return;
@@ -54,40 +47,35 @@ export function createSearchNavigation(router: Router, { corpus, search, results
 
 		const { submitted, view, global, extras } = readSearchQuery(route.query, results.settings.pageSize);
 		results.restore(global, (typeof route.params.results === 'string' && route.params.results) || null, view);
-		if (!rollback || stableStringify(search.current.value) !== stableStringify(submitted)) search.replace(submitted);
+		search.replace(submitted);
 
 		// Start observing after the read so opening a link preserves its original spelling.
 		stopEdits = watch(
 			() => {
 				const view = results.selectedView?.state;
 				const query = writeSearchQuery({ submitted: search.current.value, global: results.settings, view, extras });
-				return router.resolve({ name: 'search', params: { corpus, results: results.selectedViewName ?? '' }, query, hash: route.hash }).fullPath;
+				return router.resolve({ name: 'search', params: { corpus, results: results.selectedViewName ?? '' }, query, hash: route.hash });
 			},
-			path => void navigate(path),
+			(to, from) => {
+				if (to.fullPath !== from.fullPath) return publish(to);
+			},
 			{ flush: 'post' },
 		);
 
-		if (!rollback && global.sampleSize !== null && global.sampleSeed === null) {
+		if (global.sampleSize !== null && global.sampleSeed === null) {
 			const seeded = { path: route.path, hash: route.hash, query: { ...route.query, sampleseed: results.settings.sampleSeed } };
-			void navigate(router.resolve(seeded).fullPath, true);
+			void publish(router.resolve(seeded), true);
 		}
 	}
 
-	const removeGuard = router.afterEach((route, _from, failure) => {
-		if (failure) return;
-		const edit = writing;
-		if (edit && route.fullPath === edit.fullPath && router.options.history.state.blfSearchEdit === edit.id) {
-			writing = undefined;
-			if (!edit.replace && route.params.results) onResultsUrl(edit.href);
-		} else {
-			read(route);
-		}
+	const stopNavigation = router.afterEach((route, _from, failure) => {
+		if (!failure && route.fullPath !== publishing?.fullPath) read(route);
 	});
 	read(router.currentRoute.value);
 
 	return () => {
-		removeGuard();
+		stopNavigation();
 		stopEdits?.();
-		writing = undefined;
+		publishing = undefined;
 	};
 }

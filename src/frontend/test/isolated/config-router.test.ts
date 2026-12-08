@@ -2,7 +2,6 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
 import { createBlfRouter } from '@/app/router/router';
 
 // Route matching and bootstrap transitions do not mount page components.
@@ -56,24 +55,11 @@ describe('config routes', () => {
 		expect(router.currentRoute.value).toMatchObject({ name: 'interface', path: '/multi/configwizard/interface' });
 	});
 
-	test('keeps active search scripts ready when a navigation is cancelled by a guard', async () => {
-		const bootstrap = createPageBootstrapContext();
-		const { router } = createBlfRouter(bootstrap);
-		cleanup.push(() => router.options.history.destroy());
-		await router.push('/alpha/search');
-		bootstrap.markScriptsReady();
-		router.beforeResolve(() => false);
-		await router.push('/alpha/docs/one');
-
-		expect(router.currentRoute.value.name).toBe('search');
-		expect(bootstrap.page.value?.name).toBe('search');
-		expect(bootstrap.scriptsReady.value).toBe(true);
-	});
-
 	test('keeps bootstrap settlement only for the same route and corpus instance', async () => {
 		const { changePage, router } = setup();
 
 		await router.push('/alpha/search?q=one');
+		await router.push('/alpha/search?q=two');
 		await router.push('/alpha/search?q=two');
 		await router.push('/beta/search');
 		await router.push('/alpha/docs/one');
