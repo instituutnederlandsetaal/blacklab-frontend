@@ -2,8 +2,8 @@ import { createDefaultCqlQueryBuilderData, queryBuilderStateToPattern } from '@/
 import type { CollocationFieldDefinition, CollocationFieldState, CollocationPatternEditorState, CollocationPatternRole, CollocationSimplePatternState } from '@/features/form/fields/collocation-field';
 import { createCollocationSimpleFieldNode } from '@/features/form/fields/collocation-field';
 import type { QueryBuilderFieldState } from '@/features/form/fields/query-builder-field';
-import { combineCqlPatterns, compileCql } from '@/features/form/model/compile/query-artifact';
 import { queryBuilderPersistenceCodec } from '@/features/form/model/controllers/query-builder-controller';
+import { summary } from '@/features/form/model/form-summary';
 import {
 	defineFieldController,
 	encodeFieldState,
@@ -14,8 +14,9 @@ import {
 	type FieldPersistenceContext,
 	type FormRuntimeContext,
 } from '@/features/form/model/types/form-controllers';
-import { isCqlPatternNode, rawCql, summary, type CqlPatternNode } from '@/features/form/model/types/form-query-ir';
 
+import { combineCqlPatterns, compileCql } from '@/shared/blacklab-query/compile';
+import { isCqlPatternNode, rawCql, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
 import { bool, number, object, PersistenceCodec, scalar } from '@/shared/persistence-codec';
 import { findOption, optionLabel } from '@/shared/utils/options';
 

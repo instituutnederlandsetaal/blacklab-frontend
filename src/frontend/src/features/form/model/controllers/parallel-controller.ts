@@ -7,11 +7,11 @@ import {
 	type ParallelFieldDefinition,
 } from '@/features/form/fields/parallel-field';
 import type { ParallelFieldState } from '@/features/form/fields/parallel-field';
-import { combineCqlPatterns } from '@/features/form/model/compile/query-artifact';
 import { defineFieldController, encodeFieldState, gatherOutput, restoreFieldState, type FieldControllerProps, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import type { SummaryInput } from '@/features/form/model/types/form-output';
-import { isCqlPatternNode, parallelQuery, parallelQueryTarget, type CqlPatternNode } from '@/features/form/model/types/form-query-ir';
 
+import { combineCqlPatterns } from '@/shared/blacklab-query/compile';
+import { isCqlPatternNode, parallelQuery, parallelQueryTarget, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
 import { array, object, record, scalar } from '@/shared/persistence-codec';
 import { findOption, optionLabel } from '@/shared/utils/options';
 

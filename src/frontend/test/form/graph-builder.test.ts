@@ -4,9 +4,10 @@ import { isReactive } from 'vue';
 import { createFormContainerNode, createFormFieldNode, createFormNode, createFormViewNode } from '@/features/form/model/form-node';
 import { createDefaultFormState } from '@/features/form/model/form-state';
 import type { FormOutputProducer } from '@/features/form/model/types/form-output';
-import { filter } from '@/features/form/model/types/form-query-ir';
 
 import { TestTextField, createTestBuilder, createTestRuntime, parentFormProbeView, testTextController } from './helpers';
+
+import { filter } from '@/shared/blacklab-query/nodes';
 
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
 

@@ -5,9 +5,10 @@ import { createDefaultFormState } from '@/features/form/model/form-state';
 import { COLLOCATION_OUTPUTS, createCollocationTarget, createSearchTarget, docsSearchTarget, hitsSearchTarget, searchTarget, type SearchOutputName } from '@/features/form/model/targets';
 import type { FieldController } from '@/features/form/model/types/form-controllers';
 import { isValidEmission, type FormEmission, type FormIssue, type FormOutputName } from '@/features/form/model/types/form-output';
-import { filter, rawCql, within } from '@/features/form/model/types/form-query-ir';
 
 import { TestTextField, createTestBuilder, createTestContext, testTextController, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
+
+import { filter, rawCql, within } from '@/shared/blacklab-query/nodes';
 
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
 

@@ -3,10 +3,14 @@ import type { StyleValue } from 'vue';
 import type { AnyFormTarget } from '@/features/form/model/targets';
 import type { FieldController } from '@/features/form/model/types/form-controllers';
 import type { FormOutputProducer } from '@/features/form/model/types/form-output';
-import type { ContainerBehavior, ContainerPresentation, FieldPresentation, FormNodeKind, FormValue, NodeAppearance, QueryCombineMode } from '@/features/form/model/types/form-primitives';
+import type { ContainerBehavior, ContainerPresentation, FieldPresentation, FormNodeKind, FormValue, NodeAppearance } from '@/features/form/model/types/form-primitives';
 import type { AnyVueComponent } from '@/types/helpers';
 
-export type { FieldPresentation, FormNodeKind, FormValue, QueryCombineMode } from '@/features/form/model/types/form-primitives';
+import type { QueryCombineMode } from '@/shared/blacklab-query/nodes';
+
+export type { QueryCombineMode } from '@/shared/blacklab-query/nodes';
+
+export type { FieldPresentation, FormNodeKind, FormValue } from '@/features/form/model/types/form-primitives';
 
 /** The base for all form nodes */
 export type BaseNode = NodeAppearance & {

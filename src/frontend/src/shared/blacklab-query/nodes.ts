@@ -1,12 +1,8 @@
-import type { SummaryInput, SummaryType } from '@/features/form/model/types/form-output';
-import type { BooleanType } from '@/features/form/model/types/form-primitives';
-
 import { lenientIter, type LenientArray } from '@/shared/utils/array-utils';
-import { filterOptions, isOptGroup, optionLabel, type Options } from '@/shared/utils/options';
 
 // #region utility types
-type Values = string | string[] | Record<string, boolean>;
-function valuesToArray(values: Values): string[] {
+export type QueryValues = string | string[] | Record<string, boolean>;
+export function valuesToArray(values: QueryValues): string[] {
 	if (Array.isArray(values)) return values;
 	if (typeof values === 'string') return [values];
 	return Object.keys(values).filter(value => values[value]);
@@ -16,7 +12,8 @@ function valuesToArray(values: Values): string[] {
 
 // #region boolean group node primitives
 
-export type { BooleanType } from '@/features/form/model/types/form-primitives';
+export type QueryCombineMode = 'and' | 'or' | 'sequence';
+export type BooleanType = Exclude<QueryCombineMode, 'sequence'>;
 export type BooleanNode<TLeaf> = { type: BooleanType; children: Array<BooleanNode<TLeaf> | TLeaf> };
 
 /** Construct a boolean node from a given set of children */
@@ -77,7 +74,6 @@ type PredicateRangeNode = {
 	low: string;
 	high: string;
 };
-type RangeInput = { low?: string | null; high?: string | null };
 export type PredicateValueNode = PredicateTextNode | PredicateRangeNode;
 
 // #endregion
@@ -111,7 +107,7 @@ type CqlAnnotationNodeCompare = {
 type _CqlAnnotationNode = PredicateTextNode & CqlAnnotationNodeCompare & CqlBaseNode<'annotation'> & { annotation: string };
 export type CqlAnnotationNode = _CqlAnnotationNode | BooleanNode<_CqlAnnotationNode>;
 
-export const annotation = (annotation: string, valueType: TextValueType, values: Values, p?: Partial<CqlAnnotationNodeCompare>): CqlAnnotationNode | null =>
+export const annotation = (annotation: string, valueType: TextValueType, values: QueryValues, p?: Partial<CqlAnnotationNodeCompare>): CqlAnnotationNode | null =>
 	booleanNode(
 		'or',
 		valuesToArray(values).map(value => ({ type: 'cql-annotation', annotation, valueType, value, ...p })),
@@ -154,7 +150,7 @@ export const within = (element: string, attributes: Record<string, PredicateAttr
 	attributes,
 });
 /** Build one text-valued attribute constraint for a within wrapper. */
-export const withinAttribute = (attribute: string, valueType: TextValueType, values: Values): Record<string, PredicateAttributeNode> => {
+export const withinAttribute = (attribute: string, valueType: TextValueType, values: QueryValues): Record<string, PredicateAttributeNode> => {
 	const value = booleanNode<PredicateValueNode>(
 		'or',
 		valuesToArray(values).map(value => ({ valueType, value })),
@@ -237,7 +233,7 @@ type _LuceneFieldNode = PredicateValueNode & { type: 'lucene-field' } & {
 };
 
 export type LuceneNode = _LuceneFieldNode | BooleanNode<_LuceneFieldNode>;
-export const filter = (field: string, valueType: TextValueType, values: Values): LuceneNode | null =>
+export const filter = (field: string, valueType: TextValueType, values: QueryValues): LuceneNode | null =>
 	booleanNode(
 		'or',
 		valuesToArray(values).map(value => ({ type: 'lucene-field', field, valueType, value })),
@@ -257,36 +253,3 @@ export function isLuceneNode(node: unknown): node is LuceneNode {
 }
 
 // #endregion
-
-// #region summaries
-
-const re_whitespace = /\s/;
-const summarize = (values: Values, options?: Options): string | null => {
-	values = valuesToArray(values);
-	if (options) {
-		const { matched, unknown } = filterOptions(options, values);
-		values = [...matched, ...unknown].flatMap(option => (isOptGroup(option) ? option.options : option)).map(optionLabel);
-	}
-	if (values.length > 1) return values.map(value => `"${value}"`).join(', ');
-	if (values.length === 1) return values[0].match(re_whitespace) ? `"${values[0]}"` : values[0];
-	return null;
-};
-const summarizeRange = (low?: string | null, high?: string | null): string | null => {
-	if (low && high) return `${low} - ${high}`;
-	if (low) return `≥ ${low}`;
-	if (high) return `≤ ${high}`;
-	return null;
-};
-export const summary = (
-	label: string,
-	values: Values | { low?: string | null; high?: string | null },
-	summaryType?: readonly SummaryType[],
-	group?: string,
-	options?: Options,
-): SummaryInput | null => {
-	const { low, high } = values as RangeInput;
-	const value = typeof low === 'string' || typeof high === 'string' ? summarizeRange(low, high) : summarize(values as Values, options);
-	return value ? { label, value, summaryType, group } : null;
-};
-
-// #endregion summaries

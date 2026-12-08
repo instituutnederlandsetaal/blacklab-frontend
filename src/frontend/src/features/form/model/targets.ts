@@ -1,6 +1,7 @@
-import { compileCql, compileFilter } from '@/features/form/model/compile/query-artifact';
 import { COLLOCATION_STRING_PARAMS, SEARCH_STRING_PARAMS, type CollocationParams, type FormOverrides, type FormParams, type SearchParams } from '@/features/form/model/types/blacklab-params';
 import type { FormEmission, FormIssue, FormOutputName } from '@/features/form/model/types/form-output';
+
+import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
 
 export type ViewName = 'hits' | 'docs';
 type BlackLabEndpointName = 'hits' | 'docs' | 'hits-grouped' | 'docs-grouped' | 'collocations';

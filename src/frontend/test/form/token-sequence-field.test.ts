@@ -8,10 +8,10 @@ import { createFormFieldNode, defineFieldController, FormRuntime, FormSystem, re
 import { createDefaultTextFieldState, type TextFieldDefinition, type TextFieldState } from '@/features/form/fields/generic/text-field';
 import type { TokenSequenceCreateField, TokenSequenceFieldConfig, TokenSequenceFieldState } from '@/features/form/fields/token-sequence-field';
 import { tokenSequenceController } from '@/features/form/model/controllers/token-sequence-controller';
-import { annotation, filter } from '@/features/form/model/types/form-query-ir';
 
 import { createTestBuilder } from './helpers';
 
+import { annotation, filter } from '@/shared/blacklab-query/nodes';
 import { object, scalar } from '@/shared/persistence-codec';
 
 import NumberField from '@/features/form/fields/generic/NumberField.vue';

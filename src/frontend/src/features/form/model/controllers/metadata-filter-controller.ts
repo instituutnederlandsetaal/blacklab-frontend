@@ -6,10 +6,11 @@ import { createDefaultRadioFieldState, type RadioFieldDefinition } from '@/featu
 import { createDefaultRangeFieldState, type RangeFieldDefinition } from '@/features/form/fields/generic/range-field';
 import { createDefaultSelectFieldState, type SelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { createDefaultTextFieldState, type TextFieldDefinition } from '@/features/form/fields/generic/text-field';
+import { summary } from '@/features/form/model/form-summary';
 import { rangeModePersistenceCodec, rangePersistenceCodec, selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/persistence/field-codecs';
-import { booleanNode, filter, filterRange, summary, type LuceneNode } from '@/features/form/model/types';
 import { defineFieldController, type FieldControllerConfig, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
+import { booleanNode, filter, filterRange, type LuceneNode } from '@/shared/blacklab-query/nodes';
 import { object, scalar } from '@/shared/persistence-codec';
 import { DateUtils } from '@/shared/utils/date-utils';
 import { findOption } from '@/shared/utils/options';

@@ -2,8 +2,8 @@ import { toValue } from 'vue';
 
 import type { SingleSelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { defineFieldController, type FieldControllerConfig, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
-import { anyToken } from '@/features/form/model/types/form-query-ir';
 
+import { anyToken } from '@/shared/blacklab-query/nodes';
 import { scalar } from '@/shared/persistence-codec';
 import { findOption, optionLabel, optionText, optionValues, type OptionText } from '@/shared/utils/options';
 

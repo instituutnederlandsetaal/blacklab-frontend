@@ -2,10 +2,11 @@ import { toValue } from 'vue';
 
 import { createDefaultSelectFieldState, type SelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { createDefaultTextFieldState, type TextFieldDefinition } from '@/features/form/fields/generic/text-field';
+import { summary } from '@/features/form/model/form-summary';
 import { selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/persistence/field-codecs';
 import { defineFieldController, type FieldControllerConfig } from '@/features/form/model/types/form-controllers';
-import { annotation, sequence, summary } from '@/features/form/model/types/form-query-ir';
 
+import { annotation, sequence } from '@/shared/blacklab-query/nodes';
 import { tokenizeString } from '@/shared/utils/string-utils';
 
 export type AnnotationControllerConfig = {

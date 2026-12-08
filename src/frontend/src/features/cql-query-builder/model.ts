@@ -1,7 +1,7 @@
-import { annotation, anyToken, booleanNode, repeat, sequence, xmlTag, type CqlAnnotationNode } from '@/features/form/model/types/form-query-ir';
 import type { NormalizedAnnotation } from '@/types/apptypes';
 
-import { type BooleanOp, type Condition, type Result as CqlParseResult } from '@/shared/blacklab-helpers/cql/bcql-json-interpreter';
+import { type BooleanOp, type Condition, type Result as CqlParseResult } from '@/shared/blacklab-query/bcql-json-interpreter';
+import { annotation, anyToken, booleanNode, repeat, sequence, xmlTag, type CqlAnnotationNode } from '@/shared/blacklab-query/nodes';
 import type { Options } from '@/shared/utils/options';
 import useUid from '@/shared/utils/uid';
 

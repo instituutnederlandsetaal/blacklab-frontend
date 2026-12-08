@@ -3,9 +3,9 @@ import { toValue } from 'vue';
 import { createDefaultCqlQueryBuilderData, isCqlAttributeData, queryBuilderStateToPattern } from '@/features/cql-query-builder/model';
 import type { CqlAttributeData, CqlAttributeGroupData, CqlGroupEntry } from '@/features/cql-query-builder/model';
 import type { QueryBuilderFieldConfig, QueryBuilderFieldDefinition, QueryBuilderFieldState } from '@/features/form/fields/query-builder-field';
-import { compileCql } from '@/features/form/model/compile/query-artifact';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 
+import { compileCql } from '@/shared/blacklab-query/compile';
 import { array, bool, lazy, number, object, PersistenceCodec, scalar, variant } from '@/shared/persistence-codec';
 import { findOption } from '@/shared/utils/options';
 

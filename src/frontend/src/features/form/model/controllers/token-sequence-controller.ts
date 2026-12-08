@@ -10,10 +10,11 @@ import {
 	type TokenSequenceFieldState,
 	type TokenSequenceTokenState,
 } from '@/features/form/fields/token-sequence-field';
-import { combineCqlPatterns } from '@/features/form/model/compile/query-artifact';
+import { summary } from '@/features/form/model/form-summary';
 import { defineFieldController, encodeFieldState, gatherOutput, restoreFieldState, type FieldControllerProps, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
-import { anyToken, isCqlPatternNode, sequence, summary } from '@/features/form/model/types/form-query-ir';
 
+import { combineCqlPatterns } from '@/shared/blacklab-query/compile';
+import { anyToken, isCqlPatternNode, sequence } from '@/shared/blacklab-query/nodes';
 import { array, object, scalar } from '@/shared/persistence-codec';
 
 type PersistedToken = { fieldId: string; payload: string };

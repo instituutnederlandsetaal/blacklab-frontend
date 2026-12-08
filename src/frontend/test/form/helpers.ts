@@ -6,8 +6,8 @@ import type { NamedFieldDefinition } from '@/features/form/model/field-component
 import { FormRuntime } from '@/features/form/model/form-runtime';
 import { useFormSystemRuntime, useParentForm } from '@/features/form/model/form-runtime-injection';
 import { defineFieldController, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
-import { annotation } from '@/features/form/model/types/form-query-ir';
 
+import { annotation } from '@/shared/blacklab-query/nodes';
 import { object, scalar } from '@/shared/persistence-codec';
 
 export type TestTextFieldState = {

@@ -1,7 +1,6 @@
 import { createMockTranslate } from '@test/mocks/i18n';
 import { describe, expect, test } from 'vitest';
 
-import { compileCql, compileFilter } from '@/features/form/model/compile/query-artifact';
 import { resultSortController } from '@/features/form/model/controllers';
 import { annotationTextController, type AnnotationTextFieldConfig } from '@/features/form/model/controllers/annotation-controller';
 import { filterDateController, filterRangeController, filterTextController } from '@/features/form/model/controllers/metadata-filter-controller';
@@ -9,11 +8,12 @@ import { resultGroupByController } from '@/features/form/model/controllers/resul
 import { withinAttributeRangeController } from '@/features/form/model/controllers/within-attribute-controller';
 import type { FieldController, FieldControllerProps, FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import type { FormEmission } from '@/features/form/model/types/form-output';
-import { booleanNode, filterRange, type CqlPatternNode, type LuceneNode } from '@/features/form/model/types/form-query-ir';
 import { type FormFieldNode } from '@/features/form/model/types/form-shape';
 
 import { createTestContext } from './helpers';
 
+import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
+import { booleanNode, filterRange, type CqlPatternNode, type LuceneNode } from '@/shared/blacklab-query/nodes';
 import { escapeAutocompletionForFilter } from '@/shared/utils/string-utils';
 
 import SelectField from '@/features/form/fields/generic/SelectField.vue';

@@ -13,10 +13,10 @@ import {
 	type FieldController,
 } from '@/features/form';
 import { type FormOverrides } from '@/features/form/model/types/blacklab-params';
-import { filter } from '@/features/form/model/types/form-query-ir';
 
 import { TestTextField, createTestBuilder, createTestContext, testTextController, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
 
+import { filter } from '@/shared/blacklab-query/nodes';
 import { array, object, scalar } from '@/shared/persistence-codec';
 
 import TextField from '@/features/form/fields/generic/TextField.vue';

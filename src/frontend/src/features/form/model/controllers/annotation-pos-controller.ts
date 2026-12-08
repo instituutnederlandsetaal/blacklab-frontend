@@ -1,10 +1,10 @@
 import { toValue } from 'vue';
 
 import type { AnnotationPosFieldDefinition, AnnotationPosFieldState } from '@/features/form/fields/annotation-pos-field';
-import { compileCql } from '@/features/form/model/compile/query-artifact';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
-import { annotation, booleanNode, type CqlPatternNode } from '@/features/form/model/types/form-query-ir';
 
+import { compileCql } from '@/shared/blacklab-query/compile';
+import { annotation, booleanNode, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
 import { array, record, scalar } from '@/shared/persistence-codec';
 
 const persistenceCodec = record(array(scalar())).default({});

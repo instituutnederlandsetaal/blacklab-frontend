@@ -24,10 +24,11 @@ import {
 	type FormEmission,
 	type TokenSequenceCreateField,
 } from '@/features/form';
-import { compileCql } from '@/features/form/model/compile/query-artifact';
-import { type CqlPatternNode } from '@/features/form/model/types/form-query-ir';
 
 import { TestTextField, createTestBuilder, createTestContext, testTextController } from './helpers';
+
+import { compileCql } from '@/shared/blacklab-query/compile';
+import { type CqlPatternNode } from '@/shared/blacklab-query/nodes';
 
 import CollocationField from '@/features/form/fields/CollocationField.vue';
 import QueryBuilderField from '@/features/form/fields/QueryBuilderField.vue';

@@ -34,10 +34,12 @@ import type { expertQueryController } from '@/features/form/model/controllers/ra
 import type { withinController } from '@/features/form/model/controllers/within-controller';
 import type { ConstrainedFieldComponent, FormFieldConfig } from '@/features/form/model/form-node';
 import type { AnyFieldController } from '@/features/form/model/types/form-controllers';
-import type { ContainerBehavior, ContainerPresentation, FieldPresentation, FormNodeKind, FormValue, QueryCombineMode, RangeMode, TextFieldControls } from '@/features/form/model/types/form-primitives';
+import type { ContainerBehavior, ContainerPresentation, FieldPresentation, FormNodeKind, FormValue, RangeMode, TextFieldControls } from '@/features/form/model/types/form-primitives';
 import type { DeepReadonly, Corpus as InternalCorpus, NormalizedIndex as InternalNormalizedIndex } from '@/types/apptypes';
 import type { BLDoc, BLDocInfo, BLHitGroup, BLHitInContext, BLHitSnippetPart, BLMatchInfo, BLSearchResultsStatsV5, BLSearchSummaryV5 } from '@/types/blacklabtypes';
 import type { AnyVueComponent, NoExtraProperties } from '@/types/helpers';
+
+import type { QueryCombineMode } from '@/shared/blacklab-query/nodes';
 
 export type { CheckboxFieldComponentProps, CheckboxFieldState } from '@/features/form/fields/generic/checkbox-field';
 export type { DateFieldComponentProps, DateFieldState } from '@/features/form/fields/generic/date-field';

@@ -16,10 +16,11 @@ import {
 	type FormEmission,
 	type FormRuntimeContext,
 } from '@/features/form';
-import { compileCql } from '@/features/form/model/compile/query-artifact';
-import { type CqlPatternNode } from '@/features/form/model/types/form-query-ir';
 
 import { createTestBuilder, createTestContext, createTestRuntime } from './helpers';
+
+import { compileCql } from '@/shared/blacklab-query/compile';
+import { type CqlPatternNode } from '@/shared/blacklab-query/nodes';
 
 import ParallelField from '@/features/form/fields/ParallelField.vue';
 import RawCqlField from '@/features/form/fields/RawCqlField.vue';

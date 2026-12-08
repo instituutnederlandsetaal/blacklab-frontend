@@ -1,9 +1,6 @@
 /** A plain value or a runtime resolver evaluated while rendering/compiling. */
 export type FormValue<T> = T | (() => T);
 
-export type QueryCombineMode = 'and' | 'or' | 'sequence';
-export type BooleanType = Exclude<QueryCombineMode, 'sequence'>;
-
 export type NodeAppearance = {
 	/** CSS classes on the node's root element. */
 	class?: string;

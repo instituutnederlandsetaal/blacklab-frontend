@@ -1,10 +1,11 @@
 import { describe, expect, test, vi } from 'vitest';
 import { computed, ref } from 'vue';
 
-import { filter } from '@/features/form/model/types/form-query-ir';
 import { type ContainerNode } from '@/features/form/model/types/form-shape';
 
 import { TestTextField, createTestBuilder, createTestRuntime, testTextController } from './helpers';
+
+import { filter } from '@/shared/blacklab-query/nodes';
 
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
 

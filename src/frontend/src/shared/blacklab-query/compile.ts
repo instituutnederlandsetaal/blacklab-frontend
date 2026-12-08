@@ -8,12 +8,12 @@ import {
 	type LuceneNode,
 	type PredicateTextNode,
 	type PredicateValueNode,
+	type QueryCombineMode,
 	rawCql,
 	sequence,
 	simplifyBooleanNode,
 	textPredicate,
-} from '@/features/form/model/types/form-query-ir';
-import type { QueryCombineMode } from '@/features/form/model/types/form-shape';
+} from './nodes';
 
 import { getParallelFieldParts } from '@/shared/blacklab-helpers/parallel-helper';
 import { escapeLucene, escapeRegex } from '@/shared/utils/string-utils';

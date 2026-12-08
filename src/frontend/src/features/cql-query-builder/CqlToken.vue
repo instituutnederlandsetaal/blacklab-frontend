@@ -106,11 +106,11 @@
 import { useVModel } from '@vueuse/core';
 import { computed, ref } from 'vue';
 
-import { compileCql } from '@/features/form/model/compile/query-artifact';
-import { sequence } from '@/features/form/model/types/form-query-ir';
-
 import type { CqlTokenData, CqlQueryBuilderOptions } from './model';
 import { tokenToPatternParts } from './model';
+
+import { compileCql } from '@/shared/blacklab-query/compile';
+import { sequence } from '@/shared/blacklab-query/nodes';
 
 import CqlAttributeGroup from './CqlAttributeGroup.vue';
 

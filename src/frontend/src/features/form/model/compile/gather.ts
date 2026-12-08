@@ -1,14 +1,15 @@
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 
-import { combineCqlPatterns } from '@/features/form/model/compile/query-artifact';
 import type { NewFormState } from '@/features/form/model/form-state';
 import { isContainerNode } from '@/features/form/model/form-utils';
 import { FORM_QUERY_KEYS, formQueryCodec, resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
 import { encodeFieldState, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import { isFormOutputName, isValidEmission, type Emit, type FormEmission, type FormIssue, type FormOutputName, type ResultPreset, type SummaryEntry } from '@/features/form/model/types/form-output';
-import { booleanNode, type CqlPatternNode, type LuceneNode } from '@/features/form/model/types/form-query-ir';
 import type { ScopedFormQuery } from '@/features/form/model/types/form-result';
 import type { FormBoundaryNode, FormContainerLikeNode, FormFieldNode, FormNode, QueryCombineMode } from '@/features/form/model/types/form-shape';
+
+import { combineCqlPatterns } from '@/shared/blacklab-query/compile';
+import { booleanNode, type CqlPatternNode, type LuceneNode } from '@/shared/blacklab-query/nodes';
 
 type Sink = (emission: FormEmission) => void;
 export type FormFieldVisitor = (field: FormFieldNode, state: unknown, context: GatherContext, sink: Sink) => void;

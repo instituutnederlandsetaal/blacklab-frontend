@@ -1,7 +1,7 @@
 import type { WithinFieldDefinition, WithinFieldOption } from '@/features/form/fields/within-field';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
-import { textPredicate, within } from '@/features/form/model/types/form-query-ir';
 
+import { textPredicate, within } from '@/shared/blacklab-query/nodes';
 import { object, record, scalar } from '@/shared/persistence-codec';
 import { findOption, optionLabel } from '@/shared/utils/options';
 

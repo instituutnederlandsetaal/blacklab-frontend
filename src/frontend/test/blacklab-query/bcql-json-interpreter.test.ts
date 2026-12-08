@@ -1,13 +1,13 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { createDefaultCqlQueryBuilderData, getQueryBuilderStateFromParsedQuery, isCqlAttributeData, queryBuilderStateToPattern } from '@/features/cql-query-builder/model';
-import { compileCql } from '@/features/form/model/compile/query-artifact';
 
 import { parseFixturesV4 } from './blacklab-4-parse-fixtures';
 import { parseFixtures } from './blacklab-parse-fixtures';
 
 import type { BlackLabApi } from '@/shared/api/lib/api-types';
-import { parseBcql } from '@/shared/blacklab-helpers/cql/bcql-json-interpreter';
+import { parseBcql } from '@/shared/blacklab-query/bcql-json-interpreter';
+import { compileCql } from '@/shared/blacklab-query/compile';
 
 describe('parseBcql', () => {
 	test('preserves an optional repeated wildcard and maps a standalone quantifier to the checkbox', async () => {

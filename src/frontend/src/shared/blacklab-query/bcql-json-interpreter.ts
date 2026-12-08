@@ -11,7 +11,8 @@
  * https://blacklab.ivdnt.org/server/rest-api/search/parse-pattern.html#json-query-structure
  */
 
-import type { BlackLabApi } from '@/shared/api/lib/api-types';
+import type { BLParsePatternResponse } from '@/types/blacklabtypes';
+
 import type {
 	BCQLAndNode,
 	BCQLCompareNode,
@@ -25,7 +26,7 @@ import type {
 	BCQLTagsNode,
 	BCQLTextPatternNode,
 	BCQLTextPatternStruct,
-} from '@/shared/blacklab-helpers/cql/bcql-json-ast';
+} from './bcql-json-ast';
 
 type XmlTag = {
 	type: 'xml';
@@ -81,12 +82,8 @@ export type Result = {
 
 function interpretBcqlJson(bcql: string, json: BCQLTextPatternStruct, defaultAnnotation: string): Result[] {
 	function _not(clause: BCQLTextPatternNode): Condition {
-		const condition = 
-			clause.type === 'regex' ? _regex(clause) :
-			clause.type === 'compare' ? _compare(clause) :
-			null;
-		if (condition == null) 
-			throw new Error('Can only interpret not on regex or comparison');
+		const condition = clause.type === 'regex' ? _regex(clause) : clause.type === 'compare' ? _compare(clause) : null;
+		if (condition == null) throw new Error('Can only interpret not on regex or comparison');
 
 		// since we're in a _not_ clause, invert the comparator
 		condition.operator = condition.operator === '=' ? '!=' : '=';
@@ -364,7 +361,12 @@ function interpretBcqlJson(bcql: string, json: BCQLTextPatternStruct, defaultAnn
 
 const parsePatternCache: Map<string, Result[]> = new Map();
 
-async function parseBcql(blacklab: BlackLabApi, indexId: string, bcql: string, defaultAnnotation: string): Promise<Result[]> {
+async function parseBcql(
+	blacklab: { getParsePattern(indexId: string, pattern: string): PromiseLike<BLParsePatternResponse> },
+	indexId: string,
+	bcql: string,
+	defaultAnnotation: string,
+): Promise<Result[]> {
 	const cacheKey = indexId + ':::' + bcql;
 	if (parsePatternCache.has(cacheKey)) return parsePatternCache.get(cacheKey)!;
 	const response = await blacklab.getParsePattern(indexId, bcql);

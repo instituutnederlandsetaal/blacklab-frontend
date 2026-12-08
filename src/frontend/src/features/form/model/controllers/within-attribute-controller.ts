@@ -3,10 +3,11 @@ import { toValue } from 'vue';
 import { createDefaultRangeFieldState, type RangeFieldDefinition, type RangeFieldState } from '@/features/form/fields/generic/range-field';
 import { createDefaultSelectFieldState, type SelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { createDefaultTextFieldState, type TextFieldDefinition, type TextFieldState } from '@/features/form/fields/generic/text-field';
+import { summary } from '@/features/form/model/form-summary';
 import { rangePersistenceCodec, selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/persistence/field-codecs';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
-import { summary, within, withinAttribute, withinAttributeRange } from '@/features/form/model/types/form-query-ir';
 
+import { within, withinAttribute, withinAttributeRange } from '@/shared/blacklab-query/nodes';
 import { tokenizedStringValues } from '@/shared/utils/string-utils';
 
 /** Configuration shared by controls that constrain an attribute of a CQL within clause. */

@@ -2,7 +2,8 @@ import { isBLCollocationType } from '@/types/blacklabtypes';
 import type { GroupDisplayMode } from '@/types/group-display-mode';
 
 import type { FormOverrides } from './blacklab-params';
-import { isCqlPatternNode, isLuceneNode, type CqlPatternNode, type LuceneNode } from './form-query-ir';
+
+import { isCqlPatternNode, isLuceneNode, type CqlPatternNode, type LuceneNode } from '@/shared/blacklab-query/nodes';
 
 type CollocationContext = number | readonly [number, number];
 

@@ -47,9 +47,9 @@ import type { NormalizedAnnotation, NormalizedMetadataField, Tagset } from '@/ty
 import { blackLabSupportsCollocations } from '@/types/blacklabtypes';
 
 import type { BlackLabApi } from '@/shared/api/lib/api-types';
-import { parseBcql } from '@/shared/blacklab-helpers/cql/bcql-json-interpreter';
 import { disambiguatedAnnotationLabel, getAnnotationSubset, getMetadataSubset } from '@/shared/blacklab-helpers/field-groups';
 import { normalizeAnnotationUIType } from '@/shared/blacklab-helpers/normalize/normalize-corpus';
+import { parseBcql } from '@/shared/blacklab-query/bcql-json-interpreter';
 import debug from '@/shared/debug/debug';
 import type { Translate } from '@/shared/i18n';
 import { optionValues, type Options, type OptionText } from '@/shared/utils/options';
