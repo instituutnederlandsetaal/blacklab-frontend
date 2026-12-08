@@ -46,7 +46,7 @@
 										<a role="button" @click.prevent="downloadAsFile(entry)">{{ $t('history.downloadAsFile') }}</a>
 									</li>
 									<li>
-										<a role="button" @click.prevent="historyStore.actions.removeEntry(index)">{{ $t('history.delete') }}</a>
+										<a role="button" @click.prevent="history.removeEntry(index)">{{ $t('history.delete') }}</a>
 									</li>
 									<li>
 										<a role="button" @click.prevent="clearHistoryVisible = true">{{ $t('history.deleteAll') }}</a>
@@ -57,7 +57,7 @@
 					</tr>
 				</tbody>
 			</table>
-			<button v-if="recentHistory.length < history.length" type="button" class="btn btn-default" @click="shownOlderEntries += 5">{{ $t('history.loadMore') }}</button>
+			<button v-if="recentHistory.length < history.entries.length" type="button" class="btn btn-default" @click="shownOlderEntries += 5">{{ $t('history.loadMore') }}</button>
 
 			<form v-if="sharingUrl != null" class="history-popup" @click.self="closeShareUrl">
 				<div class="history-popup-content modal-content">
@@ -98,7 +98,8 @@ import { useRouter } from 'vue-router';
 
 import { useCorpus } from '@/features/corpus/corpus-context';
 import type { FormRuntime } from '@/features/form';
-import { useQueryHistory, type FullHistoryEntry } from '@/pages/search/history/query-history-store';
+import { writeQueryFile } from '@/pages/search/history/query-file';
+import { useQueryHistory, type HistoryEntry } from '@/pages/search/history/query-history';
 import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/grouping';
 import { replaySearch } from '@/pages/search/url/search-navigation';
 
@@ -110,7 +111,7 @@ import Modal from '@/shared/ui/Modal.vue';
 const emit = defineEmits<{ close: [] }>();
 const router = useRouter();
 const props = defineProps<{ runtime: FormRuntime | null }>();
-const historyStore = useQueryHistory();
+const history = useQueryHistory();
 const corpus = useCorpus();
 const translate = useI18n();
 const importUrlInput = useTemplateRef<HTMLInputElement>('importUrlInput');
@@ -123,10 +124,9 @@ const importUrlError = ref(false);
 const importUrlVisible = ref(false);
 const clearHistoryVisible = ref(false);
 const uid = useUid();
-const history = computed(historyStore.getState);
 const recentHistory = computed(() => {
 	let olderEntryCount = 0;
-	return history.value
+	return history.entries
 		.filter((entry, index) => entry.timestamp >= sessionStart || olderEntryCount++ < shownOlderEntries.value || index < 2)
 		.map(entry => ({
 			...entry,
@@ -144,7 +144,7 @@ function resultLabel(viewedResults: string | null | undefined, collocation: bool
 	return viewedResults ?? '-';
 }
 
-async function openShareUrl(entry: FullHistoryEntry) {
+async function openShareUrl(entry: HistoryEntry) {
 	sharingUrl.value = entry.url;
 	await nextTick();
 	shareUrlInput.value?.focus();
@@ -156,8 +156,8 @@ function closeShareUrl() {
 }
 
 /** Keep file-saver out of the initial page bundle. */
-function downloadAsFile(entry: FullHistoryEntry) {
-	const { file, fileName } = historyStore.get.asFile(entry);
+function downloadAsFile(entry: HistoryEntry) {
+	const { file, fileName } = writeQueryFile(entry);
 	import('file-saver').then(({ saveAs }) => saveAs(file, fileName));
 }
 
@@ -169,7 +169,7 @@ function importFromUrl() {
 		importUrlVisible.value = false;
 		return;
 	}
-	if (!input.checkValidity() || !historyStore.actions.addEntry({ url: importUrl }, props.runtime)) {
+	if (!input.checkValidity() || !history.addEntry({ url: importUrl }, props.runtime)) {
 		importUrlError.value = true;
 		return;
 	}
@@ -179,7 +179,7 @@ function importFromUrl() {
 }
 
 function clearHistory() {
-	historyStore.actions.clear();
+	history.clear();
 	clearHistoryVisible.value = false;
 }
 </script>

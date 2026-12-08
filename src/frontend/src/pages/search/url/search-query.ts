@@ -132,18 +132,11 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 			delete extras[key];
 		}
 	}
-	let exploreMode: string | undefined;
-	if (Object.keys(form).length) {
-		const formId = queryString(form, FORM_SELECTOR_QUERY_KEY);
-		exploreMode = (['corpora', 'frequency', 'ngram'] as const).find(mode => formId === searchFormIds.exploreForm(mode));
-	} else if (legacy) {
+	if (legacy && !Object.keys(form).length) {
 		const ui = readJson(legacy);
-		if (ui && typeof ui === 'object' && 'form' in ui) {
-			form = readV4Form(ui, params, groupBy);
-			if (ui.form === 'explore' && 'exploreMode' in ui && typeof ui.exploreMode === 'string') exploreMode = ui.exploreMode;
-		}
+		if (ui && typeof ui === 'object' && 'form' in ui) form = readV4Form(ui, params, groupBy);
 	}
-	return { submitted: { params, form }, view, global, extras, exploreMode };
+	return { submitted: { params, form }, view, global, extras };
 }
 
 export function writeSearchQuery({

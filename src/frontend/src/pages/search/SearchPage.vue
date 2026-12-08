@@ -29,7 +29,7 @@ import { runHooks } from '@/interop/hooks';
 import { createLegacySearchStoreGlobals } from '@/interop/legacy-store-adapters/search';
 import { useCustomizationsReady } from '@/interop/page-customization-setup';
 import { installLegacyStoreGlobals } from '@/interop/window-globals';
-import { QueryHistory, queryHistoryKey } from '@/pages/search/history/query-history-store';
+import { QueryHistory, queryHistoryKey } from '@/pages/search/history/query-history';
 import { createSearchFormSession } from '@/pages/search/model/form/search-form-session';
 import { createSearchFormSystem } from '@/pages/search/model/form/search-form-system';
 import { DEFAULT_RESULT_CONTEXT_SIZE, resultContextSizeKey } from '@/pages/search/model/results/result-context-size-injection';
@@ -79,7 +79,7 @@ const stopNavigation = createSearchNavigation(useRouter(), {
 	results,
 	onResultsUrl(url) {
 		const { pattern, filter } = summary.value;
-		history.actions.addEntry({ url, displayValues: { pattern: pattern ?? '', filters: filter ?? '' } });
+		history.addEntry({ url, displayValues: { pattern: pattern ?? '', filters: filter ?? '' } });
 	},
 });
 onScopeDispose(stopNavigation);
@@ -87,9 +87,8 @@ onScopeDispose(stopNavigation);
 function initialize() {
 	submitted.reset();
 	results.reset();
-	history.reload();
 }
-onScopeDispose(installLegacyStoreGlobals(createLegacySearchStoreGlobals(results, form, initialize, history)));
+onScopeDispose(installLegacyStoreGlobals(createLegacySearchStoreGlobals(results, form, initialize)));
 
 if (import.meta.env.DEV) {
 	const inspected = inject(inspectedSearchKey, null);

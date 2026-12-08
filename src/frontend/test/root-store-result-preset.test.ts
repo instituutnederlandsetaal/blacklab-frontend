@@ -8,7 +8,6 @@ import { createCustomizations } from '@/customization-api/internal/internal-api'
 import { createCustomizationRegistry } from '@/customization-api/registry';
 import type { CollocationParams, CompiledFormResult, FormParams } from '@/features/form';
 import { createLegacySearchStoreGlobals } from '@/interop/legacy-store-adapters/search';
-import { QueryHistory } from '@/pages/search/history/query-history-store';
 import { createSearchFormSession } from '@/pages/search/model/form/search-form-session';
 import { ResultsState } from '@/pages/search/model/results/results-state';
 import { createSubmittedSearch } from '@/pages/search/model/submitted-search';
@@ -66,7 +65,7 @@ describe('compiled-form result handoff', () => {
 			},
 		);
 
-		const { root, interface: legacyInterface } = createLegacySearchStoreGlobals(results, binding, resetStores, new QueryHistory(corpus));
+		const { root, interface: legacyInterface } = createLegacySearchStoreGlobals(results, binding, resetStores);
 		const selection = legacyInterface.getState();
 		root.actions.searchFromSubmit(submitted);
 

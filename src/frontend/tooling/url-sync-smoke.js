@@ -330,7 +330,6 @@ function findLegacyFormUiKeys(url) {
 async function snapshot(page) {
 	return page.evaluate(() => {
 		const modules = window.vuexModules;
-		const history = modules?.history?.getState?.() ?? [];
 		const formSystem = document.querySelector('.blf-form-system');
 		const isVisible = element => !!element && !!(element.offsetWidth || element.offsetHeight || element.getClientRects().length);
 		const activeForm = formSystem ? [...formSystem.querySelectorAll('form')].find(isVisible) : null;
@@ -370,11 +369,6 @@ async function snapshot(page) {
 						visible: isVisible(input),
 					}))
 				: [],
-			history: history.slice(0, 5).map(entry => ({
-				url: entry.url,
-				viewedResults: entry.interface?.viewedResults,
-				pattern: entry.displayValues?.pattern,
-			})),
 		};
 	});
 }

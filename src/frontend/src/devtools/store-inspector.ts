@@ -56,7 +56,7 @@ function inspectorStores(search: Readonly<Ref<InspectedSearch | undefined>>, cor
 			label: 'Core',
 			children: [
 				{ id: 'store:corpus', label: 'Corpus', readState: () => corpus.value, readGetters: () => {} },
-				{ id: 'store:history', label: 'History', readState: () => search.value?.history.getState(), readGetters: () => search.value?.history.get },
+				{ id: 'store:history', label: 'History', readState: () => search.value?.history.entries, readGetters: () => ({}) },
 				{ id: 'store:tagset', label: 'Tagset', readState: TagsetStore.getState, readGetters: () => TagsetStore.get },
 				{ id: 'store:ui', label: 'UI', readState: UIStore.getState, readGetters: () => UIStore.get },
 				{ id: 'store:article', label: 'Article', readState: ArticleStore.getState, readGetters: () => ArticleStore.get },

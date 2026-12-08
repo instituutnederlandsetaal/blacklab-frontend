@@ -1,7 +1,6 @@
 import { reactive, type MaybeRefOrGetter } from 'vue';
 
 import * as ArticleModule from '@/app/legacy-stores/article-configuration-store';
-import type { QueryHistory } from '@/pages/search/history/query-history-store';
 import type { SearchFormActions } from '@/pages/search/model/form/search-form-session';
 import { defaults, type ResultsState, ResultView, initialViewState, type ResultViewState } from '@/pages/search/model/results/results-state';
 
@@ -30,7 +29,7 @@ export class LegacyResultView {
 }
 
 /** Add search compatibility methods while retaining the shared article configuration under root. */
-export function createLegacySearchStoreGlobals(results: ResultsState, form: SearchFormActions, initializeCorpus: () => void, history: QueryHistory) {
+export function createLegacySearchStoreGlobals(results: ResultsState, form: SearchFormActions, initializeCorpus: () => void) {
 	const selection = reactive({
 		get viewedResults() {
 			return results.selectedViewName;
@@ -94,7 +93,6 @@ export function createLegacySearchStoreGlobals(results: ResultsState, form: Sear
 			},
 			init: initializeCorpus,
 		},
-		history: { actions: history.actions, get: history.get, getState: history.getState, init: () => history.reload() },
 		interface: {
 			getState: () => selection,
 			get: { viewedResults: views.getSelectedViewName },
