@@ -51,8 +51,8 @@ test.each([
 	expect(runtime.compile(ids.searchForm('expert')).params.patt).toBe(query.patt);
 });
 
-test('a v4 interface hint leaves explicit scoped form state intact', () => {
-	const form = { 'f.form': ids.searchForm('expert'), 'f.cql': '[]' };
-	const { submitted } = readSearchQuery({ ...form, patt: '[]', group: 'hit:lemma:s', interface: frequency }, 20);
+test.each([{ 'f.form': ids.searchForm('expert'), 'f.cql': '[]' }, { 'f.word': 'de' }])('a v4 interface hint leaves explicit scoped form state and its history label intact', form => {
+	const { submitted, exploreMode } = readSearchQuery({ ...form, patt: '[]', group: 'hit:lemma:s', interface: frequency }, 20);
 	expect(submitted.form).toEqual(form);
+	expect(exploreMode).toBeUndefined();
 });

@@ -124,8 +124,7 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 		sampleSize: count ?? (percentage !== null && percentage >= 0 && percentage <= 100 ? percentage : null),
 		sampleSeed: integer(takeNumber('sampleseed'), Number.MIN_SAFE_INTEGER),
 	};
-	const legacy = readJson(take('interface'));
-	const ui = legacy && typeof legacy === 'object' ? (legacy as Record<string, unknown>) : null;
+	const legacy = take('interface');
 	let form: LocationQuery = {};
 	for (const [key, value] of Object.entries(extras)) {
 		if (key.startsWith(FORM_QUERY_PREFIX) && value !== undefined) {
@@ -133,10 +132,17 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 			delete extras[key];
 		}
 	}
-	if (ui && !Object.keys(form).length) form = readV4Form(ui, params, groupBy);
-	const formId = queryString(form, FORM_SELECTOR_QUERY_KEY);
-	const legacyMode = ui?.form === 'explore' && typeof ui.exploreMode === 'string' ? ui.exploreMode : undefined;
-	const exploreMode = formId ? (['corpora', 'frequency', 'ngram'] as const).find(mode => formId === searchFormIds.exploreForm(mode)) : legacyMode;
+	let exploreMode: string | undefined;
+	if (Object.keys(form).length) {
+		const formId = queryString(form, FORM_SELECTOR_QUERY_KEY);
+		exploreMode = (['corpora', 'frequency', 'ngram'] as const).find(mode => formId === searchFormIds.exploreForm(mode));
+	} else if (legacy) {
+		const ui = readJson(legacy);
+		if (ui && typeof ui === 'object' && 'form' in ui) {
+			form = readV4Form(ui, params, groupBy);
+			if (ui.form === 'explore' && 'exploreMode' in ui && typeof ui.exploreMode === 'string') exploreMode = ui.exploreMode;
+		}
+	}
 	return { submitted: { params, form }, view, global, extras, exploreMode };
 }
 
