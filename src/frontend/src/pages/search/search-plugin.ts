@@ -73,7 +73,6 @@ export function createSearchPlugin({ router, customizationsReady, corpusState, b
 
 	return {
 		results,
-		initialReadSettled: urlBinding.initialReadSettled,
 		install(app: App) {
 			app.use(searchFormSystem);
 			provideResultsState(app, results);

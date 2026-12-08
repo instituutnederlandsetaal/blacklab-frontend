@@ -4,7 +4,7 @@ import 'bootstrap';
 import '@/global.scss';
 
 import FloatingVue from 'floating-vue';
-import { createApp, type Ref } from 'vue';
+import { createApp } from 'vue';
 import type { RouteLocationNormalized } from 'vue-router';
 
 import { createInitialLoading } from '@/app/entrypoint/initial-loading';
@@ -92,55 +92,40 @@ async function start() {
 	installCustomizationApiGlobals(customizationRegistry);
 	installCommonStoreGlobals(corpusState.corpus, customizationRegistry);
 
-	let searchReadSettled: Readonly<Ref<boolean>> | undefined;
-	let searchInstallation: Promise<void> | undefined;
-	let articleInstallation: Promise<void> | undefined;
-	async function preparePage(route: RouteLocationNormalized) {
-		if (route.name === 'search') {
-			searchInstallation ??= import('@/pages/search/entrypoint')
-				.then(async ({ createSearchPlugin }) => {
-					const feature = createSearchPlugin({
-						router: router.router,
-						customizationsReady: pageBootstrap.customizationsReady,
-						corpusState,
-						blacklabApi: api.blacklabApi,
-						customizations,
-						translate: i18n.translate,
-						debug: debugSystem.debug,
-					});
-					app.use(feature);
-					searchReadSettled = feature.initialReadSettled;
-					if (import.meta.env.DEV) {
-						try {
-							const { installStoreInspectorDevtools } = await import('@/devtools/store-inspector');
-							installStoreInspectorDevtools(app, feature.results, corpusState.corpus);
-						} catch (error) {
-							console.error('Could not load the store inspector', error);
-						}
-					}
-				})
-				.catch(error => {
-					searchInstallation = undefined;
-					throw error;
-				});
-			await searchInstallation;
-		} else if (route.name === 'article') {
-			articleInstallation ??= import('@/pages/article/entrypoint')
-				.then(({ createArticlePlugin }) => {
-					app.use(createArticlePlugin({ corpus: corpusState.corpus, router: router.router }));
-				})
-				.catch(error => {
-					articleInstallation = undefined;
-					throw error;
-				});
-			await articleInstallation;
+	async function installSearch() {
+		const { createSearchPlugin } = await import('@/pages/search/entrypoint');
+		const feature = createSearchPlugin({
+			router: router.router,
+			customizationsReady: pageBootstrap.customizationsReady,
+			corpusState,
+			blacklabApi: api.blacklabApi,
+			customizations,
+			translate: i18n.translate,
+			debug: debugSystem.debug,
+		});
+		app.use(feature);
+		if (import.meta.env.DEV) {
+			try {
+				const { installStoreInspectorDevtools } = await import('@/devtools/store-inspector');
+				installStoreInspectorDevtools(app, feature.results, corpusState.corpus);
+			} catch (error) {
+				console.error('Could not load the store inspector', error);
+			}
 		}
 	}
 
-	// The initial route resolved before this guard existed; subsequent routes wait here for their providers.
-	await preparePage(router.router.currentRoute.value);
-	router.router.beforeEach(preparePage);
-	app.use(createInitialLoading(() => isInitialPageReady(router.router.currentRoute.value, corpusState.contextLoader, pageBootstrap.contentReady.value, searchReadSettled?.value ?? true)));
+	let searchInstallation: Promise<void> | undefined;
+	function prepareSearch(route: RouteLocationNormalized) {
+		if (route.name === 'search')
+			return (searchInstallation ??= installSearch().catch(error => {
+				searchInstallation = undefined;
+				throw error;
+			}));
+	}
+
+	await prepareSearch(router.router.currentRoute.value);
+	router.router.beforeEach(prepareSearch);
+	app.use(createInitialLoading(() => isInitialPageReady(router.router.currentRoute.value, corpusState.contextLoader, pageBootstrap.contentReady.value)));
 	app.runWithContext(() => startCustomizationInterop());
 	const instance = app.mount('#vue-root');
 	installVueGlobals(app, instance);

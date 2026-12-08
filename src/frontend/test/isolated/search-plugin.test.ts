@@ -70,7 +70,6 @@ describe('lazy search feature', () => {
 	test('restores an incoming search when installed after corpus publication and provides its systems', async () => {
 		const { app, feature } = await setup('/test-corpus/search/hits?patt=%5Bword%3D%22water%22%5D');
 
-		expect(feature.initialReadSettled.value).toBe(true);
 		expect(feature.results.parameters.value?.patt).toBe('[word="water"]');
 		expect(feature.results.selectedViewName).toBe('hits');
 		expect(app.runWithContext(useResultsState)).toBe(feature.results);

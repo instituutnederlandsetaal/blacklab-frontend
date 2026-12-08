@@ -20,15 +20,14 @@ afterEach(() => {
 	document.body.classList.remove('startup-pending');
 });
 
-test('keeps search inert until the context, page, and initial URL restoration are ready', async () => {
+test('keeps the app inert until the context and page are ready', async () => {
 	document.body.innerHTML = '<div id="startup-status"></div><div id="vue-root" inert><div id="app"></div></div>';
 	document.body.classList.add('startup-pending');
 	const context = shallowRef<LoadableType<{ index?: object }>>(Loadable.Loading());
 	const contentReady = ref(false);
-	const searchReadSettled = ref(false);
 	const wrapper = mount(Page, {
 		attachTo: '#app',
-		global: { plugins: [createInitialLoading(() => isInitialPageReady(searchRoute, context.value, contentReady.value, searchReadSettled.value))] },
+		global: { plugins: [createInitialLoading(() => isInitialPageReady(searchRoute, context.value, contentReady.value))] },
 	});
 
 	await flushPromises();
@@ -42,11 +41,6 @@ test('keeps search inert until the context, page, and initial URL restoration ar
 
 	context.value = Loadable.Loaded({ index: {} });
 	await flushPromises();
-	expect(document.getElementById('startup-status')).not.toBeNull();
-	expect(document.getElementById('vue-root')?.hasAttribute('inert')).toBe(true);
-
-	searchReadSettled.value = true;
-	await flushPromises();
 	expect(document.getElementById('startup-status')).toBeNull();
 	expect(document.getElementById('vue-root')?.hasAttribute('inert')).toBe(false);
 	expect(document.body.classList.contains('startup-pending')).toBe(false);
@@ -57,10 +51,10 @@ test('corpus error and missing-index views can appear while a global page still 
 	const context = Loadable.LoadingError<{ index?: object }>(new ApiError('CANNOT_OPEN_INDEX', 'Missing', 'Not Found', 404));
 	const globalRoute = { name: 'corpora', matched: [{}], params: {} };
 
-	expect(isInitialPageReady(searchRoute, context, false, false)).toBe(true);
-	expect(isInitialPageReady(globalRoute, context, false, true)).toBe(false);
-	expect(isInitialPageReady(globalRoute, context, true, true)).toBe(true);
-	expect(isInitialPageReady(searchRoute, Loadable.Loaded({ index: undefined }), false, false)).toBe(true);
+	expect(isInitialPageReady(searchRoute, context, false)).toBe(true);
+	expect(isInitialPageReady(globalRoute, context, false)).toBe(false);
+	expect(isInitialPageReady(globalRoute, context, true)).toBe(true);
+	expect(isInitialPageReady(searchRoute, Loadable.Loaded({ index: undefined }), false)).toBe(true);
 });
 
 test('clears the initial screen after mount when the page is already ready', async () => {
