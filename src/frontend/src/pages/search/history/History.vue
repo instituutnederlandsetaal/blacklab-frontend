@@ -94,7 +94,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
-import { useRouter, isNavigationFailure, NavigationFailureType } from 'vue-router';
+import { useRouter } from 'vue-router';
 
 import { useCorpus } from '@/features/corpus/corpus-context';
 import { useQueryHistory, type FullHistoryEntry } from '@/pages/search/history/query-history-store';
@@ -102,6 +102,7 @@ import { useSearchFormSystem } from '@/pages/search/model/form/search-form-syste
 import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/grouping';
 
 import { useI18n } from '@/shared/i18n';
+import { replaySearch } from '@/shared/url/search-navigation';
 import useUid from '@/shared/utils/uid';
 
 import Modal from '@/shared/ui/Modal.vue';
@@ -141,13 +142,7 @@ function resultLabel(viewedResults: string | null | undefined, collocation: bool
 }
 
 async function openSearch(path: string) {
-	let failure = await router.push(path);
-	// Replaying the current search must also discard its unsent draft.
-	if (isNavigationFailure(failure, NavigationFailureType.duplicated) && router.currentRoute.value === failure.from) {
-		const { path, query, hash } = failure.from;
-		failure = await router.replace({ path, query, hash, force: true });
-	}
-	if (!failure) emit('close');
+	if (await replaySearch(router, path)) emit('close');
 }
 
 async function openShareUrl(entry: FullHistoryEntry) {

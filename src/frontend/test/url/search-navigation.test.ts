@@ -504,6 +504,14 @@ describe('search URLs and browser history', () => {
 		expect(router.currentRoute.value.query).toEqual({});
 	});
 
+	test('reset removes a shared draft from the form-only route and retains its extension parameters', async () => {
+		const { sync, router, searchForm } = await setup(`${path}?f.form=search.simple&f.late=saved&tag=demo#form`);
+		await sync.run(() => searchForm.reset());
+		expect(router.currentRoute.value.fullPath).toBe(`${path}?tag=demo#form`);
+		router.back();
+		await vi.waitFor(() => expect(submittedSearch.current.value?.form['f.late']).toBe('saved'));
+	});
+
 	test('rapid navigation and leaving search cancel stale reads', async () => {
 		const pending = deferred();
 		let wait = true;

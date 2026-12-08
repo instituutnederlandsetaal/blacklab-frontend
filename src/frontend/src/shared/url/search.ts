@@ -149,14 +149,12 @@ export function writeSearchQuery({
 }: {
 	submitted: SubmittedSearch | undefined;
 	global: SharedResultSettings;
-	view: ResultViewState;
+	view?: ResultViewState;
 	extras?: LocationQueryRaw;
 }): LocationQueryRaw {
-	if (global.sampleSize !== null && global.sampleSeed === null) throw new Error('Sampling requires a seed.');
+	if (view && global.sampleSize !== null && global.sampleSeed === null) throw new Error('Sampling requires a seed.');
 	const params = submitted?.params;
-	const query: LocationQueryRaw = { ...extras };
-	for (const [key, value] of Object.entries({
-		...params,
+	const controls = view && {
 		first: view.first,
 		number: view.number,
 		group: params?.colltype ? undefined : view.groupBy.join(','),
@@ -167,7 +165,9 @@ export function writeSearchQuery({
 		...samplingParameters(global),
 		resultViewCustomState: view.customState != null ? JSON.stringify(view.customState) : undefined,
 		groupDisplayMode: view.groupDisplayMode,
-	})) {
+	};
+	const query: LocationQueryRaw = { ...extras };
+	for (const [key, value] of Object.entries({ ...params, ...controls })) {
 		if (value != null && value !== '') query[key] = typeof value === 'boolean' ? String(value) : value;
 	}
 	for (const [key, value] of Object.entries(submitted?.form ?? {})) {
