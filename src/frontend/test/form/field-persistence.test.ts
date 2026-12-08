@@ -330,7 +330,6 @@ describe('field controller persistence', () => {
 
 	test('query-builder persistence restores semantic state with fresh ids and no uploaded UI values', () => {
 		const encoded = encode(queryBuilderController, queryBuilderState, queryBuilderConfig);
-		expect(encoded).toContain('v=2');
 		const restored = restore(queryBuilderController, encoded!, queryBuilderConfig) as CqlQueryBuilderData;
 		expect(stripQueryBuilderIds(restored)).toEqual(stripQueryBuilderIds(queryBuilderState));
 		expect(restored.tokens[0].id).not.toBe(queryBuilderState.tokens[0].id);

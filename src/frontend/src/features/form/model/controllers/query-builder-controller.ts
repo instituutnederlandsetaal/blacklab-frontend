@@ -9,8 +9,6 @@ import { defineFieldController } from '@/features/form/model/types/form-controll
 
 import { findOption } from '@/shared/utils/options';
 
-const CODEC_VERSION = '2';
-
 function findUnavailableAnnotation(group: CqlAttributeGroupData, config: QueryBuilderFieldConfig): string | null {
 	for (const entry of group.entries) {
 		if (isCqlAttributeData(entry)) {
@@ -92,15 +90,8 @@ const tokenCodec = object({
 });
 
 export const queryBuilderPersistenceCodec = object({
-	version: scalar()
-		.refine(value => (value === CODEC_VERSION ? undefined : `Cannot restore querybuilder value with unsupported version '${value}'.`))
-		.at('v'),
 	tokens: array(tokenCodec).default([]).at('t'),
 })
-	.transform<QueryBuilderFieldState>({
-		encode: state => ({ version: CODEC_VERSION, tokens: state.tokens }),
-		decode: state => ({ tokens: state.tokens }),
-	})
 	.default(({ config }) => createDefaultCqlQueryBuilderData(config.options.defaultAnnotationId))
 	.omitWhen(state => !queryBuilderStateToPattern(state))
 	.refine((state, { config }) => {
