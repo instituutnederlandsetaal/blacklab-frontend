@@ -1,10 +1,10 @@
-import { createDefaultCqlQueryBuilderData } from '@/features/cql-query-builder/model';
+import { createDefaultCqlQueryBuilderData, queryBuilderStateToPattern } from '@/features/cql-query-builder/model';
 import type { CollocationFieldDefinition, CollocationFieldState, CollocationPatternEditorState, CollocationPatternRole, CollocationSimplePatternState } from '@/features/form/fields/collocation-field';
 import { createCollocationSimpleFieldNode } from '@/features/form/fields/collocation-field';
 import type { QueryBuilderFieldState } from '@/features/form/fields/query-builder-field';
 import { combineCqlPatterns, compileCql } from '@/features/form/model/compile/query-artifact';
 import { bool, number, object, PersistenceCodec, scalar } from '@/features/form/model/controllers/persistence-codec';
-import { queryBuilderPersistenceCodec, queryBuilderStateToPattern } from '@/features/form/model/controllers/query-builder-controller';
+import { queryBuilderPersistenceCodec } from '@/features/form/model/controllers/query-builder-controller';
 import {
 	defineFieldController,
 	encodeFieldState,

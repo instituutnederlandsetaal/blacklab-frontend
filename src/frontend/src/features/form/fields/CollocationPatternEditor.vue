@@ -70,6 +70,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
+import { queryBuilderStateToPattern } from '@/features/cql-query-builder/model';
 import {
 	createCollocationSimpleFieldNode,
 	type CollocationFieldComponentProps,
@@ -78,7 +79,6 @@ import {
 	type CollocationPatternRole,
 } from '@/features/form/fields/collocation-field';
 import { collocationPatternToCql } from '@/features/form/model/controllers/collocation-controller';
-import { queryBuilderStateToPattern } from '@/features/form/model/controllers/query-builder-controller';
 import { useFormSystemRuntime } from '@/features/form/model/form-runtime-injection';
 
 import QueryBuilderField from '@/features/form/fields/QueryBuilderField.vue';

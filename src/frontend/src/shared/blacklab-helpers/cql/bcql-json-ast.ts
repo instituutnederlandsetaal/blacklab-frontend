@@ -58,6 +58,7 @@ interface BCQLCaptureNode extends BCQLTextPatternBase<'capture'> {
 export interface BCQLCompareNode extends BCQLTextPatternBase<'compare'> {
 	clauses: Pair<BCQLTextPatternNode>;
 	operation: CompareOperation;
+	sensitivity?: MatchSensitivityCode;
 }
 
 interface BCQLConstrainedNode extends BCQLTextPatternBase<'constrained'> {
@@ -136,7 +137,7 @@ type BCQLRootRelationTargetNode = BCQLRegularRelationTargetNode & {
 	direction: 'root';
 };
 
-type BCQLRelationTargetNode = BCQLRegularRelationTargetNode | BCQLAlignedRelationTargetNode;
+export type BCQLRelationTargetNode = BCQLRegularRelationTargetNode | BCQLAlignedRelationTargetNode;
 
 interface BCQLRootRelationMatchNode extends BCQLTextPatternBase<'relmatch'> {
 	parent?: never;
@@ -155,7 +156,7 @@ interface BCQLAlignedRelationMatchNode extends BCQLTextPatternBase<'relmatch'> {
 
 type BCQLRelationMatchNode = BCQLRootRelationMatchNode | BCQLRegularRelationMatchNode | BCQLAlignedRelationMatchNode;
 
-interface BCQLRepeatNode extends BCQLTextPatternBase<'repeat'> {
+export interface BCQLRepeatNode extends BCQLTextPatternBase<'repeat'> {
 	clause: BCQLQueryNode;
 	min: number;
 	max?: number;
@@ -170,7 +171,7 @@ interface BCQLSettingsNode extends BCQLTextPatternBase<'settings'> {
 	settings: Record<string, string>;
 }
 
-interface BCQLTagsNode extends BCQLTextPatternBase<'tags'> {
+export interface BCQLTagsNode extends BCQLTextPatternBase<'tags'> {
 	name: string;
 	attributes?: Record<string, BCQLTagAttributeExpressionNode>;
 	adjust?: Exclude<TagsAdjust, 'full_tag'>;

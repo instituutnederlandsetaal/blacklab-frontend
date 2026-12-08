@@ -173,7 +173,7 @@ describe('field controller persistence', () => {
 		],
 	};
 
-	function repeatState(minRepeats: number, maxRepeats: number, optional = false): CqlQueryBuilderData {
+	function repeatState(minRepeats: number, maxRepeats: number | null, optional = false): CqlQueryBuilderData {
 		return {
 			tokens: [
 				{
@@ -344,11 +344,12 @@ describe('field controller persistence', () => {
 		{ name: 'default', min: 1, max: 1, optional: false, cql: '[word="water"]' },
 		{ name: 'exact', min: 2, max: 2, optional: false, cql: '[word="water"]{2}' },
 		{ name: 'finite range', min: 2, max: 4, optional: false, cql: '[word="water"]{2,4}' },
-		{ name: 'open minimum', min: Number.NaN, max: 4, optional: false, cql: '[word="water"]{,4}' },
-		{ name: 'open maximum', min: 2, max: Number.NaN, optional: false, cql: '[word="water"]{2,}' },
-		{ name: 'both open', min: Number.NaN, max: Number.NaN, optional: false, cql: '[word="water"]' },
-		{ name: 'optional open', min: Number.NaN, max: Number.NaN, optional: true, cql: '[word="water"]?' },
+		{ name: 'zero minimum', min: 0, max: 4, optional: false, cql: '[word="water"]{0,4}' },
+		{ name: 'unbounded maximum', min: 2, max: null, optional: false, cql: '[word="water"]{2,}' },
+		{ name: 'zero or more', min: 0, max: null, optional: false, cql: '[word="water"]{0,}' },
+		{ name: 'optional token', min: 1, max: 1, optional: true, cql: '[word="water"]?' },
 		{ name: 'optional finite', min: 2, max: 4, optional: true, cql: '[word="water"]{2,4}?' },
+		{ name: 'optional with a zero minimum', min: 0, max: 4, optional: true, cql: '[word="water"]{0,4}?' },
 	])('round-trips $name repeat bounds and CQL', ({ min, max, optional, cql }) => {
 		const state = repeatState(min, max, optional);
 		const encoded = encode(queryBuilderController, state, queryBuilderConfig)!;
@@ -356,10 +357,8 @@ describe('field controller persistence', () => {
 		const restoredProperties = restored.tokens[0].properties;
 
 		expect(compileQueryBuilderState(restored)).toBe(cql);
-		expect(Object.is(restoredProperties.minRepeats, min)).toBe(true);
-		expect(Object.is(restoredProperties.maxRepeats, max)).toBe(true);
-		expect(encoded.includes('n=-1')).toBe(Number.isNaN(min));
-		expect(encoded.includes('x=-1')).toBe(Number.isNaN(max));
+		expect(restoredProperties).toMatchObject({ minRepeats: min, maxRepeats: max, optional });
+		expect(encoded.includes('x=')).toBe(max !== null);
 	});
 
 	test('query-builder restoration rejects annotations removed from the current form', () => {
@@ -372,7 +371,7 @@ describe('field controller persistence', () => {
 	});
 
 	test.each([
-		{ persistedMaximum: '-2', expected: 'Querybuilder repeat maximum must be a non-negative integer.' },
+		{ persistedMaximum: '-1', expected: 'Querybuilder repeat maximum must be a non-negative integer.' },
 		{ persistedMaximum: '1.5', expected: 'Querybuilder repeat maximum must be a non-negative integer.' },
 		{ persistedMaximum: '0', expected: 'Querybuilder repeat minimum cannot exceed its maximum.' },
 	])('query-builder restoration rejects repeat maximum $persistedMaximum', ({ persistedMaximum, expected }) => {

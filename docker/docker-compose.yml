@@ -13,6 +13,7 @@ services:
     volumes:
       - ./data/index:/data/index
       - ./data/user-index:/data/user-index
+      - ./data/formats:/etc/blacklab/formats:ro
       - ./data/index-configs:/etc/blacklab/projectconfigs
 
     configs:

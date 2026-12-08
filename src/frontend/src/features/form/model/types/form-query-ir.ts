@@ -119,7 +119,7 @@ export const annotation = (annotation: string, valueType: TextValueType, values:
 type CqlNodeAnyToken = CqlBaseNode<'any-token'>;
 /** Match one unrestricted token. */
 export const anyToken = (): CqlNodeAnyToken => ({ type: 'cql-any-token' });
-type CqlNodeRepeat = CqlBaseNode<'repeat'> & { child: CqlNodeRepeatChildren; minRepeats: number; maxRepeats: number; optional: boolean };
+type CqlNodeRepeat = CqlBaseNode<'repeat'> & { child: CqlNodeRepeatChildren; minRepeats: number; maxRepeats: number | null; optional: boolean };
 /** Apply repetition settings to a token expression. */
 export const repeat = (p: Omit<CqlNodeRepeat, 'type'>): CqlNodeRepeat => ({ type: 'cql-repeat', ...p });
 type CqlNodeXmlTag = CqlBaseNode<'xml-tag'> & { name: string; closing?: boolean };
@@ -198,7 +198,7 @@ export function isCqlPatternNode(node: unknown): node is CqlPatternNode {
 		case 'cql-any-token':
 			return true;
 		case 'cql-repeat':
-			return isCqlPatternNode(node.child) && typeof node.minRepeats === 'number' && typeof node.maxRepeats === 'number' && typeof node.optional === 'boolean';
+			return isCqlPatternNode(node.child) && typeof node.minRepeats === 'number' && (node.maxRepeats === null || typeof node.maxRepeats === 'number') && typeof node.optional === 'boolean';
 		case 'cql-xml-tag':
 			return typeof node.name === 'string' && (node.closing === undefined || typeof node.closing === 'boolean');
 		case 'cql-parallel':

@@ -288,8 +288,11 @@ function emitRequiredCql(pattern: CqlPatternNode): string {
 			return pattern.cql;
 		case 'cql-any-token':
 			return '[]';
-		case 'cql-repeat':
-			return `${emitRequiredCql(pattern.child)}${emitRepeat(pattern)}`;
+		case 'cql-repeat': {
+			const { child, minRepeats: min, maxRepeats: max, optional } = pattern;
+			const range = min === max ? (min === 1 ? '' : `{${min}}`) : `{${min},${max ?? ''}}`;
+			return `${emitRequiredCql(child)}${range}${optional ? '?' : ''}`;
+		}
 		case 'cql-xml-tag':
 			return pattern.closing ? `</${pattern.name}>` : `<${pattern.name}>`;
 		case 'cql-sequence':
@@ -321,18 +324,6 @@ function emitRequiredFilter(filter: LuceneNode): string {
 	}
 	if (filter.valueType === 'range') return `${filter.field}:[${filter.low} TO ${filter.high}]`;
 	return `${filter.field}:(${emitLucenePredicateValue(filter)})`;
-}
-
-function emitRepeat(pattern: Extract<CqlPatternNode, { type: 'cql-repeat' }>): string {
-	const min = Number.isNaN(pattern.minRepeats) ? 1 : pattern.minRepeats;
-	const max = Number.isNaN(pattern.maxRepeats) ? 1 : pattern.maxRepeats;
-	let range = '';
-	if (min === max) {
-		range = min === 1 ? '' : `{${min}}`;
-	} else {
-		range = `{${Number.isNaN(pattern.minRepeats) ? '' : min},${Number.isNaN(pattern.maxRepeats) ? '' : max}}`;
-	}
-	return `${range}${pattern.optional && min !== 0 ? '?' : ''}`;
 }
 
 function emitAnnotationExpression(expression: CqlAnnotationNode, parentOperator?: BooleanType): string {

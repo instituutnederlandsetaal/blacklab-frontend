@@ -73,11 +73,27 @@
 					</div>
 					<div class="input-group" style="width: 318px">
 						<span class="input-group-addon">{{ $t('search.advanced.queryBuilder.body_tab_properties_repeats_label') }}</span>
-						<input type="text" class="form-control" :id="model.id + '_property_repeats_min'" v-model.number="model.properties.minRepeats" :disabled />
+						<input
+							type="number"
+							min="0"
+							class="form-control"
+							:id="model.id + '_property_repeats_min'"
+							:value="model.properties.minRepeats"
+							@change="updateRepeatBound($event, 'minRepeats')"
+							:disabled
+						/>
 						<span class="input-group-addon" style="border-left-width: 0px; border-right-width: 0px">
 							{{ $t('search.advanced.queryBuilder.body_tab_properties_repeats_to') }}
 						</span>
-						<input type="text" class="form-control" :id="model.id + '_property_repeats_max'" v-model.number="model.properties.maxRepeats" :disabled />
+						<input
+							type="number"
+							min="0"
+							class="form-control"
+							:id="model.id + '_property_repeats_max'"
+							:value="model.properties.maxRepeats ?? ''"
+							@change="updateRepeatBound($event, 'maxRepeats')"
+							:disabled
+						/>
 						<span class="input-group-addon">{{ $t('search.advanced.queryBuilder.body_tab_properties_repeats_times') }}</span>
 					</div>
 				</div>
@@ -90,8 +106,11 @@
 import { useVModel } from '@vueuse/core';
 import { computed, ref } from 'vue';
 
+import { compileCql } from '@/features/form/model/compile/query-artifact';
+import { sequence } from '@/features/form/model/types/form-query-ir';
+
 import type { CqlTokenData, CqlQueryBuilderOptions } from './model';
-import { CqlGenerator } from './model';
+import { tokenToPatternParts } from './model';
 
 import CqlAttributeGroup from './CqlAttributeGroup.vue';
 
@@ -123,7 +142,23 @@ const model = useVModel(props, 'modelValue', emit, {
 });
 
 const activeTab = ref<'attributes' | 'properties'>('attributes');
-const tokenCql = computed(() => CqlGenerator.tokenCql(model.value));
+const tokenCql = computed(() => {
+	const pattern = sequence(tokenToPatternParts(model.value));
+	return (pattern && compileCql(pattern)) ?? '[]';
+});
+
+function updateRepeatBound(event: Event, bound: 'minRepeats' | 'maxRepeats') {
+	const input = event.target as HTMLInputElement;
+	const properties = model.value.properties;
+	const value = input.valueAsNumber;
+	if (Number.isInteger(value) && value >= 0) {
+		properties[bound] = value;
+	} else if (input.value === '' && !input.validity.badInput) {
+		if (bound === 'minRepeats') properties.minRepeats = 0;
+		else properties.maxRepeats = null;
+	}
+	input.value = String(properties[bound] ?? '');
+}
 </script>
 
 <style lang="scss">

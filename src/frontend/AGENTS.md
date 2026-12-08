@@ -15,7 +15,7 @@ These rules describe the intended frontend architecture. Some legacy code does n
 
 ### Prefer narrow dependencies
 
-- Pass only the state a system needs. For example, a customization registry that needs the corpus receives `corpusState.corpus`, not the complete corpus context.
+- Pass only the state a system needs. For example, a customization registry that needs the corpus receives `corpusState.corpus`, not the complete corpus context. This goes for state that would otherwise make testing difficult, or introduce unnecessary coupling between systems.
 - Explicit reactive dependencies are allowed. APIs accepting reactive input should generally consume `MaybeRefOrGetter<T>` with `toValue()` so tests and non-reactive callers can pass plain values. Always use a MaybeRefOrGetter or explicit Ref, never pass reactive objects across logical boundaries to avoid introducing implicit knowledge and non-obvious coupling through the reactivity.
 - Do not hide an explicit dependency behind a new injected getter merely to shorten call sites.
 

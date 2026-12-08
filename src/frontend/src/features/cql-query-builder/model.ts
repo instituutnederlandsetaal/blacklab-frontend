@@ -1,3 +1,4 @@
+import { annotation, anyToken, booleanNode, repeat, sequence, xmlTag, type CqlAnnotationNode } from '@/features/form/model/types/form-query-ir';
 import type { NormalizedAnnotation } from '@/types/apptypes';
 
 import { type BooleanOp, type Condition, type Result as CqlParseResult } from '@/shared/blacklab-helpers/cql/bcql-json-interpreter';
@@ -12,7 +13,8 @@ export type CqlAnnotationCombinator = '&' | '|';
 interface CqlTokenProperties {
 	optional: boolean;
 	minRepeats: number;
-	maxRepeats: number;
+	/** Null means the maximum is unbounded. */
+	maxRepeats: number | null;
 	beginOfSentence: boolean;
 	endOfSentence: boolean;
 }
@@ -102,91 +104,66 @@ export interface CqlQueryBuilderOptions {
 	annotationOptions: Options;
 }
 
-function rootCql(data: CqlQueryBuilderData): string | null {
-	if (data.tokens.length === 0) return null;
-
-	const tokenCqlParts: string[] = [];
-	data.tokens.map(tokenCql).forEach(cql => cql && tokenCqlParts.push(cql));
-	if (tokenCqlParts.length === 0) return null;
-	return tokenCqlParts.join(' ');
-}
-
-function tokenCql(token: CqlTokenData): string {
+function splitAlternatives(value: string): string[] {
 	const parts: string[] = [];
-
-	if (token.properties.beginOfSentence) {
-		parts.push('<s>');
-	}
-
-	parts.push('[');
-	parts.push(groupCql(token.rootAttributeGroup));
-	parts.push(']');
-
-	// Handle repeats
-	const { minRepeats, maxRepeats, optional } = token.properties;
-	if (!isNaN(minRepeats) || !isNaN(maxRepeats)) {
-		if (minRepeats === maxRepeats) {
-			if (minRepeats !== 1) {
-				parts.push(`{${minRepeats}}`);
-			}
-		} else {
-			const min = isNaN(minRepeats) ? '' : minRepeats.toString();
-			const max = isNaN(maxRepeats) ? '' : maxRepeats.toString();
-			parts.push(`{${min},${max}}`);
+	let start = 0;
+	let depth = 0;
+	let inClass = false;
+	for (let i = 0; i < value.length; i++) {
+		const char = value[i];
+		if (char === '\\') i++;
+		else if (char === '[') inClass = true;
+		else if (char === ']') inClass = false;
+		else if (!inClass && char === '(') depth++;
+		else if (!inClass && char === ')') depth--;
+		else if (!inClass && depth === 0 && char === '|') {
+			parts.push(value.slice(start, i));
+			start = i + 1;
 		}
 	}
-
-	if (optional && minRepeats !== 0) {
-		parts.push('?');
-	}
-
-	if (token.properties.endOfSentence) {
-		parts.push('</s>');
-	}
-
-	return parts.join('');
+	parts.push(value.slice(start));
+	return parts;
 }
 
-function groupCql(group: CqlAttributeGroupData): string {
-	const parts: string[] = [];
-
-	// Process all entries (both attributes and nested groups)
-	for (const entry of group.entries) {
-		if (isCqlAttributeData(entry)) {
-			// Handle attribute entry
-			const attrCql = attributeCql(entry);
-			if (attrCql) {
-				parts.push(attrCql);
-			}
-		} else {
-			// Handle nested group entry
-			const groupCqlStr = groupCql(entry);
-			if (groupCqlStr) {
-				parts.push(`(${groupCqlStr})`);
-			}
-		}
-	}
-
-	return parts.join(` ${group.operator} `);
+function attributeRegex({ values, comparator }: CqlAttributeData): string {
+	return values
+		.filter(value => value !== '')
+		.map(value => {
+			if (comparator !== 'startsWith' && comparator !== 'endsWith') return value;
+			const grouped = splitAlternatives(value).length > 1 ? `(${value})` : value;
+			return comparator === 'startsWith' ? `${grouped}.*` : `.*${grouped}`;
+		})
+		.join('|');
 }
 
-function attributeCql({ values, caseSensitive, comparator, annotationId }: CqlAttributeData): string | null {
-	switch (comparator) {
-		case 'startsWith':
-			return annotationId + ' = "' + (caseSensitive ? '(?-i)' : '') + values.join('|') + '.*"';
-		case 'endsWith':
-			return annotationId + ' = "' + (caseSensitive ? '(?-i)' : '') + '.*' + values.join('|') + '"';
-		default:
-			return annotationId + ' ' + comparator + ' "' + (caseSensitive ? '(?-i)' : '') + values.join('|') + '"';
-	}
+function attributeToPredicate(attribute: CqlAttributeData): CqlAnnotationNode | null {
+	const value = attributeRegex(attribute);
+	if (!value) return null;
+	return annotation(attribute.annotationId, 'regex', value, {
+		operator: attribute.comparator === '!=' ? '!=' : '=',
+		caseSensitive: attribute.caseSensitive || undefined,
+	});
 }
 
-export const CqlGenerator = {
-	rootCql,
-	tokenCql,
-	groupCql,
-	attributeCql,
-};
+function groupToPredicate(group: CqlAttributeGroupData): CqlAnnotationNode | null {
+	const children = group.entries.map(entry => (isCqlAttributeData(entry) ? attributeToPredicate(entry) : groupToPredicate(entry))).filter(child => child != null);
+	return booleanNode(group.operator === '|' ? 'or' : 'and', children);
+}
+
+export function tokenToPatternParts(token: CqlTokenData) {
+	const predicate = groupToPredicate(token.rootAttributeGroup);
+	const { beginOfSentence, endOfSentence, minRepeats, maxRepeats, optional } = token.properties;
+	const hasRepeat = optional || minRepeats !== 1 || maxRepeats !== 1;
+	if (!predicate && !hasRepeat && !beginOfSentence && !endOfSentence) return [];
+
+	const body = predicate ?? anyToken();
+	const repeated = hasRepeat ? repeat({ child: body, minRepeats, maxRepeats, optional }) : body;
+	return [beginOfSentence ? xmlTag('s') : null, repeated, endOfSentence ? xmlTag('s', true) : null];
+}
+
+export function queryBuilderStateToPattern(state: CqlQueryBuilderData) {
+	return sequence(state.tokens.flatMap(tokenToPatternParts));
+}
 
 export function getQueryBuilderStateFromParsedQuery(queries: CqlParseResult[]): {
 	query: CqlQueryBuilderData;
@@ -200,14 +177,17 @@ export function getQueryBuilderStateFromParsedQuery(queries: CqlParseResult[]): 
 		let nextId = 0;
 		const generateId = () => `generated_${nextId++}`;
 
-		const tokens = parsedQuery.tokens || [];
+		const tokens = parsedQuery.targetVersion && parsedQuery.query === '_' ? [] : parsedQuery.tokens || [];
 		const parsedTokens = tokens.map(token => {
+			// Display the standalone ? quantifier using the Optional checkbox.
+			const optional = token.repeats?.min === 0 && token.repeats.max === 1;
+			const { min, max } = optional || !token.repeats ? { min: 1, max: 1 } : token.repeats;
 			const tokenData: CqlTokenData = {
 				id: generateId(),
 				properties: {
-					optional: token.optional || false,
-					minRepeats: token.repeats?.min ?? 1,
-					maxRepeats: token.repeats?.max ?? 1,
+					optional: optional || token.optional,
+					minRepeats: min,
+					maxRepeats: max,
 					beginOfSentence: !!token.leadingXmlTag && token.leadingXmlTag.name === 's',
 					endOfSentence: !!token.trailingXmlTag && token.trailingXmlTag.name === 's',
 				},
@@ -221,7 +201,7 @@ export function getQueryBuilderStateFromParsedQuery(queries: CqlParseResult[]): 
 			// Parse the token expression into the root attribute group
 			if (token.expression) {
 				const expr = parseExpression(token.expression, generateId);
-				if ('operator' in expr) {
+				if ('entries' in expr) {
 					tokenData.rootAttributeGroup = expr;
 				} else {
 					// If the expression is a single attribute, wrap it in a group for consistency
@@ -245,7 +225,7 @@ export function getQueryBuilderStateFromParsedQuery(queries: CqlParseResult[]): 
 			const firstGroupWithOperator = new Map<string, CqlAttributeGroupData>();
 			const ourEntries = [] as CqlGroupEntry[];
 			for (const entry of expression.clauses.map(c => parseExpression(c, generateId))) {
-				if (!('operator' in entry)) {
+				if (!('entries' in entry)) {
 					ourEntries.push(entry);
 					continue;
 				}
@@ -280,18 +260,20 @@ export function getQueryBuilderStateFromParsedQuery(queries: CqlParseResult[]): 
 				value = value.substring(4);
 			}
 
-			// decode starts-with / ends-with from value regex
+			// Only use a comparator when every alternative has the same wildcard.
 			let comparator: CqlAnnotationValueComparator = '=';
-			if (operator === '=' && value.startsWith('.*')) {
+			let values = splitAlternatives(value);
+			const hasEmptyAlternative = values.some(part => part === '');
+			if (hasEmptyAlternative) values = [value];
+			if (operator === '=' && !hasEmptyAlternative && values.every(part => part.length > 2 && part.startsWith('.*'))) {
 				comparator = 'endsWith';
-			} else if (operator === '=' && value.endsWith('.*')) {
+				values = values.map(part => part.slice(2));
+			} else if (operator === '=' && !hasEmptyAlternative && values.every(part => part.length > 2 && /(^|[^\\])(\\\\)*\.\*$/.test(part))) {
 				comparator = 'startsWith';
+				values = values.map(part => part.slice(0, -2));
 			} else {
 				comparator = operator;
 			}
-
-			// Split values on pipe character for multi-value attributes
-			const values = value.split('|');
 
 			const attributeData: CqlAttributeData = {
 				id: generateId(),

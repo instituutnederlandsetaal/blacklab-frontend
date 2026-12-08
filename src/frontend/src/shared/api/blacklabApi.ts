@@ -207,7 +207,7 @@ export const createBlackLabApi = async (settings: Omit<BlackLabApiSettings, 'map
 
 		getFormatContent: (id: string, requestParameters?: AxiosRequestConfig) => endpoint.getCancelable<BLFormatContent>(paths.formatContent(id), undefined, requestParameters),
 
-		getFormatXslt: (id: string, requestParameters?: AxiosRequestConfig) => endpoint.getCancelable<string>(paths.formatXslt(id), undefined, requestParameters),
+		getFormatXslt: (id: string, requestParameters?: AxiosRequestConfig) => endpoint.getCancelable<string>(paths.formatXslt(id), { outputformat: 'xml' }, requestParameters),
 
 		postShares: (id: string, users: BLShareInfo, requestParameters?: AxiosRequestConfig) =>
 			endpoint.postCancelable<BLResponse>(
