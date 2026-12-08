@@ -1,16 +1,13 @@
 import { stripIndent } from 'common-tags';
 import { shallowRef } from 'vue';
 
-import { searchFormIds } from '@/customization-api/shared/form/ids';
 import type { FormRuntime } from '@/features/form';
-import { FORM_SELECTOR_QUERY_KEY } from '@/features/form/model/persistence/query';
 import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
 import { defaults } from '@/pages/search/model/results/results-state';
 import { summarizeSubmittedSearch } from '@/pages/search/model/search-summary';
 import type { Corpus } from '@/types/apptypes';
 
 import { debugLog } from '@/shared/debug/debug';
-import { queryString } from '@/shared/url/parameters';
 import { readSearchQuery, readSearchLink } from '@/shared/url/search';
 import { stableStringify } from '@/shared/utils/stable-stringify';
 import createAppInjection from '@/shared/vue/injection';
@@ -33,22 +30,10 @@ type LocalStorageState = {
 	history: HistoryEntryInput[];
 };
 
-function exportView(query: Record<string, unknown>, viewedResults: string | null) {
-	const formId = queryString(query, FORM_SELECTOR_QUERY_KEY);
-	const exportResults = (['corpora', 'frequency', 'ngram'] as const).find(mode => searchFormIds.exploreForm(mode) === formId) ?? viewedResults;
-	try {
-		const ui = JSON.parse(queryString(query, 'interface') ?? 'null');
-		if (!formId && ui?.form === 'explore' && typeof ui.exploreMode === 'string') return ui.exploreMode as string;
-	} catch {
-		/* Older links may contain malformed interface state. */
-	}
-	return exportResults;
-}
-
 function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntryInput, runtime?: FormRuntime | null): FullHistoryEntry | null {
 	const link = readSearchLink(url, window.location.origin);
 	if (!link) return null;
-	const { submitted, view } = readSearchQuery(link.query, defaults.pageSize);
+	const { submitted, view, exploreMode } = readSearchQuery(link.query, defaults.pageSize);
 	const { params, form } = submitted;
 	const { groupBy } = view;
 	const summary = summarizeSubmittedSearch(submitted, runtime && restoreSubmittedForm(runtime, submitted).submittedResult);
@@ -60,7 +45,7 @@ function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntr
 		groupBy,
 		collocation: !!params.colltype,
 		hasGapValues: !!params.pattgapdata,
-		exportResults: exportView(link.query, link.results),
+		exportResults: exploreMode ?? link.results,
 		identity: stableStringify({ params, form, groupBy: [...groupBy].sort() }),
 		displayValues: { pattern: displayValues?.pattern || summary.pattern || '-', filters: displayValues?.filters || summary.filter || '-' },
 	});

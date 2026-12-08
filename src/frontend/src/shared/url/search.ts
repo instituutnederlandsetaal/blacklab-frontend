@@ -34,7 +34,7 @@ function integer(value: number | null, minimum = 0) {
 	return value !== null && Number.isSafeInteger(value) && value >= minimum ? value : null;
 }
 
-function readDisplayState(value: string | null): unknown {
+function readJson(value: string | null): unknown {
 	try {
 		return value && JSON.parse(value);
 	} catch {
@@ -43,19 +43,13 @@ function readDisplayState(value: string | null): unknown {
 }
 
 /** Translate the v4 Simple single-word and Explore Frequency links to the standard form's persisted fields. */
-function readV4Form(value: string, params: SubmittedQuery, groupBy: string[]): LocationQuery {
-	let ui;
-	try {
-		ui = JSON.parse(value);
-	} catch {
-		return {};
-	}
+function readV4Form(ui: Record<string, unknown>, params: SubmittedQuery, groupBy: string[]): LocationQuery {
 	if (!params.patt || params.pattgapdata || params.colltype) return {};
-	if (ui?.form === 'search' && ui.patternMode === 'simple') {
+	if (ui.form === 'search' && ui.patternMode === 'simple') {
 		const match = /^\[([\w-]+)="([\p{L}\p{M}\p{N}_-]+)"\]$/u.exec(params.patt);
 		if (match && !formQueryCodec.isReserved(match[1])) return { [FORM_SELECTOR_QUERY_KEY]: searchFormIds.searchForm('simple'), [formQueryCodec.key(match[1])]: match[2] };
 	}
-	if (ui?.form === 'explore' && ui.exploreMode === 'frequency' && params.patt === '[]' && groupBy.length === 1) {
+	if (ui.form === 'explore' && ui.exploreMode === 'frequency' && params.patt === '[]' && groupBy.length === 1) {
 		const annotation = /^hit:([\w-]+)(?::s)?$/.exec(groupBy[0])?.[1] ?? /^context:([\w-]+):s:H$/.exec(groupBy[0])?.[1];
 		if (annotation) return { [FORM_SELECTOR_QUERY_KEY]: searchFormIds.exploreForm('frequency'), [formQueryCodec.key('explore-frequency-annotation')]: annotation };
 	}
@@ -117,7 +111,7 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 		collocationScorer: collocations && scorer ? scorer : 'coll-dice',
 		sort: sort ?? (collocations && !viewGroup ? 'score' : null),
 		groupDisplayMode: groupDisplayModes.find(mode => mode === displayMode) ?? null,
-		customState: readDisplayState(take('resultViewCustomState')),
+		customState: readJson(take('resultViewCustomState')),
 		first: validRange ? first : 0,
 		number: validRange ? size : pageSize,
 	};
@@ -129,7 +123,8 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 		sampleSize: count ?? (percentage !== null && percentage >= 0 && percentage <= 100 ? percentage : null),
 		sampleSeed: integer(takeNumber('sampleseed'), Number.MIN_SAFE_INTEGER),
 	};
-	const legacy = take('interface');
+	const legacy = readJson(take('interface'));
+	const ui = legacy && typeof legacy === 'object' ? (legacy as Record<string, unknown>) : null;
 	let form: LocationQuery = {};
 	for (const [key, value] of Object.entries(extras)) {
 		if (key.startsWith(FORM_QUERY_PREFIX) && value !== undefined) {
@@ -137,8 +132,11 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 			delete extras[key];
 		}
 	}
-	if (legacy && !Object.keys(form).length) form = readV4Form(legacy, params, groupBy);
-	return { submitted: { params, form }, view, global, extras };
+	if (ui && !Object.keys(form).length) form = readV4Form(ui, params, groupBy);
+	const formId = queryString(form, FORM_SELECTOR_QUERY_KEY);
+	const legacyMode = ui?.form === 'explore' && typeof ui.exploreMode === 'string' ? ui.exploreMode : undefined;
+	const exploreMode = formId ? (['corpora', 'frequency', 'ngram'] as const).find(mode => formId === searchFormIds.exploreForm(mode)) : legacyMode;
+	return { submitted: { params, form }, view, global, extras, exploreMode };
 }
 
 export function writeSearchQuery({
