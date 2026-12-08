@@ -4,10 +4,9 @@ import { beforeEach, afterEach, expect, test } from 'vitest';
 
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
+import { readSearchQuery } from '@/pages/search/url/search-query';
 
 import { createSearchFormFixture, type SearchFormFixture } from '../form/search-form-fixture';
-
-import { readSearchQuery } from '@/shared/url/search';
 
 let fixture: SearchFormFixture;
 beforeEach(() => {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { LocationQuery } from 'vue-router';
 
-import { readSearchQuery } from '@/shared/url/search';
+import { readSearchQuery } from '@/pages/search/url/search-query';
 
 function readSubmittedSearch(query: Partial<LocationQuery>) {
 	return readSearchQuery(query, 20).submitted;

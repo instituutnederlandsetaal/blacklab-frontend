@@ -9,7 +9,7 @@ import type { SubmittedQuery, SubmittedSearch } from '@/pages/search/model/submi
 import { isBLCollocationType } from '@/types/blacklabtypes';
 import { groupDisplayModes } from '@/types/group-display-mode';
 
-import { queryString, queryNumber } from './parameters';
+import { queryString, queryNumber } from '@/shared/url/parameters';
 
 /** A saved search can come from another deployment. Replay the search on this router's base. */
 export function readSearchLink(href: string, origin: string) {

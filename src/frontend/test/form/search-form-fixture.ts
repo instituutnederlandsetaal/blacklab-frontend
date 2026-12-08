@@ -11,10 +11,10 @@ import { createCorpusValue } from '@/features/corpus/corpus-context';
 import type { FormRuntime } from '@/features/form';
 import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
 import { createSearchFormSystem } from '@/pages/search/model/form/search-form-system';
+import { readSearchQuery } from '@/pages/search/url/search-query';
 import type { Corpus, NormalizedAnnotation, NormalizedMetadataField } from '@/types/apptypes';
 
 import debug from '@/shared/debug/debug';
-import { readSearchQuery } from '@/shared/url/search';
 
 export function annotation(id: string, overrides: Partial<NormalizedAnnotation> = {}): NormalizedAnnotation {
 	return {

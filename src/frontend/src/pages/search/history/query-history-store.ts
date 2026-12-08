@@ -5,10 +5,10 @@ import type { FormRuntime } from '@/features/form';
 import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
 import { defaults } from '@/pages/search/model/results/results-state';
 import { summarizeSubmittedSearch } from '@/pages/search/model/search-summary';
+import { readSearchQuery, readSearchLink } from '@/pages/search/url/search-query';
 import type { Corpus } from '@/types/apptypes';
 
 import { debugLog } from '@/shared/debug/debug';
-import { readSearchQuery, readSearchLink } from '@/shared/url/search';
 import { stableStringify } from '@/shared/utils/stable-stringify';
 import createAppInjection from '@/shared/vue/injection';
 
