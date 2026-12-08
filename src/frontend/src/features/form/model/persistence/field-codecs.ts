@@ -1,6 +1,6 @@
 import type { RangeFieldState } from '@/features/form/fields/generic/range-field';
-import { array, bool, object, scalar } from '@/features/form/model/controllers/persistence-codec';
 
+import { array, bool, object, scalar } from '@/shared/persistence-codec';
 import { findOption } from '@/shared/utils/options';
 
 export const textPersistenceCodec = object({

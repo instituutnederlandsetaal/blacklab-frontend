@@ -3,7 +3,6 @@ import type { CollocationFieldDefinition, CollocationFieldState, CollocationPatt
 import { createCollocationSimpleFieldNode } from '@/features/form/fields/collocation-field';
 import type { QueryBuilderFieldState } from '@/features/form/fields/query-builder-field';
 import { combineCqlPatterns, compileCql } from '@/features/form/model/compile/query-artifact';
-import { bool, number, object, PersistenceCodec, scalar } from '@/features/form/model/controllers/persistence-codec';
 import { queryBuilderPersistenceCodec } from '@/features/form/model/controllers/query-builder-controller';
 import {
 	defineFieldController,
@@ -17,6 +16,7 @@ import {
 } from '@/features/form/model/types/form-controllers';
 import { isCqlPatternNode, rawCql, summary, type CqlPatternNode } from '@/features/form/model/types/form-query-ir';
 
+import { bool, number, object, PersistenceCodec, scalar } from '@/shared/persistence-codec';
 import { findOption, optionLabel } from '@/shared/utils/options';
 
 /** @public */

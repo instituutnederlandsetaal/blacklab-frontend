@@ -1,7 +1,8 @@
 import type { RawCqlQueryFieldDefinition } from '@/features/form/fields/raw-cql-field';
-import { scalar } from '@/features/form/model/controllers/persistence-codec';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 import { rawCql } from '@/features/form/model/types/form-query-ir';
+
+import { scalar } from '@/shared/persistence-codec';
 
 export const expertQueryController = defineFieldController<'raw-cql-query', RawCqlQueryFieldDefinition>({
 	kind: 'raw-cql-query',

@@ -5,7 +5,7 @@ export * from './model/controllers';
 export * from './model/builder/form-shape-builder';
 export * from './model/form-runtime';
 export * from './model/form-node';
-export * from './model/persistence';
+export * from './model/persistence/restore';
 export * from './model/form-runtime-injection';
 export * from './model/form-state';
 export * from './model/targets';

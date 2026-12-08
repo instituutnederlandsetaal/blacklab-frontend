@@ -3,7 +3,7 @@ import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { combineCqlPatterns } from '@/features/form/model/compile/query-artifact';
 import type { NewFormState } from '@/features/form/model/form-state';
 import { isContainerNode } from '@/features/form/model/form-utils';
-import { FORM_QUERY_PREFIX, resolvePersistenceSchema, SCOPED_FORM_KEYS } from '@/features/form/model/persistence/schema';
+import { FORM_QUERY_KEYS, formQueryCodec, resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
 import { encodeFieldState, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import { isFormOutputName, isValidEmission, type Emit, type FormEmission, type FormIssue, type FormOutputName, type ResultPreset, type SummaryEntry } from '@/features/form/model/types/form-output';
 import { booleanNode, type CqlPatternNode, type LuceneNode } from '@/features/form/model/types/form-query-ir';
@@ -59,7 +59,7 @@ function persistField(context: GatherContext, field: FormFieldNode, state: unkno
 	if (!persistence || !key) return;
 	try {
 		const value = encodeFieldState(field, state, context.runtime);
-		if (value != null) persistence.encoded[`${FORM_QUERY_PREFIX}${key}`] = value;
+		if (value != null) persistence.encoded[formQueryCodec.key(key)] = value;
 	} catch (error) {
 		reportIssue(context, 'error', `Could not persist '${key}' for controller '${field.id}': ${error instanceof Error ? error.message : String(error)}`);
 	}
@@ -143,13 +143,13 @@ function gather(runtime: FormRuntimeContext, formState?: NewFormState): GatherCo
 }
 
 export function collectFormValues(node: FormBoundaryNode, formState: NewFormState, runtime: FormRuntimeContext, schema = resolvePersistenceSchema(node, runtime)) {
-	const encoded: ScopedFormQuery = { [`${FORM_QUERY_PREFIX}${SCOPED_FORM_KEYS.formSelector}`]: node.id };
+	const encoded: ScopedFormQuery = { [formQueryCodec.key(FORM_QUERY_KEYS.formSelector)]: node.id };
 	const tabs = new Set<string>();
 	const context = gather(runtime, formState);
 	context.values.issues.push(...schema.issues);
 	context.submission = { encoded, keys: schema.keys, tabs };
 	visitNode(node, context, emission => context.values.emissions.push(emission));
-	if (tabs.size) encoded[`${FORM_QUERY_PREFIX}${SCOPED_FORM_KEYS.tabSelections}`] = [...tabs];
+	if (tabs.size) encoded[formQueryCodec.key(FORM_QUERY_KEYS.tabSelections)] = [...tabs];
 	const { resultPreset } = context.submission;
 	return { ...context.values, encoded, ...(resultPreset !== undefined ? { resultPreset } : {}) };
 }

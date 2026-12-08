@@ -3,13 +3,14 @@ import { getFieldPersistKey, type FormRuntimeContext } from '@/features/form/mod
 import type { FormIssue } from '@/features/form/model/types/form-output';
 import type { FormFieldNode, FormNode } from '@/features/form/model/types/form-shape';
 
-export const FORM_QUERY_PREFIX = 'f.';
-export const SCOPED_FORM_KEYS = {
+import { createScopedQueryCodec } from '@/shared/persistence-codec';
+
+export const FORM_QUERY_KEYS = {
 	formSelector: 'form',
 	tabSelections: 'tab',
 } as const;
 
-const RESERVED_KEYS: ReadonlySet<string> = new Set(Object.values(SCOPED_FORM_KEYS));
+export const formQueryCodec = createScopedQueryCodec({ prefix: 'f.', reservedKeys: Object.values(FORM_QUERY_KEYS) });
 
 export type PersistenceSchema = {
 	keys: ReadonlyMap<FormFieldNode, string>;
@@ -32,7 +33,7 @@ export function resolvePersistenceSchema(form: FormNode, context: FormRuntimeCon
 			issues.push({ severity: 'error', message: `Field '${field.id}' has an invalid form persistence key${typeof key === 'string' ? ` '${key}'` : ''}.` });
 			continue;
 		}
-		if (RESERVED_KEYS.has(key)) {
+		if (formQueryCodec.isReserved(key)) {
 			issues.push({ severity: 'error', message: `Field '${field.id}' uses reserved form persistence key '${key}'.` });
 			continue;
 		}

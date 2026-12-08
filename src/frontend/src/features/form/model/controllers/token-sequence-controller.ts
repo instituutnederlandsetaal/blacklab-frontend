@@ -11,9 +11,10 @@ import {
 	type TokenSequenceTokenState,
 } from '@/features/form/fields/token-sequence-field';
 import { combineCqlPatterns } from '@/features/form/model/compile/query-artifact';
-import { array, object, scalar } from '@/features/form/model/controllers/persistence-codec';
 import { defineFieldController, encodeFieldState, gatherOutput, restoreFieldState, type FieldControllerProps, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import { anyToken, isCqlPatternNode, sequence, summary } from '@/features/form/model/types/form-query-ir';
+
+import { array, object, scalar } from '@/shared/persistence-codec';
 
 type PersistedToken = { fieldId: string; payload: string };
 

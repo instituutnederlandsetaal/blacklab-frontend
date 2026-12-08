@@ -3,7 +3,7 @@ import { toValue } from 'vue';
 import { createDefaultRangeFieldState, type RangeFieldDefinition, type RangeFieldState } from '@/features/form/fields/generic/range-field';
 import { createDefaultSelectFieldState, type SelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { createDefaultTextFieldState, type TextFieldDefinition, type TextFieldState } from '@/features/form/fields/generic/text-field';
-import { rangePersistenceCodec, selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/controllers/shared-persistence-codecs';
+import { rangePersistenceCodec, selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/persistence/field-codecs';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 import { summary, within, withinAttribute, withinAttributeRange } from '@/features/form/model/types/form-query-ir';
 

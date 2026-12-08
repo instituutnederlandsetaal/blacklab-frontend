@@ -2,12 +2,13 @@ import { createMockTranslate } from '@test/mocks/i18n';
 import { defineComponent, h, toValue, type PropType } from 'vue';
 
 import { FormBuilder } from '@/features/form/model/builder/form-shape-builder';
-import { object, scalar } from '@/features/form/model/controllers/persistence-codec';
 import type { NamedFieldDefinition } from '@/features/form/model/field-component-props';
 import { FormRuntime } from '@/features/form/model/form-runtime';
 import { useFormSystemRuntime, useParentForm } from '@/features/form/model/form-runtime-injection';
 import { defineFieldController, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import { annotation } from '@/features/form/model/types/form-query-ir';
+
+import { object, scalar } from '@/shared/persistence-codec';
 
 export type TestTextFieldState = {
 	value: string;

@@ -4,13 +4,15 @@ import { DOMWrapper, mount } from '@vue/test-utils';
 import { describe, expect, test } from 'vitest';
 import { defineComponent, h, nextTick, type PropType } from 'vue';
 
-import { createFormFieldNode, defineFieldController, FormRuntime, FormSystem, object, restoreFieldState, scalar, type NamedFieldDefinition } from '@/features/form';
+import { createFormFieldNode, defineFieldController, FormRuntime, FormSystem, restoreFieldState, type NamedFieldDefinition } from '@/features/form';
 import { createDefaultTextFieldState, type TextFieldDefinition, type TextFieldState } from '@/features/form/fields/generic/text-field';
 import type { TokenSequenceCreateField, TokenSequenceFieldConfig, TokenSequenceFieldState } from '@/features/form/fields/token-sequence-field';
 import { tokenSequenceController } from '@/features/form/model/controllers/token-sequence-controller';
 import { annotation, filter } from '@/features/form/model/types/form-query-ir';
 
 import { createTestBuilder } from './helpers';
+
+import { object, scalar } from '@/shared/persistence-codec';
 
 import NumberField from '@/features/form/fields/generic/NumberField.vue';
 import SelectField from '@/features/form/fields/generic/SelectField.vue';

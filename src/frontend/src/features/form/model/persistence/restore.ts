@@ -5,7 +5,7 @@ import { compileFormWithOverrides } from '@/features/form/model/compile/form';
 import { expertQueryController, parallelController, restoreCanonicalPatternInParallelField } from '@/features/form/model/controllers';
 import { createDefaultFormState, type NewFormState } from '@/features/form/model/form-state';
 import { findPathToNode, isContainerNode, walkFormNodes } from '@/features/form/model/form-utils';
-import { FORM_QUERY_PREFIX, resolvePersistenceSchema, SCOPED_FORM_KEYS } from '@/features/form/model/persistence/schema';
+import { FORM_QUERY_KEYS, formQueryCodec, resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
 import { restoreFieldState } from '@/features/form/model/types/form-controllers';
 import type { FormIssue } from '@/features/form/model/types/form-output';
 import type { CompiledFormResult } from '@/features/form/model/types/form-result';
@@ -75,19 +75,9 @@ function restoreTabSelections(definition: FormBuilder, tabs: string[] | undefine
 }
 
 export function restoreForm(definition: FormBuilder, query: Record<string, unknown>, overrideOptions: FormOverrides = {}): RestoredForm {
-	const fields = new Map<string, string[]>();
-	for (const [key, value] of Object.entries(query)) {
-		if (!key.startsWith(FORM_QUERY_PREFIX) || key.length === FORM_QUERY_PREFIX.length) continue;
-		const values = Array.isArray(value) ? value : [value];
-		fields.set(
-			key.slice(FORM_QUERY_PREFIX.length),
-			values.filter((v): v is string => typeof v === 'string'),
-		);
-	}
-	const selector = fields.get(SCOPED_FORM_KEYS.formSelector);
-	const tabs = fields.get(SCOPED_FORM_KEYS.tabSelections);
-	fields.delete(SCOPED_FORM_KEYS.formSelector);
-	fields.delete(SCOPED_FORM_KEYS.tabSelections);
+	const { fields, metadata } = formQueryCodec.read(query);
+	const selector = metadata.get(FORM_QUERY_KEYS.formSelector);
+	const tabs = metadata.get(FORM_QUERY_KEYS.tabSelections);
 
 	const requestedId = selector?.[0];
 	const form = definition.getForm(requestedId ?? '') ?? definition.formsList[0];

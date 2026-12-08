@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
 import {
-	array,
 	compileFormNode,
 	createCollocationTarget,
 	createDefaultFormState,
@@ -9,16 +8,16 @@ import {
 	expertQueryController,
 	filterTextController,
 	hitsSearchTarget,
-	object,
 	parallelController,
 	restoreForm,
-	scalar,
 	type FieldController,
 } from '@/features/form';
 import { type FormOverrides } from '@/features/form/model/types/blacklab-params';
 import { filter } from '@/features/form/model/types/form-query-ir';
 
 import { TestTextField, createTestBuilder, createTestContext, testTextController, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
+
+import { array, object, scalar } from '@/shared/persistence-codec';
 
 import TextField from '@/features/form/fields/generic/TextField.vue';
 import ParallelField from '@/features/form/fields/ParallelField.vue';

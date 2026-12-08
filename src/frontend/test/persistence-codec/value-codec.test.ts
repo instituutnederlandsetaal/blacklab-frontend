@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { array, bool, object, record, scalar } from '@/features/form/model/controllers/persistence-codec';
+import { array, bool, object, record, scalar } from '@/shared/persistence-codec';
 
 describe('persistence codec primitives', () => {
 	test('object codecs omit defaults and round-trip escaped record values', () => {

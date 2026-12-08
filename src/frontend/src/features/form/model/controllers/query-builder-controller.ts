@@ -4,9 +4,9 @@ import { createDefaultCqlQueryBuilderData, isCqlAttributeData, queryBuilderState
 import type { CqlAttributeData, CqlAttributeGroupData, CqlGroupEntry } from '@/features/cql-query-builder/model';
 import type { QueryBuilderFieldConfig, QueryBuilderFieldDefinition, QueryBuilderFieldState } from '@/features/form/fields/query-builder-field';
 import { compileCql } from '@/features/form/model/compile/query-artifact';
-import { array, bool, lazy, number, object, PersistenceCodec, scalar, variant } from '@/features/form/model/controllers/persistence-codec';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 
+import { array, bool, lazy, number, object, PersistenceCodec, scalar, variant } from '@/shared/persistence-codec';
 import { findOption } from '@/shared/utils/options';
 
 function findUnavailableAnnotation(group: CqlAttributeGroupData, config: QueryBuilderFieldConfig): string | null {

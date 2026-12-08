@@ -1,9 +1,9 @@
-import type { PersistenceCodec } from '@/features/form/model/controllers/persistence-codec';
 import type { AnyFieldDefinition, FieldNodeProps, FieldState } from '@/features/form/model/field-component-props';
 import type { Emit, FormOutputName, FormOutputValues, ResultPreset, SummaryInput } from '@/features/form/model/types/form-output';
 import type { BaseFieldNode, FormFieldNode } from '@/features/form/model/types/form-shape';
 
 import type { Translate } from '@/shared/i18n/types';
+import type { PersistenceCodec } from '@/shared/persistence-codec';
 
 type FormRuntimeCorpus = {
 	readonly indexId?: string;

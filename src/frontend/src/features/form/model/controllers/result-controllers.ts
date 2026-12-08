@@ -1,8 +1,9 @@
 import type { SingleSelectFieldDefinition } from '@/features/form/fields/generic/select-field';
-import { scalar } from '@/features/form/model/controllers/persistence-codec';
 import { defineFieldController, type FieldControllerFor } from '@/features/form/model/types/form-controllers';
 import type { FormOutputName } from '@/features/form/model/types/form-output';
 import { groupDisplayModes } from '@/types/group-display-mode';
+
+import { scalar } from '@/shared/persistence-codec';
 
 export type ResultControllerConfig = {
 	defaultValue?: string | null;
