@@ -58,6 +58,8 @@ Missing URL counts use the preference at hydration time. The preference is never
 
 Only the mounted page publishes edits. A result change can update the address while a user types in the form. A Back, Forward or saved-search navigation restores the submitted draft and resets inactive views. `shared/url/article.ts` constructs the article links used by result rows and reads them in the article page.
 
-The search feature records a history entry after the binding publishes a result URL. Opening a saved search restores its draft even if its URL is already current. Importing a link adds it to history and leaves the active search alone. The history store decodes each entry once and uses its submitted search and grouping for deduplication. On import it uses the form runtime to reconstruct the display summary.
+For v4 links, explicit `f.*` fields take precedence over the old `interface` hint. A single-word Simple search and a Frequency list with a supported annotation can reopen in their original forms. Other raw patterns can open in the Expert field. The examples in `test/url/v4-search.test.ts` exercise editing and resubmitting those drafts.
+
+The search feature records a history entry after Vue Router accepts a result URL. Opening a saved search restores its draft even if its URL is already current. Importing a link adds it to history and leaves the active search alone. The history store decodes each entry once and uses its submitted search and grouping for deduplication. On import it uses the form runtime to reconstruct the display summary.
 
 The browser smoke suite exercises submissions, reloads, Back/Forward, saved searches, ordinary and custom pagination, preference persistence, tab selection, and collocations against BlackLab. Unit tests cover range invariants, URL normalization, snapshot isolation, and asynchronous restoration/navigation races.
