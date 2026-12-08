@@ -8,7 +8,7 @@ import { createInitialLoading } from '@/app/entrypoint/initial-loading';
 import { isInitialPageReady } from '@/app/entrypoint/initial-readiness';
 
 import { ApiError } from '@/shared/api/lib/api-types';
-import { Loadable, type Loadable as LoadableType } from '@/shared/utils/loadable/loadable-core';
+import { Loadable, type Loadable as LoadableType } from '@/shared/loadable/core';
 
 const Page = defineComponent({
 	setup: () => () => h('div', 'Page'),

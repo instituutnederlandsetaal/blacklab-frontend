@@ -14,7 +14,7 @@ import type { Corpus } from '@/types/apptypes';
 import { type BLDocInfo, type BLHitInDoc, type BLHitResults, type BLDocument } from '@/types/blacklabtypes';
 
 import { ApiError, CancelableRequest } from '@/shared/api/lib/api-types';
-import { LoadableState } from '@/shared/utils/loadable/loadable-core';
+import { LoadableState } from '@/shared/loadable/core';
 
 const ids = {
 	MOCK_DOC_ID: 'test',

@@ -14,7 +14,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watchEffect } from 'vue';
 
-import { Loadable } from '@/shared/utils/loadable/loadable-core';
+import { Loadable } from '@/shared/loadable/core';
 
 import Spinner from './Spinner.vue';
 

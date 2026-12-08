@@ -121,7 +121,7 @@ import { snippetParts } from './table-layout';
 
 import { useBlackLabApi } from '@/shared/api';
 import { debugLog } from '@/shared/debug/debug';
-import { useRequestResource } from '@/shared/utils/loadable/loadable-request-resource';
+import { useRequestResource } from '@/shared/loadable/request-resource';
 
 import DepTree from '@/pages/search/results/table/DepTree.vue';
 import HitContext from '@/pages/search/results/table/HitContext.vue';

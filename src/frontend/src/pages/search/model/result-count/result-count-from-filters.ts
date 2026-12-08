@@ -6,8 +6,8 @@ import type { NormalizedIndex } from '@/types/apptypes';
 import { getCorpusTotals, getTotals } from './result-count-helpers';
 
 import type { BlackLabApi } from '@/shared/api/lib/api-types';
-import { Loadable } from '@/shared/utils/loadable/loadable-core';
-import { useRequestResource } from '@/shared/utils/loadable/loadable-request-resource';
+import { Loadable } from '@/shared/loadable/core';
+import { useRequestResource } from '@/shared/loadable/request-resource';
 
 export type SubcorpusInput = {
 	index: NormalizedIndex;

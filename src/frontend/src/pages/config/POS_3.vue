@@ -57,8 +57,8 @@ import { serializeExclusionClause } from './pos-exclusions';
 
 import { useBlackLabApi } from '@/shared/api/index.ts';
 import { getMatchingHits } from '@/shared/blacklab-helpers/normalize/result-helpers.ts';
+import { useRequestResource, type RequestRun } from '@/shared/loadable/request-resource.ts';
 import { mapReduce } from '@/shared/utils/array-utils.ts';
-import { useRequestResource, type RequestRun } from '@/shared/utils/loadable/loadable-request-resource.ts';
 
 import type { StepState } from './POS.vue';
 

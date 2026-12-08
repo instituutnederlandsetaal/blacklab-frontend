@@ -1,4 +1,4 @@
-import { isLoadable, isLoaded, Loadable } from './loadable-core';
+import { isLoadable, isLoaded, Loadable } from './core';
 
 type Shape = readonly unknown[] | Record<string, unknown>;
 type LoadedValues<T extends Shape> = { [K in keyof T]: T[K] extends Loadable<infer V> ? V : T[K] };

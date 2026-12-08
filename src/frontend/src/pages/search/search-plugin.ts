@@ -19,7 +19,7 @@ import type { Corpus, Tagset } from '@/types/apptypes';
 
 import type { BlackLabApi } from '@/shared/api/lib/api-types';
 import type { Translate } from '@/shared/i18n';
-import type { RetryableLoadable } from '@/shared/utils/loadable/loadable-reactive';
+import type { RetryableLoadable } from '@/shared/loadable/reactive';
 
 type SearchPluginDependencies = {
 	customizationsReady: MaybeRefOrGetter<boolean>;

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { computed, onScopeDispose, shallowReadonly, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
 
-import { Loadable, type Empty, type Loaded, type LoadingError } from './loadable-core';
+import { Loadable, type Empty, type Loaded, type LoadingError } from './core';
 
 import { ApiError } from '@/shared/api/lib/api-types';
 

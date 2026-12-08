@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { ApiError } from '@/shared/api/lib/api-types';
-import { combine } from '@/shared/utils/loadable/loadable-combine';
-import { isLoadable, isError, isLoading, isEmpty, Loadable, LoadableState } from '@/shared/utils/loadable/loadable-core';
+import { combine } from '@/shared/loadable/combine';
+import { isLoadable, isError, isLoading, isEmpty, Loadable, LoadableState } from '@/shared/loadable/core';
 
 const apiError: ApiError = new ApiError('', '', '', 0);
 const loading = Loadable.Loading<number>();

@@ -20,7 +20,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
 
-import { useRequestResource, type RequestLike } from '@/shared/utils/loadable/loadable-request-resource';
+import { useRequestResource, type RequestLike } from '@/shared/loadable/request-resource';
 import type { Option } from '@/shared/utils/options';
 import { tokenizeString } from '@/shared/utils/string-utils';
 

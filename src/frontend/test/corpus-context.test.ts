@@ -6,7 +6,7 @@ import { createCorpusContext } from '@/features/corpus/corpus-context';
 import type { CFPageConfig, NormalizedIndex } from '@/types/apptypes';
 
 import { CancelableRequest } from '@/shared/api/lib/api-types';
-import { LoadableState } from '@/shared/utils/loadable/loadable-core';
+import { LoadableState } from '@/shared/loadable/core';
 
 function createDeferredRequest<T>() {
 	let resolve!: (value: T) => void;

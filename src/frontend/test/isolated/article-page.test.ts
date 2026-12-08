@@ -12,7 +12,7 @@ import * as ArticleStore from '@/app/legacy-stores/article-configuration-store';
 import type { CFPageConfig, Corpus } from '@/types/apptypes';
 
 import { ApiError } from '@/shared/api/lib/api-types';
-import { Loadable } from '@/shared/utils/loadable/loadable-core';
+import { Loadable } from '@/shared/loadable/core';
 
 import ArticlePage from '@/pages/article/ArticlePage.vue';
 

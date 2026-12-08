@@ -204,7 +204,7 @@ import { getMetadataSubset, getAnnotationSubset } from '@/shared/blacklab-helper
 import { spanFilterId } from '@/shared/blacklab-helpers/span-filters-helper';
 import debug from '@/shared/debug/debug';
 import { useI18n } from '@/shared/i18n';
-import { useRequestResource } from '@/shared/utils/loadable/loadable-request-resource';
+import { useRequestResource } from '@/shared/loadable/request-resource';
 import { findOption, optionText, type OptGroup, type Option, type Options } from '@/shared/utils/options';
 import { stableStringify } from '@/shared/utils/stable-stringify';
 

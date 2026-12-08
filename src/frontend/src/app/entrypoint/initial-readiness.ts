@@ -1,4 +1,4 @@
-import type { Loadable } from '@/shared/utils/loadable/loadable-core';
+import type { Loadable } from '@/shared/loadable/core';
 
 type InitialRoute = { name: string | symbol | null | undefined; matched: readonly unknown[]; params: { corpus?: unknown } };
 

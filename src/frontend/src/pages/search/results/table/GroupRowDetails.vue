@@ -56,7 +56,7 @@ import type { BLDocResults, BLHitResults, BLSearchParameters } from '@/types/bla
 
 import { useBlackLabApi } from '@/shared/api';
 import { ApiError } from '@/shared/api/lib/api-types';
-import { useRequestResource } from '@/shared/utils/loadable/loadable-request-resource';
+import { useRequestResource } from '@/shared/loadable/request-resource';
 
 import GenericTable from '@/pages/search/results/table/GenericTable.vue';
 import Spinner from '@/shared/ui/Spinner.vue';

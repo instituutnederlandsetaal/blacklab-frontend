@@ -4,10 +4,10 @@ import { normalizeTagset } from '@/features/corpus/normalize-tagset';
 import type { CFPageConfig, Corpus, NormalizedAnnotatedFieldParallel, NormalizedIndex, Tagset } from '@/types/apptypes';
 
 import type { BlackLabApi, FrontendApi } from '@/shared/api/lib/api-types';
+import type { Loadable } from '@/shared/loadable/core';
+import { loadableReactiveFromSnapshot, type RetryableLoadable } from '@/shared/loadable/reactive';
+import { useRequestResource } from '@/shared/loadable/request-resource';
 import { mapReduce } from '@/shared/utils/array-utils';
-import type { Loadable } from '@/shared/utils/loadable/loadable-core';
-import { loadableReactiveFromSnapshot, type RetryableLoadable } from '@/shared/utils/loadable/loadable-reactive';
-import { useRequestResource } from '@/shared/utils/loadable/loadable-request-resource';
 import createAppInjection from '@/shared/vue/injection';
 
 type CorpusContext = {

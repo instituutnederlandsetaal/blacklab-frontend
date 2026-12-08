@@ -1,6 +1,6 @@
 import { shallowReactive, type Ref } from 'vue';
 
-import { loadableMethods, type Loadable } from './loadable-core';
+import { loadableMethods, type Loadable } from './core';
 
 export type RetryableLoadable<T> = Loadable<T> & { retry: () => void };
 

@@ -10,8 +10,8 @@ import { defaultConfig, type CorpusContext } from '@/features/corpus/corpus-cont
 import type { Corpus } from '@/types/apptypes';
 
 import { ApiError } from '@/shared/api/lib/api-types';
-import { Loadable, type Loadable as LoadableType } from '@/shared/utils/loadable/loadable-core';
-import { loadableReactiveFromSnapshot } from '@/shared/utils/loadable/loadable-reactive';
+import { Loadable, type Loadable as LoadableType } from '@/shared/loadable/core';
+import { loadableReactiveFromSnapshot } from '@/shared/loadable/reactive';
 
 import CorpusRouteLayout from '@/pages/corpus/CorpusRouteLayout.vue';
 

@@ -7,9 +7,9 @@ import type { BLHitResults, BLSearchParameters } from '@/types/blacklabtypes';
 import { type BlackLabApi, type DocumentContentsParameters, type FrontendApi } from '@/shared/api/lib/api-types';
 import { getDocumentLength } from '@/shared/blacklab-helpers/corpus';
 import { getDocumentSnippet } from '@/shared/blacklab-helpers/document-snippet';
-import { combine } from '@/shared/utils/loadable/loadable-combine';
-import { Loadable } from '@/shared/utils/loadable/loadable-core';
-import { useRequestResource, type RequestLike, type RequestRun } from '@/shared/utils/loadable/loadable-request-resource';
+import { combine } from '@/shared/loadable/combine';
+import { Loadable } from '@/shared/loadable/core';
+import { useRequestResource, type RequestLike, type RequestRun } from '@/shared/loadable/request-resource';
 import { stableStringify } from '@/shared/utils/stable-stringify';
 
 export type Input = Partial<ArticleParameters> & {

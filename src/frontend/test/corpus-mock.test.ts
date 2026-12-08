@@ -9,8 +9,8 @@ import { defaultConfig, useCfPageConfig, useCorpus, useCorpusContextLoader, type
 import type { Corpus } from '@/types/apptypes';
 
 import { ApiError } from '@/shared/api/lib/api-types';
-import { Loadable, type Loadable as LoadableType } from '@/shared/utils/loadable/loadable-core';
-import { loadableReactiveFromSnapshot } from '@/shared/utils/loadable/loadable-reactive';
+import { Loadable, type Loadable as LoadableType } from '@/shared/loadable/core';
+import { loadableReactiveFromSnapshot } from '@/shared/loadable/reactive';
 
 test('mounted corpus clients keep loading state, configuration and retries independent', async () => {
 	const loaded = (id: string, bannerMessage: string): CorpusContext => ({

@@ -4,9 +4,9 @@ import { computed, toValue, type App, type MaybeRefOrGetter, type Ref } from 'vu
 import { defaultConfig, provideCorpus, provideCfPageConfig, provideCorpusContextLoader, type CorpusContext } from '@/features/corpus/corpus-context';
 import type { CFPageConfig, Corpus } from '@/types/apptypes';
 
-import { Loadable } from '@/shared/utils/loadable/loadable-core';
-import type { RetryableLoadable } from '@/shared/utils/loadable/loadable-reactive';
-import { loadableReactiveFromSnapshot } from '@/shared/utils/loadable/loadable-reactive';
+import { Loadable } from '@/shared/loadable/core';
+import type { RetryableLoadable } from '@/shared/loadable/reactive';
+import { loadableReactiveFromSnapshot } from '@/shared/loadable/reactive';
 
 export function createMockCorpusContext(
 	options: {

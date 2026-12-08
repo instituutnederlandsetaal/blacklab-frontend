@@ -6,7 +6,7 @@
 import { usePageBootstrap } from '@/app/router/page-bootstrap';
 
 import { useFrontendApi } from '@/shared/api';
-import { useRequestResource } from '@/shared/utils/loadable/loadable-request-resource';
+import { useRequestResource } from '@/shared/loadable/request-resource';
 
 import HtmlRenderer from '@/shared/ui/HtmlRenderer.vue';
 

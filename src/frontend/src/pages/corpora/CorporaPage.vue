@@ -73,7 +73,7 @@ import type { NormalizedBlacklabServer, NormalizedFormat, NormalizedIndexBase } 
 
 import { useBlackLabApi } from '@/shared/api/index.ts';
 import { ApiError, type CancelableRequest } from '@/shared/api/lib/api-types.ts';
-import { useRequestResource } from '@/shared/utils/loadable/loadable-request-resource';
+import { useRequestResource } from '@/shared/loadable/request-resource';
 
 import CorpusTable from './CorpusTable.vue';
 import FormatsTable from './FormatsTable.vue';

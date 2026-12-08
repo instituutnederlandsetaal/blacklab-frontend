@@ -20,7 +20,7 @@
 import { useLayout } from '@/app/shell/layout';
 
 import { useBlackLabApi } from '@/shared/api/index.ts';
-import { useRequestResource } from '@/shared/utils/loadable/loadable-request-resource';
+import { useRequestResource } from '@/shared/loadable/request-resource';
 
 const { containerClass } = useLayout();
 

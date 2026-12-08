@@ -110,7 +110,7 @@ import { createArticleResources, type Input } from './model/article-resources';
 
 import { useBlackLabApi, useFrontendApi } from '@/shared/api';
 import type { ApiError } from '@/shared/api/lib/api-types';
-import { Loadable } from '@/shared/utils/loadable/loadable-core';
+import { Loadable } from '@/shared/loadable/core';
 
 import Collapsible from '@/shared/ui/Collapsible.vue';
 import HtmlRenderer from '@/shared/ui/HtmlRenderer.vue';
