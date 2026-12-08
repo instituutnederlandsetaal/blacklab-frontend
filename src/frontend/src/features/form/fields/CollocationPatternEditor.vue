@@ -84,7 +84,7 @@ import { useFormSystemRuntime } from '@/features/form/model/form-runtime-injecti
 import QueryBuilderField from '@/features/form/fields/QueryBuilderField.vue';
 import RawCqlField from '@/features/form/fields/RawCqlField.vue';
 import FieldRenderer from '@/features/form/ui/FieldRenderer.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 const props = withDefaults(
 	defineProps<

@@ -141,9 +141,9 @@ import { useI18n } from '@/shared/i18n';
 import { escapeAutocompletionForAnnotation, escapeRegex } from '@/shared/utils/string-utils';
 
 import CqlAddAttributeButton from './CqlAddAttributeButton.vue';
-import Autocomplete from '@/shared/ui/Autocomplete.vue';
+import Autocomplete from '@/shared/options/Autocomplete.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 import Modal from '@/shared/ui/Modal.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
 
 const props = defineProps<{
 	options: CqlQueryBuilderOptions;

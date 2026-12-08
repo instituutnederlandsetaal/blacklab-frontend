@@ -65,11 +65,11 @@ import { useFieldPresentation } from '@/features/form/fields/field-presentation'
 import { createDefaultParallelChildState, parallelAnnotatedFieldLabel, type ParallelFieldComponentProps, type ParallelFieldState } from '@/features/form/fields/parallel-field';
 import { useFormSystemRuntime } from '@/features/form/model/form-runtime-injection';
 
-import { isSimpleOption, optionLabel, optionText, type Option } from '@/shared/utils/options';
+import { isSimpleOption, optionLabel, optionText, type Option } from '@/shared/options';
 
 import FieldRenderer from '@/features/form/ui/FieldRenderer.vue';
-import MultiValuePicker from '@/shared/ui/MultiValuePicker.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import MultiValuePicker from '@/shared/options/MultiValuePicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 // Vue's type-to-runtime conversion otherwise follows `annotationValue` and
 // generates a String validator for this structured field state.

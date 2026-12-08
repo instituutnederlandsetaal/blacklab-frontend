@@ -1,7 +1,7 @@
 import type { RangeMode } from '@/features/form/model/types/form-primitives';
 
 import type { Translate } from '@/shared/i18n/types';
-import type { Option } from '@/shared/utils/options';
+import type { Option } from '@/shared/options';
 
 /**
  * Whether the true value must fall wholly within, or only partially within,

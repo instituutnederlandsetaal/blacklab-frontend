@@ -17,7 +17,7 @@ import { createSearchFormSystem } from '@/pages/search/model/form/search-form-sy
 
 import { createCorpus, createSearchFormFixture, readSearchFormState, type SearchFormFixture } from './search-form-fixture';
 
-import { optionLabel, optionValues, type Options, type OptionText } from '@/shared/utils/options';
+import { optionLabel, optionValues, type Options, type OptionText } from '@/shared/options';
 
 let fixture: SearchFormFixture;
 

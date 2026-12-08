@@ -205,10 +205,10 @@ import { spanFilterId } from '@/shared/blacklab-helpers/span-filters-helper';
 import debug from '@/shared/debug/debug';
 import { useI18n } from '@/shared/i18n';
 import { useRequestResource } from '@/shared/loadable/request-resource';
-import { findOption, optionText, type OptGroup, type Option, type Options } from '@/shared/utils/options';
+import { findOption, optionText, type OptGroup, type Option, type Options } from '@/shared/options';
 import { stableStringify } from '@/shared/utils/stable-stringify';
 
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 import Tabs from '@/shared/ui/Tabs.vue';
 
 // What we prefix the tag attribute grouping option with so we can recognize it

@@ -11,9 +11,9 @@ import { rangeModePersistenceCodec, rangePersistenceCodec, selectionPersistenceC
 import { defineFieldController, type FieldControllerConfig, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
 import { booleanNode, filter, filterRange, type LuceneNode } from '@/shared/blacklab-query/nodes';
+import { findOption } from '@/shared/options';
 import { object, scalar } from '@/shared/persistence-codec';
 import { DateUtils } from '@/shared/utils/date-utils';
-import { findOption } from '@/shared/utils/options';
 import { tokenizeString } from '@/shared/utils/string-utils';
 
 export type MetadataFilterControllerConfig = {

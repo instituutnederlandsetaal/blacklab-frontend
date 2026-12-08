@@ -23,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import { optionText, type Option } from '@/shared/utils/options';
+import { optionText, type Option } from '@/shared/options';
 
 defineProps<{
 	steps: Option[];

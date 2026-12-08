@@ -6,8 +6,8 @@ import type { QueryBuilderFieldConfig, QueryBuilderFieldDefinition, QueryBuilder
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 
 import { compileCql } from '@/shared/blacklab-query/compile';
+import { findOption } from '@/shared/options';
 import { array, bool, lazy, number, object, PersistenceCodec, scalar, variant } from '@/shared/persistence-codec';
-import { findOption } from '@/shared/utils/options';
 
 function findUnavailableAnnotation(group: CqlAttributeGroupData, config: QueryBuilderFieldConfig): string | null {
 	for (const entry of group.entries) {

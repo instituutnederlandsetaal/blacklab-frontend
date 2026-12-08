@@ -62,7 +62,7 @@ import { computed } from 'vue';
 import { useFieldPresentation } from '../field-presentation';
 import type { TextFieldComponentProps, TextFieldState } from './text-field';
 
-import Autocomplete from '@/shared/ui/Autocomplete.vue';
+import Autocomplete from '@/shared/options/Autocomplete.vue';
 
 const props = withDefaults(defineProps<TextFieldComponentProps>(), {
 	showLabel: true,

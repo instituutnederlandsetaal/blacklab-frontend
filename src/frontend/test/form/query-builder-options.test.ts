@@ -7,7 +7,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { createQueryBuilderOptions } from '@/pages/search/model/form/query-builder-options';
 import type { NormalizedAnnotation, NormalizedIndex, NormalizedMetadataField } from '@/types/apptypes';
 
-import { findOption, optionLabel, optionText, optionValues } from '@/shared/utils/options';
+import { findOption, optionLabel, optionText, optionValues } from '@/shared/options';
 
 function annotation(id: string, overrides: Partial<NormalizedAnnotation> = {}): NormalizedAnnotation {
 	return {

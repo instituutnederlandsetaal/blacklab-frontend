@@ -17,8 +17,8 @@ import {
 
 import { combineCqlPatterns, compileCql } from '@/shared/blacklab-query/compile';
 import { isCqlPatternNode, rawCql, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
+import { findOption, optionLabel } from '@/shared/options';
 import { bool, number, object, PersistenceCodec, scalar } from '@/shared/persistence-codec';
-import { findOption, optionLabel } from '@/shared/utils/options';
 
 /** @public */
 export type CollocationControllerConfig = {

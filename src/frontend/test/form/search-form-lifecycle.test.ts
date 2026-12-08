@@ -16,7 +16,7 @@ import type { Corpus, NormalizedAnnotation, Tagset } from '@/types/apptypes';
 import { annotation, createCorpus, createParallelCorpus, createSearchFormFixture, readSearchFormState, type SearchFormFixture } from './search-form-fixture';
 
 import debug from '@/shared/debug/debug';
-import { findOption, optionLabel, optionText, optionTitle, type Options } from '@/shared/utils/options';
+import { findOption, optionLabel, optionText, optionTitle, type Options } from '@/shared/options';
 
 let fixture: SearchFormFixture;
 

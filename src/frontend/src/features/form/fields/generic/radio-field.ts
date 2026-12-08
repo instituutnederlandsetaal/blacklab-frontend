@@ -1,6 +1,6 @@
 import type { NamedFieldComponentProps, NamedFieldDefinition } from '@/features/form/model/field-component-props';
 
-import type { Option } from '@/shared/utils/options';
+import type { Option } from '@/shared/options';
 
 export type RadioFieldState = string;
 type RadioFieldExtraProps = {

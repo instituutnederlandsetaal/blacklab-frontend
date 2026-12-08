@@ -10,10 +10,10 @@ import type { Corpus } from '@/types/apptypes';
 
 import debug from '@/shared/debug/debug';
 import { createI18nPlugin } from '@/shared/i18n/plugin';
-import { optionLabel, optionText, optionValue, type OptGroup } from '@/shared/utils/options';
+import { optionLabel, optionText, optionValue, type OptGroup } from '@/shared/options';
 
 import Sort from '@/pages/search/results/Sort.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 let customizations: ReturnType<typeof createMockCustomizations>;
 let i18n: ReturnType<typeof createI18nPlugin>;

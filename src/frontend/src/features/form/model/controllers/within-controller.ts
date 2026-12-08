@@ -2,8 +2,8 @@ import type { WithinFieldDefinition, WithinFieldOption } from '@/features/form/f
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 
 import { textPredicate, within } from '@/shared/blacklab-query/nodes';
+import { findOption, optionLabel } from '@/shared/options';
 import { object, record, scalar } from '@/shared/persistence-codec';
-import { findOption, optionLabel } from '@/shared/utils/options';
 
 const persistenceCodec = object({
 	element: scalar()

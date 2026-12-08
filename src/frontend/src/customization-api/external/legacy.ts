@@ -7,7 +7,7 @@ import type * as BLTypes from '@/types/blacklabtypes';
 
 import { spanFilterId } from '@/shared/blacklab-helpers/span-filters-helper';
 import type { Translate } from '@/shared/i18n';
-import type { OptGroup, Option } from '@/shared/utils/options';
+import type { OptGroup, Option } from '@/shared/options';
 
 type LegacySearchFilterTab = {
 	name?: string;

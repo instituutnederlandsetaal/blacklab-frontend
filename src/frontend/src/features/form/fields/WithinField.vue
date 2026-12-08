@@ -39,7 +39,7 @@ import { useFieldPresentation } from '@/features/form/fields/field-presentation'
 
 import type { WithinFieldComponentProps, WithinFieldState } from './within-field';
 
-import { optionLabel, optionText } from '@/shared/utils/options';
+import { optionLabel, optionText } from '@/shared/options';
 
 const props = defineProps<WithinFieldComponentProps>();
 const state = defineModel<WithinFieldState>({ required: true });

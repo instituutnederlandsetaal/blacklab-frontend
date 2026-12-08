@@ -64,10 +64,10 @@ import { defineComponent } from 'vue';
 import { serializeExclusionClause } from './pos-exclusions';
 
 import { useBlackLabApi } from '@/shared/api/index.ts';
-import type { Option } from '@/shared/utils/options';
+import type { Option } from '@/shared/options';
 
 import type { ExclusionRule, StepState } from './POS.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 const value = 'Exclusions';
 const label = value;

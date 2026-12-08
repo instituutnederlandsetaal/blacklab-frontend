@@ -15,7 +15,7 @@ import type { PropType } from 'vue';
 
 import type { NormalizedAnnotation, NormalizedIndex } from '@/types/apptypes';
 
-import type { Option } from '@/shared/utils/options';
+import type { Option } from '@/shared/options';
 
 import Step1 from './POS_1.vue';
 import Step2 from './POS_2.vue';

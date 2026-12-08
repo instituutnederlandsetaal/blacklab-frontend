@@ -24,9 +24,9 @@ import type { BLCollocationScorer } from '@/types/blacklabtypes';
 import { getAnnotationSubset, getMetadataSubset } from '@/shared/blacklab-helpers/field-groups';
 import debug from '@/shared/debug/debug';
 import { useI18n } from '@/shared/i18n';
-import type { OptGroup, Option } from '@/shared/utils/options';
+import type { OptGroup, Option } from '@/shared/options';
 
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 const {
 	hits = false,

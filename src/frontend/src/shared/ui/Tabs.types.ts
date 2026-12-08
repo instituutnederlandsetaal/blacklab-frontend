@@ -1,6 +1,6 @@
 import type { StyleValue } from 'vue';
 
-import type { Option } from '@/shared/utils/options';
+import type { Option } from '@/shared/options';
 
 export type Tab = Option & {
 	/** Optional DOM id for the tab button. Pair with `controls` to link a tab panel. */

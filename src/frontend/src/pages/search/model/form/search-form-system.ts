@@ -52,7 +52,7 @@ import { normalizeAnnotationUIType } from '@/shared/blacklab-helpers/normalize/n
 import { parseBcql } from '@/shared/blacklab-query/bcql-json-interpreter';
 import debug from '@/shared/debug/debug';
 import type { Translate } from '@/shared/i18n';
-import { optionValues, type Options, type OptionText } from '@/shared/utils/options';
+import { optionValues, type Options, type OptionText } from '@/shared/options';
 import createAppInjection from '@/shared/vue/injection';
 
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';

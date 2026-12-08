@@ -19,7 +19,7 @@
 <script setup lang="ts">
 import { useLoginSystem } from '@/shared/auth/loginsystem';
 
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 const loginSystem = useLoginSystem();
 

@@ -3,7 +3,7 @@ import type { FormRuntimeContext } from '@/features/form/model/types/form-contro
 import type { FieldPresentation, TextFieldControls } from '@/features/form/model/types/form-primitives';
 import type { FormFieldNode } from '@/features/form/model/types/form-shape';
 
-import { optionValues, type Options } from '@/shared/utils/options';
+import { optionValues, type Options } from '@/shared/options';
 
 export type TokenSequenceTokenState = {
 	fieldId: string;

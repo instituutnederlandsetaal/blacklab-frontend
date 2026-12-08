@@ -90,10 +90,10 @@ import type { NormalizedFormat } from '@/types/apptypes';
 
 import { useBlackLabApi } from '@/shared/api';
 import type { ApiError } from '@/shared/http/error';
-import type { Option, Options } from '@/shared/utils/options';
+import type { Option, Options } from '@/shared/options';
 
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 import Modal from '@/shared/ui/Modal.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
 
 const props = defineProps<{
 	/** When clicking the pencil to edit an existing format. */

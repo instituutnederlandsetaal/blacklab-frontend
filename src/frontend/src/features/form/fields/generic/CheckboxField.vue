@@ -27,7 +27,7 @@
 import { useFieldPresentation } from '../field-presentation';
 import type { CheckboxFieldComponentProps, CheckboxFieldState } from './checkbox-field';
 
-import { optionLabel, optionText } from '@/shared/utils/options';
+import { optionLabel, optionText } from '@/shared/options';
 
 const props = withDefaults(defineProps<CheckboxFieldComponentProps>(), {
 	showLabel: true,

@@ -37,7 +37,7 @@ import { computed } from 'vue';
 
 import type { ColumnDef } from '@/pages/search/results/table/table-layout';
 
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 const props = defineProps<{
 	disabled: boolean;

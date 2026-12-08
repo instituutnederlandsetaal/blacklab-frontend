@@ -12,8 +12,8 @@ import type { SummaryInput } from '@/features/form/model/types/form-output';
 
 import { combineCqlPatterns } from '@/shared/blacklab-query/compile';
 import { isCqlPatternNode, parallelQuery, parallelQueryTarget, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
+import { findOption, optionLabel } from '@/shared/options';
 import { array, object, record, scalar } from '@/shared/persistence-codec';
-import { findOption, optionLabel } from '@/shared/utils/options';
 
 /** Apply the child template's default state before gathering a parallel branch. */
 function getParallelChildPattern(config: FieldControllerProps<ParallelFieldConfig>, runtime: FormRuntimeContext, state: unknown): CqlPatternNode | null {

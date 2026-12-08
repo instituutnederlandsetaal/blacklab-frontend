@@ -69,7 +69,7 @@ import { computed, nextTick, ref, useAttrs } from 'vue';
 
 import type { Tab } from './Tabs.types';
 
-import { optionLabel, optionText } from '@/shared/utils/options';
+import { optionLabel, optionText } from '@/shared/options';
 
 defineOptions({
 	inheritAttrs: false,

@@ -3,7 +3,7 @@ import type { App } from 'vue';
 import type { Translate } from './types';
 
 import { elementAndAttributeNameFromFilterId } from '@/shared/blacklab-helpers/span-filters-helper';
-import { optionText, type Option } from '@/shared/utils/options';
+import { optionText, type Option } from '@/shared/options';
 import createAppInjection from '@/shared/vue/injection';
 
 type TranslateRuntime = {

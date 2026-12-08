@@ -81,7 +81,7 @@ import { useFieldPresentation } from '@/features/form/fields/field-presentation'
 
 import { findTagsetValue, getVisibleSubAnnotationValues, summarizeAnnotationPosState, type AnnotationPosFieldComponentProps, type AnnotationPosFieldState } from './annotation-pos-field';
 
-import { optionText } from '@/shared/utils/options';
+import { optionText } from '@/shared/options';
 
 import Modal from '@/shared/ui/Modal.vue';
 

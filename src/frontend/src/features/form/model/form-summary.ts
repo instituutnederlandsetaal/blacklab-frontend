@@ -1,7 +1,7 @@
 import type { SummaryInput, SummaryType } from './types/form-output';
 
 import { valuesToArray, type QueryValues } from '@/shared/blacklab-query/nodes';
-import { filterOptions, isOptGroup, optionLabel, type Options } from '@/shared/utils/options';
+import { filterOptions, isOptGroup, optionLabel, type Options } from '@/shared/options';
 
 type RangeInput = { low?: string | null; high?: string | null };
 

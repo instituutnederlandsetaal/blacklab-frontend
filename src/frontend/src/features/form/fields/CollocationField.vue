@@ -104,7 +104,7 @@ import type { WithinFieldState } from '@/features/form/fields/within-field';
 
 import CollocationPatternEditor from '@/features/form/fields/CollocationPatternEditor.vue';
 import WithinField from '@/features/form/fields/WithinField.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 const props = withDefaults(defineProps<CollocationFieldComponentProps>(), {
 	disabled: false,

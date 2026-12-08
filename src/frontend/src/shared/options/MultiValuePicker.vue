@@ -22,7 +22,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { filterOptions, isOptGroup, optionLabel, optionValue, type Option, type Options } from '@/shared/utils/options';
+import { filterOptions, isOptGroup, optionLabel, optionValue, type Option, type Options } from './index';
 
 import SelectPicker from './SelectPicker.vue';
 

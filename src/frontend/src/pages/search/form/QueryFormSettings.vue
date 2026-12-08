@@ -122,8 +122,8 @@ import { useResultsState, type ResultSettings } from '@/pages/search/model/resul
 import { useDebugSystem } from '@/shared/debug/debug';
 import { useI18n } from '@/shared/i18n';
 
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 import Modal from '@/shared/ui/Modal.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
 
 const { wideView } = useLayout();
 

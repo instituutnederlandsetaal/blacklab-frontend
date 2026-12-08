@@ -53,7 +53,7 @@ export type { WithinFieldComponentProps, WithinFieldState } from '@/features/for
 export type { FieldComponentProps } from '@/features/form/model/field-component-props';
 export type { FieldController } from '@/features/form/model/types/form-controllers';
 // Give the dropdown option its public name rather than a generated name that avoids DOM's Option.
-export type { Option } from '@/shared/utils/options';
+export type { Option } from '@/shared/options';
 
 /** Public props and update event of a built-in field, without SFC implementation details. */
 export type SearchFormFieldComponent<Props extends { modelValue: unknown }> = DefineSetupFnComponent<Props, { 'update:modelValue': (value: Props['modelValue']) => any }>;

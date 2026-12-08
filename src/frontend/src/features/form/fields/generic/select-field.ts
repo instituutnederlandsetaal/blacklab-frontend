@@ -1,6 +1,6 @@
 import type { NamedFieldComponentProps, NamedFieldDefinition } from '@/features/form/model/field-component-props';
 
-import type { Options } from '@/shared/utils/options';
+import type { Options } from '@/shared/options';
 
 export type SelectFieldState = string[];
 export type SingleSelectFieldState = string;

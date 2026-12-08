@@ -1,7 +1,7 @@
 import type { FieldComponentProps, FieldDefinition } from '@/features/form/model/field-component-props';
 import type { Tagset } from '@/types/apptypes';
 
-import { optionText, type OptionText } from '@/shared/utils/options';
+import { optionText, type OptionText } from '@/shared/options';
 
 /** Annotation predicates joined by `&` in the generated CQL. */
 export type AnnotationPosFieldState = Record<string, string[]>;

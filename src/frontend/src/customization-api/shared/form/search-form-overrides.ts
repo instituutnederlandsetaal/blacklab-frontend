@@ -1,6 +1,6 @@
 import type { SearchFormAnnotationControl, SearchFormResolvedWithinControl } from '@/customization-api/external/external-api';
 
-import type { Option } from '@/shared/utils/options';
+import type { Option } from '@/shared/options';
 
 /** An XML attribute filter ready to be added to a form. */
 export type SearchFormWithinAttribute = {

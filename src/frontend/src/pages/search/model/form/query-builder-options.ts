@@ -5,7 +5,7 @@ import type { NormalizedAnnotation, NormalizedIndex } from '@/types/apptypes';
 import type { BlackLabApi } from '@/shared/api/types';
 import { getAnnotationSubset } from '@/shared/blacklab-helpers/field-groups';
 import type { Translate } from '@/shared/i18n';
-import { optionValues } from '@/shared/utils/options';
+import { optionValues } from '@/shared/options';
 
 export function createQueryBuilderOptions(
 	input: {

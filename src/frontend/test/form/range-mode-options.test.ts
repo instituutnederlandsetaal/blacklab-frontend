@@ -6,7 +6,7 @@ import { nextTick, ref } from 'vue';
 
 import { createRangeModeOptions, DateField, RangeField } from '@/features/form';
 
-import { optionLabel, optionTitle } from '@/shared/utils/options';
+import { optionLabel, optionTitle } from '@/shared/options';
 
 describe('range mode options', () => {
 	test('defers labels and titles until they are read', () => {

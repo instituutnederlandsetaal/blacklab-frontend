@@ -31,7 +31,7 @@
 <script setup lang="ts">
 import { useI18nManager } from '@/shared/i18n';
 
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 import Spinner from '@/shared/ui/Spinner.vue';
 
 const i18n = useI18nManager();

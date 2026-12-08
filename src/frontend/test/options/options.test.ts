@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { ref } from 'vue';
 
-import { isOptGroup, optionLabel, optionText, optionTitle, type OptGroup } from '@/shared/utils/options';
+import { isOptGroup, optionLabel, optionText, optionTitle, type OptGroup } from '@/shared/options';
 
 describe('options', () => {
 	test('resolves plain, ref, and getter-backed option text', () => {

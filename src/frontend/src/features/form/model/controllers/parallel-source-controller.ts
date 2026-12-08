@@ -3,8 +3,8 @@ import { toValue } from 'vue';
 import type { SingleSelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { defineFieldController, type FieldControllerConfig, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
+import { findOption, optionLabel, optionValues } from '@/shared/options';
 import { scalar } from '@/shared/persistence-codec';
-import { findOption, optionLabel, optionValues } from '@/shared/utils/options';
 
 export type ParallelSourceControllerConfig = {
 	defaultSource: string | null;

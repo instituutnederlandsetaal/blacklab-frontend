@@ -3,7 +3,7 @@ import type { FormRuntimeContext } from '@/features/form/model/types/form-contro
 import type { FormFieldNode } from '@/features/form/model/types/form-shape';
 
 import type { Translate } from '@/shared/i18n';
-import { optionText, optionValue, type Option, type OptionText, type SimpleOption } from '@/shared/utils/options';
+import { optionText, optionValue, type Option, type OptionText, type SimpleOption } from '@/shared/options';
 
 export type ParallelFieldState = {
 	source: string | null;

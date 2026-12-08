@@ -22,10 +22,10 @@ import { defineComponent } from 'vue';
 
 import type { NormalizedAnnotation } from '@/types/apptypes';
 
-import type { Option } from '@/shared/utils/options';
+import type { Option } from '@/shared/options';
 
 import type { StepState } from './POS.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 const value = 'Choose main';
 const label = value;

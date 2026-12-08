@@ -11,8 +11,8 @@ import { ApiError } from '@/shared/http/error';
 import { CancelableRequest } from '@/shared/http/request';
 
 import ModalCreateCorpus from '@/pages/corpora/ModalCreateCorpus.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 import Modal from '@/shared/ui/Modal.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
 
 let api: ReturnType<typeof createMockApi>;
 

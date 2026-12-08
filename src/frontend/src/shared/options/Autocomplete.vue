@@ -20,8 +20,9 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
 
+import type { Option } from './index';
+
 import { useRequestResource, type RequestLike } from '@/shared/loadable/request-resource';
-import type { Option } from '@/shared/utils/options';
 import { tokenizeString } from '@/shared/utils/string-utils';
 
 import SelectPicker from './SelectPicker.vue';

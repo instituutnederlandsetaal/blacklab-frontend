@@ -25,9 +25,9 @@ import { computed, ref } from 'vue';
 
 import type { NormalizedIndex } from '@/types/apptypes';
 
-import type { Option } from '@/shared/utils/options';
+import type { Option } from '@/shared/options';
 
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 const props = defineProps<{ index: NormalizedIndex }>();
 const activePattern = ref<'simple' | 'extended' | 'advanced' | 'expert'>('simple');

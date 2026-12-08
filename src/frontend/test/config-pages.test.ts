@@ -15,7 +15,7 @@ import { CancelableRequest } from '@/shared/http/request';
 import CorpusConfig from '@/pages/config/CorpusConfig.vue';
 import CorpusPicker from '@/pages/config/CorpusPicker.vue';
 import Interface from '@/pages/config/Interface.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 let api: ReturnType<typeof createMockApi>;
 let corpusContext: ReturnType<typeof createMockCorpusContext>;

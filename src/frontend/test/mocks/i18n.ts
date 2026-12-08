@@ -3,7 +3,7 @@ import stripJsonComments from 'strip-json-comments';
 import type { I18nPlugin } from '@/shared/i18n/plugin';
 import type { Translate } from '@/shared/i18n/types';
 import { createVueI18nParts, installVueI18nParts, type LocaleMessageBundles, type LocaleMessages, type VueI18nParts } from '@/shared/i18n/vue-i18n';
-import { optionText } from '@/shared/utils/options';
+import { optionText } from '@/shared/options';
 
 type MockLocaleBundle = string | LocaleMessages;
 type MockLocaleBundles = Record<string, MockLocaleBundle>;

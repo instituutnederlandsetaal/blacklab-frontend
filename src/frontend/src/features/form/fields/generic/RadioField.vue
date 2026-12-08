@@ -28,7 +28,7 @@
 import { useFieldPresentation } from '../field-presentation';
 import type { RadioFieldComponentProps, RadioFieldState } from './radio-field';
 
-import { optionLabel, optionText } from '@/shared/utils/options';
+import { optionLabel, optionText } from '@/shared/options';
 
 const props = withDefaults(defineProps<RadioFieldComponentProps>(), {
 	showLabel: true,

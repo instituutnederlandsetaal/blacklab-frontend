@@ -61,8 +61,8 @@ import { useFieldPresentation } from '../field-presentation';
 import type { DateFieldComponentProps, DateFieldState } from './date-field';
 import { rawRangeModeOptions } from './range-mode';
 
+import { optionLabel, optionText } from '@/shared/options';
 import { DateUtils } from '@/shared/utils/date-utils';
-import { optionLabel, optionText } from '@/shared/utils/options';
 
 const props = withDefaults(defineProps<DateFieldComponentProps>(), {
 	showLabel: true,

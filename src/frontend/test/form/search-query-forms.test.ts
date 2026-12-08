@@ -11,7 +11,7 @@ import { FormSystem, type CollocationFieldState, type ParallelFieldState } from 
 
 import { createCorpus, createParallelCorpus, createSearchFormFixture, readSearchFormState, selectRenderedForm, type SearchFormFixture } from './search-form-fixture';
 
-import { optionLabel, optionText, type OptionText } from '@/shared/utils/options';
+import { optionLabel, optionText, type OptionText } from '@/shared/options';
 
 let fixture: SearchFormFixture;
 

@@ -7,7 +7,7 @@ import { toValue, type MaybeRefOrGetter } from 'vue';
 import type { NormalizedAnnotation, NormalizedAnnotationGroup, NormalizedMetadataGroup } from '@/types/apptypes';
 
 import type { Translate } from '@/shared/i18n';
-import type { OptGroup, Option } from '@/shared/utils/options';
+import type { OptGroup, Option } from '@/shared/options';
 
 /** Keep concise annotation labels, adding the stable id only when visible names collide. */
 export function disambiguatedAnnotationLabel(annotation: NormalizedAnnotation, candidates: readonly NormalizedAnnotation[], i18n: Translate): string {

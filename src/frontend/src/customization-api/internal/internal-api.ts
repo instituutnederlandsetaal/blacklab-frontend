@@ -33,7 +33,7 @@ import type { CustomizationRegistry } from '../registry';
 import { provideCustomizations } from './customizations-injection';
 
 import type { Translate } from '@/shared/i18n';
-import { optionText, type OptGroup, type Option } from '@/shared/utils/options';
+import { optionText, type OptGroup, type Option } from '@/shared/options';
 export { provideCustomizations, useCustomizations } from './customizations-injection';
 
 export type ResultHitAddon = ReturnType<UIStore.ModuleRootState['results']['hits']['addons'][number]>;

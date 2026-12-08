@@ -195,7 +195,8 @@
 import { defineComponent } from 'vue';
 import type { PropType } from 'vue';
 
-import { isSimpleOption, type Options, type SimpleOption, type OptGroup, isOption, optionLabel, optionText, type Option } from '@/shared/utils/options';
+import { isSimpleOption, type Options, type SimpleOption, type OptGroup, isOption, optionLabel, optionText, type Option } from './index';
+
 import useUid from '@/shared/utils/uid';
 
 type _uiOpt = {

@@ -5,8 +5,8 @@ import { expect, test, vi } from 'vitest';
 
 import { escapeRegex, escapeAutocompletionForAnnotation, tokenizeString } from '@/shared/utils/string-utils';
 
-import Autocomplete from '@/shared/ui/Autocomplete.vue';
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import Autocomplete from '@/shared/options/Autocomplete.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 function deferred() {
 	let resolve!: (value: string[]) => void;

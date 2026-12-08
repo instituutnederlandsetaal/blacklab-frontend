@@ -34,7 +34,7 @@ import { computed } from 'vue';
 import { useFieldPresentation } from '../field-presentation';
 import type { SelectFieldComponentProps, SelectFieldState, SingleSelectFieldState } from './select-field';
 
-import SelectPicker from '@/shared/ui/SelectPicker.vue';
+import SelectPicker from '@/shared/options/SelectPicker.vue';
 
 type SelectPickerModelValue = string | string[] | null;
 

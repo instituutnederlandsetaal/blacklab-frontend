@@ -4,8 +4,8 @@ import type { SingleSelectFieldDefinition } from '@/features/form/fields/generic
 import { defineFieldController, type FieldControllerConfig, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
 import { anyToken } from '@/shared/blacklab-query/nodes';
+import { findOption, optionLabel, optionText, optionValues, type OptionText } from '@/shared/options';
 import { scalar } from '@/shared/persistence-codec';
-import { findOption, optionLabel, optionText, optionValues, type OptionText } from '@/shared/utils/options';
 
 export type ExploreAnnotationControllerConfig = {
 	annotationLabels: Readonly<Record<string, OptionText>>;

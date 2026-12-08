@@ -20,7 +20,7 @@ import {
 import type { Corpus } from '@/types/apptypes';
 import type { NormalizedAnnotation, NormalizedMetadataField, Tagset } from '@/types/apptypes';
 
-import { optionValues, type Options } from '@/shared/utils/options';
+import { optionValues, type Options } from '@/shared/options';
 
 const translate = createMockTranslate();
 
