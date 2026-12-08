@@ -17,6 +17,7 @@ import { createCustomizationRegistry } from '@/customization-api/registry';
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import { createCorpusContext, defaultConfig } from '@/features/corpus/corpus-context';
 import type { FormRuntime } from '@/features/form';
+import { customizationsReadyKey } from '@/interop/page-customization-setup';
 import { installCommonStoreGlobals } from '@/interop/window-globals';
 import { useQueryHistory } from '@/pages/search/history/query-history-store';
 import { useResultsState } from '@/pages/search/model/results/results-state';
@@ -87,6 +88,7 @@ async function setup(initialUrl: string, configure = () => {}) {
 	});
 	const wrapper = mount(RouterView, {
 		global: {
+			provide: { [customizationsReadyKey]: bootstrap.scriptsReady },
 			plugins: [router, corpusState, customizations, bootstrap, layout, api, createDebugSystem({ enabledByDefault: false, visible: false }), createMockI18n()],
 			stubs: { QueryForm: probe, Results: true, QuerySummary: true, Debug: true },
 		},

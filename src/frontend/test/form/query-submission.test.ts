@@ -7,7 +7,6 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 
-import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import type { CompiledFormResult } from '@/features/form';
 import { createSearchFormSession } from '@/pages/search/model/form/search-form-session';
@@ -26,10 +25,8 @@ function mountSearchForm({ corpus = createCorpus(), api = createMockApi(), befor
 	const system = fixture.createSystem({ corpus, blacklabApi: api.blacklabApi, translate: createMockTranslate() });
 	const submitted = createSubmittedSearch();
 	const results = new ResultsState({ corpus, submitted: submitted.current, withSpans: () => null, debug: false }, ref(20));
-	const pageBootstrap = createPageBootstrapContext();
-	pageBootstrap.changePage({ name: 'search', customScriptTiming: 'after-page-bootstrap' }, false);
-	pageBootstrap.markScriptsReady();
-	const binding = createSearchFormSession({ customizationsReady: pageBootstrap.customizationsReady, beforeStateLoaded, submitted, results, runtime: system.runtime });
+	const customizationsReady = ref(true);
+	const binding = createSearchFormSession({ customizationsReady, beforeStateLoaded, submitted, results, runtime: system.runtime });
 	const wrapper = mount(
 		defineComponent(() => () => h(QueryForm, { runtime: system.runtime.value, loading: binding.loading.value, onSubmit: binding.submit, onReset: binding.reset })),
 		{
@@ -43,7 +40,7 @@ function mountSearchForm({ corpus = createCorpus(), api = createMockApi(), befor
 		binding.stop();
 		fixture.scope.stop();
 	});
-	return { wrapper, runtime: system.runtime.value!, submitted: submitted.current, results, pageBootstrap, submission: submitted };
+	return { wrapper, runtime: system.runtime.value!, submitted: submitted.current, results, customizationsReady, submission: submitted };
 }
 
 describe('search form submission', () => {
@@ -97,16 +94,16 @@ describe('search form submission', () => {
 	test('keeps form controls inert while scripts load and restores the latest submitted search after their hook settles', async () => {
 		const gate = Promise.withResolvers<void>();
 		const beforeStateLoaded = vi.fn(() => gate.promise);
-		const { wrapper, pageBootstrap, submission } = mountSearchForm({ beforeStateLoaded });
+		const { wrapper, customizationsReady, submission } = mountSearchForm({ beforeStateLoaded });
 		const formRoot = wrapper.get('.blf-form-system');
 		const loadWord = (word: string) => submission.replace({ form: { 'f.form': searchFormIds.searchForm('simple'), 'f.word': word }, params: {} });
-		pageBootstrap.setCustomScriptsSettled(false);
+		customizationsReady.value = false;
 		loadWord('first');
 		await flushPromises();
 		expect(beforeStateLoaded).not.toHaveBeenCalled();
 		expect(formRoot.attributes()).toHaveProperty('inert');
 
-		pageBootstrap.setCustomScriptsSettled(true);
+		customizationsReady.value = true;
 		await flushPromises();
 		expect(beforeStateLoaded).toHaveBeenCalledOnce();
 		expect(formRoot.attributes()).toHaveProperty('inert');

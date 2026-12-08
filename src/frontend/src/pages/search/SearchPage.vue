@@ -27,6 +27,7 @@ import { inspectedSearchKey } from '@/devtools/inspected-search';
 import { useCorpus, useCorpusContextLoader } from '@/features/corpus/corpus-context';
 import { runHooks } from '@/interop/hooks';
 import { createLegacySearchStoreGlobals } from '@/interop/legacy-store-adapters/search';
+import { useCustomizationsReady } from '@/interop/page-customization-setup';
 import { installLegacyStoreGlobals } from '@/interop/window-globals';
 import { QueryHistory, queryHistoryKey } from '@/pages/search/history/query-history-store';
 import { createSearchFormSession } from '@/pages/search/model/form/search-form-session';
@@ -54,7 +55,7 @@ const results = new ResultsState({ corpus, submitted: submitted.current, withSpa
 const history = new QueryHistory(corpus);
 const { runtime } = createSearchFormSystem({ corpus, customizations, tagset: useCorpusContextLoader().value?.tagset, blacklabApi: useBlackLabApi(), translate: useI18n() });
 const form = createSearchFormSession({
-	customizationsReady: pageBootstrap.customizationsReady,
+	customizationsReady: useCustomizationsReady(),
 	beforeStateLoaded: () => runHooks('beforeStateLoaded'),
 	results,
 	runtime,

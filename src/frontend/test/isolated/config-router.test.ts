@@ -67,7 +67,7 @@ describe('config routes', () => {
 
 		expect(router.currentRoute.value.name).toBe('search');
 		expect(bootstrap.page.value?.name).toBe('search');
-		expect(bootstrap.customizationsReady.value).toBe(true);
+		expect(bootstrap.scriptsReady.value).toBe(true);
 	});
 
 	test('keeps bootstrap settlement only for the same route and corpus instance', async () => {

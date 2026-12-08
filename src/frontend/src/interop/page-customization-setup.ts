@@ -1,4 +1,4 @@
-import { computed, watchEffect } from 'vue';
+import { computed, watchEffect, type Ref } from 'vue';
 
 import { useCorpusId } from '@/app/router/corpus-id-injection';
 import { usePageBootstrap } from '@/app/router/page-bootstrap';
@@ -6,12 +6,14 @@ import { useCorpusContextLoader } from '@/features/corpus/corpus-context';
 import { useCustomCss, useCustomJs, useFavicon, useTitle } from '@/interop/page-customization';
 import { installIndexIdGlobal } from '@/interop/window-globals';
 
-export function startCustomizationInterop() {
-	// since this is persistent and runs on all pages, make sure we use the true context, not the one that pretends it's loaded.
+import createAppInjection from '@/shared/vue/injection';
+
+export const [customizationsReadyKey, , useCustomizationsReady] = createAppInjection<Readonly<Ref<boolean>>>('customizations-ready');
+
+export function usePageCustomizations() {
 	const context = useCorpusContextLoader();
 	const pageBootstrap = usePageBootstrap();
 
-	// const routeMeta = usePageMeta();
 	const indexId = useCorpusId();
 	const pageName = computed(() => pageBootstrap.page.value?.name ?? '');
 	const displayName = computed(() => {
@@ -40,7 +42,6 @@ export function startCustomizationInterop() {
 			return [...(js[''] ?? []), ...(pageName.value ? (js[pageName.value] ?? []) : [])].sort((left, right) => left.index - right.index);
 		}),
 	);
-	watchEffect(() => pageBootstrap.setCustomScriptsSettled(customScriptsReady.value));
 
 	useFavicon(
 		computed(() => {
@@ -51,4 +52,5 @@ export function startCustomizationInterop() {
 			rel: 'icon',
 		},
 	);
+	return computed(() => pageBootstrap.scriptsReady.value && customScriptsReady.value);
 }
