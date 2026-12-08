@@ -130,7 +130,7 @@ describe('URL query history', () => {
 		await expect(get.fromFile(file)).resolves.toEqual({ url });
 	});
 
-	test('rejects files without a replayable URL', async () => {
-		await expect(get.fromFile(new File([btoa(JSON.stringify({ version: 12 }))], 'query.txt'))).rejects.toThrow('Could not read query file');
+	test.each([undefined, '/example/docs/123'])('rejects a saved file without a replayable search URL', async url => {
+		await expect(get.fromFile(new File([btoa(JSON.stringify({ version: 12, url }))], 'query.txt'))).rejects.toThrow('Could not read query file');
 	});
 });

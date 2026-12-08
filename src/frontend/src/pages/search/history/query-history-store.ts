@@ -105,8 +105,9 @@ const get = {
 			const contents = await file.text();
 			const base64 = (contents.split('#####').at(-2) ?? contents).replace(/#.*(?:\r\n|\n|\r|$)/g, '').trim();
 			const entry = JSON.parse(atob(base64));
-			if (entry?.version == null || typeof entry.url !== 'string' || !entry.url) throw new Error('Cannot import: file does not appear to be a valid query.');
-			return { url: entry.url as string };
+			const url: unknown = entry?.url;
+			if (entry?.version == null || typeof url !== 'string' || !readSearchLink(url, window.location.origin)) throw new Error('Missing search results URL.');
+			return { url };
 		} catch (error) {
 			debugLog('history', 'Cannot import query from file: ', file.name, error);
 			throw new Error(`Could not read query file '${file.name}'.`);
