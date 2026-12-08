@@ -8,8 +8,8 @@ import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
 import type { NormalizedBlacklabServer, NormalizedFormat, NormalizedIndexBase } from '@/types/apptypes';
 import type { BLResponse } from '@/types/blacklabtypes';
 
-import { ApiError, CancelableRequest } from '@/shared/api/lib/api-types';
-import { resolvedRequest } from '@/shared/api/lib/api-utils';
+import { ApiError } from '@/shared/http/error';
+import { CancelableRequest, resolvedRequest } from '@/shared/http/request';
 
 import CorporaPage from '@/pages/corpora/CorporaPage.vue';
 import CorpusTable from '@/pages/corpora/CorpusTable.vue';

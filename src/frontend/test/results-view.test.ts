@@ -16,7 +16,7 @@ import type { SubmittedSearch } from '@/pages/search/model/submitted-search';
 import type { Corpus } from '@/types/apptypes';
 import type { BLHitGroupResults, BLHitResults, BLSearchResult } from '@/types/blacklabtypes';
 
-import { CancelableRequest } from '@/shared/api/lib/api-types';
+import { CancelableRequest } from '@/shared/http/request';
 
 import Results from '@/pages/search/results/Results.vue';
 import ResultsView from '@/pages/search/results/ResultsView.vue';

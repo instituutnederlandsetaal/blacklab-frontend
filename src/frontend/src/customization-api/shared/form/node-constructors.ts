@@ -35,7 +35,7 @@ import { createLexiconLookup } from '@/features/form/fields/generic/lexicon-fiel
 import type { Corpus } from '@/types/apptypes';
 import type { NormalizedAnnotation, NormalizedMetadataField, Tagset } from '@/types/apptypes';
 
-import type { BlackLabApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi } from '@/shared/api/types';
 import { debugLog } from '@/shared/debug/debug';
 import type { Translate } from '@/shared/i18n';
 import { escapeAutocompletionForAnnotation, escapeAutocompletionForFilter } from '@/shared/utils/string-utils';

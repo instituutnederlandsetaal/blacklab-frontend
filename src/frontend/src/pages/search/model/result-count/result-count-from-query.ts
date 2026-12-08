@@ -6,7 +6,7 @@ import { type BLSearchResult } from '@/types/blacklabtypes';
 
 import { getTotals, type TotalsOutput } from './result-count-helpers';
 
-import type { BlackLabApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi } from '@/shared/api/types';
 import { Loaded, Loadable } from '@/shared/loadable/core';
 import { useRequestResource } from '@/shared/loadable/request-resource';
 

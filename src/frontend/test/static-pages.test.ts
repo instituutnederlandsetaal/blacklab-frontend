@@ -9,7 +9,7 @@ import { RouterView } from 'vue-router';
 import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
 import { createBlfRouter } from '@/app/router/router';
 
-import { CancelableRequest } from '@/shared/api/lib/api-types';
+import { CancelableRequest } from '@/shared/http/request';
 
 import InfoPage from '@/pages/info/InfoPage.vue';
 import HtmlRenderer from '@/shared/ui/HtmlRenderer.vue';

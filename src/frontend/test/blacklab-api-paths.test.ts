@@ -2,7 +2,9 @@ import { createMockHttp } from '@test/mocks/http';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { createBlackLabApi } from '@/shared/api/blacklabApi';
-import { ApiError, type CancelableRequest, type BlackLabApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi } from '@/shared/api/types';
+import { ApiError } from '@/shared/http/error';
+import type { CancelableRequest } from '@/shared/http/request';
 
 beforeEach(() => vi.stubGlobal('WITH_CREDENTIALS', false));
 afterEach(() => vi.unstubAllGlobals());

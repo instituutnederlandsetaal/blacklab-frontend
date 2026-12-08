@@ -14,7 +14,7 @@ import { parseGroupBy, serializeSortByOrGroupBy } from '@/pages/search/results/g
 import type { Corpus } from '@/types/apptypes';
 import type { BLHitGroupResults, BLHitResults } from '@/types/blacklabtypes';
 
-import { CancelableRequest } from '@/shared/api/lib/api-types';
+import { CancelableRequest } from '@/shared/http/request';
 
 import GroupBy from '@/pages/search/results/groupby/GroupBy.vue';
 

@@ -4,7 +4,7 @@ import { computed, ref, shallowRef, type App, type ObjectPlugin, type Ref } from
 
 import type { BLFormats, BLServer } from '@/types/blacklabtypes';
 
-import { createEndpoint } from '@/shared/api/lib/api-endpoint';
+import { createEndpoint } from '@/shared/api/endpoint';
 import createAppInjection from '@/shared/vue/injection';
 
 export type OidcLoginSystemConfig = {

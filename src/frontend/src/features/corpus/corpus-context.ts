@@ -3,7 +3,7 @@ import { computed, hasInjectionContext, shallowRef, toValue, watch, type Functio
 import { normalizeTagset } from '@/features/corpus/normalize-tagset';
 import type { CFPageConfig, Corpus, NormalizedAnnotatedFieldParallel, NormalizedIndex, Tagset } from '@/types/apptypes';
 
-import type { BlackLabApi, FrontendApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi, FrontendApi } from '@/shared/api/types';
 import type { Loadable } from '@/shared/loadable/core';
 import { loadableReactiveFromSnapshot, type RetryableLoadable } from '@/shared/loadable/reactive';
 import { useRequestResource } from '@/shared/loadable/request-resource';

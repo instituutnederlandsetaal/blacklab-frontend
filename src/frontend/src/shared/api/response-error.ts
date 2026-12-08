@@ -1,10 +1,9 @@
-import { isObject } from '@vueuse/core';
 import type { AxiosError } from 'axios';
 import axios from 'axios';
 
 import { isBLError } from '@/types/blacklabtypes';
 
-import { ApiError, CancelableRequest } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
 
 const MAX_RESPONSE_DIAGNOSTIC_LENGTH = 2000;
 const MAX_RESPONSE_PREVIEW_LENGTH = 240;
@@ -28,37 +27,6 @@ function responsePreview(data: unknown): string {
 		.replace(/\s+/g, ' ')
 		.trim();
 	return plainText.length > MAX_RESPONSE_PREVIEW_LENGTH ? `${plainText.slice(0, MAX_RESPONSE_PREVIEW_LENGTH)}…` : plainText;
-}
-
-/** Normalize the query parameters recursively, removing null or undefined values, empty arrays and empty strings. */
-export function cleanQueryParams(params: null | undefined): undefined;
-export function cleanQueryParams<T extends Record<any, any>>(params: T): Partial<T>;
-export function cleanQueryParams(params: URLSearchParams): URLSearchParams;
-export function cleanQueryParams(params: any[]): any[] | undefined;
-export function cleanQueryParams(params: string): string | undefined;
-export function cleanQueryParams(params: any): any {
-	if (params == null) return undefined;
-	if (isObject(params)) {
-		const cleanEntries = Object.entries(params)
-			.map(([k, v]) => [k, cleanQueryParams(v)])
-			.filter(([_, v]) => v != null);
-		return cleanEntries.length ? Object.fromEntries(cleanEntries) : undefined;
-	}
-	if (params instanceof URLSearchParams) {
-		const cleaned = new URLSearchParams();
-		for (const [k, v] of params.entries()) {
-			const cleanedValue = cleanQueryParams(v);
-			if (cleanedValue) {
-				cleaned.append(k, cleanedValue);
-			}
-		}
-		return cleaned;
-	}
-	if (Array.isArray(params)) {
-		const cleaned = params.map(cleanQueryParams).filter(v => v != null);
-		return cleaned.length ? cleaned : undefined;
-	}
-	return typeof params === 'string' ? params || undefined : params;
 }
 
 /**
@@ -126,11 +94,4 @@ export async function handleError(error: AxiosError): Promise<never> {
 		const message = malformedJson ? 'The server returned malformed JSON, so the results could not be read.' : `The server returned an unexpected response${preview ? `: ${preview}` : '.'}`;
 		return Promise.reject(new ApiError(`Server returned an unexpected error at: ${response.config.url}`, message, response.statusText, response.status, diagnostics));
 	}
-}
-
-export function resolvedRequest<T>(value: T): CancelableRequest<T> {
-	return new CancelableRequest(Promise.resolve(value), () => {});
-}
-export function rejectedRequest<T>(error: ApiError): CancelableRequest<T> {
-	return new CancelableRequest(Promise.reject(error), () => {});
 }

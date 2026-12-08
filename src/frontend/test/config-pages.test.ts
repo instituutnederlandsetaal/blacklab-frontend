@@ -10,7 +10,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
 import type { Corpus, NormalizedIndex, NormalizedIndexBase } from '@/types/apptypes';
 
-import { CancelableRequest } from '@/shared/api/lib/api-types';
+import { CancelableRequest } from '@/shared/http/request';
 
 import CorpusConfig from '@/pages/config/CorpusConfig.vue';
 import CorpusPicker from '@/pages/config/CorpusPicker.vue';

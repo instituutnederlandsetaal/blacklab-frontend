@@ -4,7 +4,7 @@ import type { ArticleParameters } from '@/app/router/url/article-query';
 import { getArticlePagination } from '@/pages/article/model/article-pagination';
 import type { BLHitResults, BLSearchParameters } from '@/types/blacklabtypes';
 
-import { type BlackLabApi, type DocumentContentsParameters, type FrontendApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi, DocumentContentsParameters, FrontendApi } from '@/shared/api/types';
 import { getDocumentLength } from '@/shared/blacklab-helpers/corpus';
 import { getDocumentSnippet } from '@/shared/blacklab-helpers/document-snippet';
 import { combine } from '@/shared/loadable/combine';

@@ -3,7 +3,7 @@ import { computed, onScopeDispose, shallowReadonly, shallowRef, toValue, watch, 
 
 import { Loadable, type Empty, type Loaded, type LoadingError } from './core';
 
-import { ApiError } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
 
 export type RequestLike<T> = PromiseLike<T> & { cancel?: () => void };
 

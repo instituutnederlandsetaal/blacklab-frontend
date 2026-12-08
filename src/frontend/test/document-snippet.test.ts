@@ -1,8 +1,9 @@
 import { createMockApi, resolvedRequest } from '@test/mocks/api';
 import { expect, test, vi } from 'vitest';
 
-import { ApiError, CancelableRequest } from '@/shared/api/lib/api-types';
 import { getDocumentSnippet } from '@/shared/blacklab-helpers/document-snippet';
+import { ApiError } from '@/shared/http/error';
+import { CancelableRequest } from '@/shared/http/request';
 
 test.each([undefined, 'contents__en'])('retrieves the entire %s field when BlackLab caps arrays but echoes the requested end', async field => {
 	const { blacklabApi } = createMockApi({

@@ -1,6 +1,6 @@
 import type { ObjectPlugin } from 'vue';
 
-import type { BlackLabApi, FrontendApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi, FrontendApi } from '@/shared/api/types';
 import createAppInjection from '@/shared/vue/injection';
 
 export type ApiPluginParts = {

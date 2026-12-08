@@ -5,7 +5,7 @@ import type { BLIndexMetadata, BLIndexMetadataV4 } from '@/types/blacklabtypes';
 import { createMockHttp } from './mocks/http';
 
 import { createBlackLabApi } from '@/shared/api/blacklabApi';
-import { ApiError } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
 
 const relations = {
 	spans: { s: { count: 12, attributes: { type: { values: { sentence: 12 }, valueListComplete: true } } } },

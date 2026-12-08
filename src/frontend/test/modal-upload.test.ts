@@ -7,7 +7,8 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { NormalizedFormat, NormalizedIndexBase } from '@/types/apptypes';
 import type { BLResponse } from '@/types/blacklabtypes';
 
-import { ApiError, CancelableRequest } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
+import { CancelableRequest } from '@/shared/http/request';
 
 import ModalUpload from '@/pages/corpora/ModalUpload.vue';
 import Modal from '@/shared/ui/Modal.vue';

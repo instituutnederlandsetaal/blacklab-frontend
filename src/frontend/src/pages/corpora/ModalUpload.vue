@@ -56,7 +56,7 @@ import { computed, ref } from 'vue';
 import type { NormalizedFormat, NormalizedIndexBase } from '@/types/apptypes';
 
 import { useBlackLabApi } from '@/shared/api';
-import type { ApiError } from '@/shared/api/lib/api-types';
+import type { ApiError } from '@/shared/http/error';
 
 import Modal from '@/shared/ui/Modal.vue';
 

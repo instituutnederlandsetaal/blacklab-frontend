@@ -2,8 +2,10 @@ import axios, { type AxiosRequestConfig } from 'axios';
 import type { User } from 'oidc-client-ts';
 import { toValue, type MaybeRef } from 'vue';
 
-import { CancelableRequest } from '@/shared/api/lib/api-types';
-import { cleanQueryParams, handleError } from '@/shared/api/lib/api-utils';
+import { handleError } from './response-error';
+
+import { cleanQueryParams } from '@/shared/http/parameters';
+import { CancelableRequest } from '@/shared/http/request';
 
 export type Endpoint = {
 	getCancelable<T>(url: string, queryParams?: Record<string, string | number | boolean | Record<string, any>>, config?: AxiosRequestConfig): CancelableRequest<T>;

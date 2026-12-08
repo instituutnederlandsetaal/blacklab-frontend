@@ -7,7 +7,7 @@ import { defineComponent, h, ref, shallowRef } from 'vue';
 import { createInitialLoading } from '@/app/entrypoint/initial-loading';
 import { isInitialPageReady } from '@/app/entrypoint/initial-readiness';
 
-import { ApiError } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
 import { Loadable, type Loadable as LoadableType } from '@/shared/loadable/core';
 
 const Page = defineComponent({

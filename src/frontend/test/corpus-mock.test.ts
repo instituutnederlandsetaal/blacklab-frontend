@@ -8,7 +8,7 @@ import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 import { defaultConfig, useCfPageConfig, useCorpus, useCorpusContextLoader, type CorpusContext } from '@/features/corpus/corpus-context';
 import type { Corpus } from '@/types/apptypes';
 
-import { ApiError } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
 import { Loadable, type Loadable as LoadableType } from '@/shared/loadable/core';
 import { loadableReactiveFromSnapshot } from '@/shared/loadable/reactive';
 

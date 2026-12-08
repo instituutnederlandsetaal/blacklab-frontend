@@ -37,6 +37,7 @@ Paths below are relative to `src/frontend/src/`.
 | `pages/<page>/` | The route's components, models and bindings. The eager `pages/corpus/CorpusRouteLayout.vue` gates child routes on corpus availability. |
 | `features/` | Corpus loading, the form engine and the CQL builder. Each has an owner independent of a route component. |
 | `shared/` | Services and UI usable across pages, including API clients, authentication, i18n and Vue injection helpers |
+| `shared/http/` | Cancellable requests, HTTP errors and parameter cleanup used by the API clients and other consumers |
 | `customization-api/` and `interop/` | Customization contracts and registrations, and their integration with scripts and browser globals |
 
 ### Naming state and wiring

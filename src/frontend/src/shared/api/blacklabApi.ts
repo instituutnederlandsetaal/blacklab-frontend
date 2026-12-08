@@ -36,11 +36,12 @@ import {
 	normalizeBlackLabVersion,
 } from '@/types/blacklabtypes';
 
-import { type EndpointSettings, type QueryParamsMapper, type QueryParamsMapperReturn, createEndpoint } from '@/shared/api/lib/api-endpoint';
-import { ApiError, CancelableRequest, type BlackLabApi } from '@/shared/api/lib/api-types';
-import { rejectedRequest } from '@/shared/api/lib/api-utils';
+import { type EndpointSettings, type QueryParamsMapper, type QueryParamsMapperReturn, createEndpoint } from '@/shared/api/endpoint';
+import type { BlackLabApi } from '@/shared/api/types';
 import { normalizeFormat, normalizeIndex, normalizeIndexBase, normalizeServerInfo } from '@/shared/blacklab-helpers/normalize/normalize-corpus';
 import { normalizeDoc, normalizeDocResponse, normalizeHit, normalizeHitResponse } from '@/shared/blacklab-helpers/normalize/normalize-results';
+import { ApiError } from '@/shared/http/error';
+import { CancelableRequest, rejectedRequest } from '@/shared/http/request';
 
 /** Contains URL mappings for requests to the selected BlackLab API version. */
 function createBlackLabPaths(version: '4' | '5') {

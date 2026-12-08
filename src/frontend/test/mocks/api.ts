@@ -1,8 +1,9 @@
 import { vi, type Mock } from 'vitest';
 
-import { ApiError, type BlackLabApi, type CancelableRequest, type FrontendApi } from '@/shared/api/lib/api-types';
-import { rejectedRequest as rejectedApiRequest, resolvedRequest } from '@/shared/api/lib/api-utils';
 import { createApiPlugin } from '@/shared/api/plugin';
+import type { BlackLabApi, FrontendApi } from '@/shared/api/types';
+import { ApiError } from '@/shared/http/error';
+import { rejectedRequest as rejectedApiRequest, resolvedRequest, type CancelableRequest } from '@/shared/http/request';
 
 type MockApiValue<TMethod> = TMethod extends (...args: infer Args) => CancelableRequest<infer Value> ? Value | ((...args: Args) => CancelableRequest<Value>) : never;
 

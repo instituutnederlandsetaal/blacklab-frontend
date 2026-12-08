@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { ApiError } from '@/shared/api/lib/api-types';
-import { handleError } from '@/shared/api/lib/api-utils';
+import { handleError } from '@/shared/api/response-error';
+import { ApiError } from '@/shared/http/error';
 
 function responseError(data: unknown, contentType: string) {
 	return {

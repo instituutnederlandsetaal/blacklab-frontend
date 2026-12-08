@@ -55,7 +55,7 @@ import { makeRows } from '@/pages/search/results/table/table-layout';
 import type { BLDocResults, BLHitResults, BLSearchParameters } from '@/types/blacklabtypes';
 
 import { useBlackLabApi } from '@/shared/api';
-import { ApiError } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
 import { useRequestResource } from '@/shared/loadable/request-resource';
 
 import GenericTable from '@/pages/search/results/table/GenericTable.vue';

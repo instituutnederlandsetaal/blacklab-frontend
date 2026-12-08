@@ -8,7 +8,7 @@ import { serializeExclusionClause } from '@/pages/config/pos-exclusions';
 import type { NormalizedAnnotation, NormalizedIndex } from '@/types/apptypes';
 import type { BLTermOccurances } from '@/types/blacklabtypes';
 
-import { CancelableRequest } from '@/shared/api/lib/api-types';
+import { CancelableRequest } from '@/shared/http/request';
 
 import POS from '@/pages/config/POS.vue';
 import POSStep3 from '@/pages/config/POS_3.vue';

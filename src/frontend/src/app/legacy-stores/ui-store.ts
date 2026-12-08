@@ -15,8 +15,8 @@ import type * as AppTypes from '@/types/apptypes';
 import type * as BLTypes from '@/types/blacklabtypes';
 import { getMetadataFieldValues } from '@/types/blacklabtypes';
 
-import type { ApiError } from '@/shared/api/lib/api-types';
 import { debugLog } from '@/shared/debug/debug';
+import type { ApiError } from '@/shared/http/error';
 
 type CustomView = {
 	id: string;

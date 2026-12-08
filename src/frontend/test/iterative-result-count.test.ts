@@ -5,7 +5,9 @@ import { createIterativeResultCountLoader, type TotalsInput } from '@/pages/sear
 import type { ExecutedSearchRequest } from '@/pages/search/model/results/result-types';
 import type { BLSearchResult } from '@/types/blacklabtypes';
 
-import { ApiError, type BlackLabApi, CancelableRequest } from '@/shared/api/lib/api-types';
+import type { BlackLabApi } from '@/shared/api/types';
+import { ApiError } from '@/shared/http/error';
+import { CancelableRequest } from '@/shared/http/request';
 
 type SearchState = 'counting' | 'finished' | 'limited';
 type PendingRequest = {

@@ -16,7 +16,7 @@ import { createSubmittedSearch } from '@/pages/search/model/submitted-search';
 
 import { createCorpus, createSearchFormFixture, selectRenderedForm } from './search-form-fixture';
 
-import { CancelableRequest } from '@/shared/api/lib/api-types';
+import { CancelableRequest } from '@/shared/http/request';
 
 import QueryForm from '@/pages/search/form/QueryForm.vue';
 

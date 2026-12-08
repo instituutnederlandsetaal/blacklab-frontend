@@ -17,7 +17,7 @@ import { provideSearchSummary } from '@/pages/search/model/search-summary';
 import { createSubmittedSearch } from '@/pages/search/model/submitted-search';
 import type { Corpus, Tagset } from '@/types/apptypes';
 
-import type { BlackLabApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi } from '@/shared/api/types';
 import type { Translate } from '@/shared/i18n';
 import type { RetryableLoadable } from '@/shared/loadable/reactive';
 

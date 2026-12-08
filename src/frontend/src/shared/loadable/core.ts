@@ -1,4 +1,4 @@
-import type { ApiError } from '@/shared/api/lib/api-types';
+import type { ApiError } from '@/shared/http/error';
 
 export enum LoadableState {
 	loading,

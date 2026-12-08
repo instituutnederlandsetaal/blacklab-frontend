@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { ApiError } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
 import { combine } from '@/shared/loadable/combine';
 import { isLoadable, isError, isLoading, isEmpty, Loadable, LoadableState } from '@/shared/loadable/core';
 

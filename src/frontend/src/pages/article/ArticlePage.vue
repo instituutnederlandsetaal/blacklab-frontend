@@ -109,7 +109,7 @@ import { useArticlePageState } from '@/pages/article/model/article-page-state';
 import { createArticleResources, type Input } from './model/article-resources';
 
 import { useBlackLabApi, useFrontendApi } from '@/shared/api';
-import type { ApiError } from '@/shared/api/lib/api-types';
+import type { ApiError } from '@/shared/http/error';
 import { Loadable } from '@/shared/loadable/core';
 
 import Collapsible from '@/shared/ui/Collapsible.vue';

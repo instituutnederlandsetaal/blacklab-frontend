@@ -5,7 +5,7 @@ import { createDefaultCqlQueryBuilderData, getQueryBuilderStateFromParsedQuery, 
 import { parseFixturesV4 } from './blacklab-4-parse-fixtures';
 import { parseFixtures } from './blacklab-parse-fixtures';
 
-import type { BlackLabApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi } from '@/shared/api/types';
 import { parseBcql } from '@/shared/blacklab-query/bcql-json-interpreter';
 import { compileCql } from '@/shared/blacklab-query/compile';
 

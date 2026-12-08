@@ -148,9 +148,10 @@ import type { NormalizedAnnotation } from '@/types/apptypes';
 import * as BLTypes from '@/types/blacklabtypes';
 
 import { useBlackLabApi } from '@/shared/api';
-import { ApiError, type CancelableRequest } from '@/shared/api/lib/api-types';
 import { getSearchParameters, getTotalAvailableResults } from '@/shared/blacklab-helpers/normalize/result-helpers';
 import { debugLog } from '@/shared/debug/debug';
+import { ApiError } from '@/shared/http/error';
+import type { CancelableRequest } from '@/shared/http/request';
 import { useI18n } from '@/shared/i18n';
 import { localStorageSynced } from '@/shared/utils/localstore';
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createMockHttp } from './mocks/http';
 
 import { createBlackLabApi } from '@/shared/api/blacklabApi';
-import { ApiError } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
 
 beforeEach(() => vi.stubGlobal('WITH_CREDENTIALS', false));
 afterEach(() => vi.unstubAllGlobals());

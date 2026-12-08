@@ -46,7 +46,7 @@ import type { Corpus } from '@/types/apptypes';
 import type { NormalizedAnnotation, NormalizedMetadataField, Tagset } from '@/types/apptypes';
 import { blackLabSupportsCollocations } from '@/types/blacklabtypes';
 
-import type { BlackLabApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi } from '@/shared/api/types';
 import { disambiguatedAnnotationLabel, getAnnotationSubset, getMetadataSubset } from '@/shared/blacklab-helpers/field-groups';
 import { normalizeAnnotationUIType } from '@/shared/blacklab-helpers/normalize/normalize-corpus';
 import { parseBcql } from '@/shared/blacklab-query/bcql-json-interpreter';

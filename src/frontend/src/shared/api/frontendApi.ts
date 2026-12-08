@@ -2,8 +2,9 @@ import axios, { type AxiosRequestConfig } from 'axios';
 
 import { type CFPageConfig, type Tagset } from '@/types/apptypes';
 
-import { createEndpoint, type EndpointSettings } from '@/shared/api/lib/api-endpoint';
-import type { ApiError, DocumentContentsParameters, FrontendApi } from '@/shared/api/lib/api-types';
+import { createEndpoint, type EndpointSettings } from '@/shared/api/endpoint';
+import type { DocumentContentsParameters, FrontendApi } from '@/shared/api/types';
+import type { ApiError } from '@/shared/http/error';
 
 const frontendPaths = {
 	config: (indexId: string | null) => (indexId ? `${indexId}/api/config` : `api/config`),

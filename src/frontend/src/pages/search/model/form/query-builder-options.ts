@@ -2,7 +2,7 @@ import type { Customizations } from '@/customization-api/internal/internal-api';
 import type { CqlQueryBuilderOptions } from '@/features/cql-query-builder/model';
 import type { NormalizedAnnotation, NormalizedIndex } from '@/types/apptypes';
 
-import type { BlackLabApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi } from '@/shared/api/types';
 import { getAnnotationSubset } from '@/shared/blacklab-helpers/field-groups';
 import type { Translate } from '@/shared/i18n';
 import { optionValues } from '@/shared/utils/options';

@@ -1,6 +1,8 @@
 import type { BLHit } from '@/types/blacklabtypes';
 
-import { ApiError, CancelableRequest, type BlackLabApi } from '@/shared/api/lib/api-types';
+import type { BlackLabApi } from '@/shared/api/types';
+import { ApiError } from '@/shared/http/error';
+import { CancelableRequest } from '@/shared/http/request';
 
 /** BlackLab can cap annotation arrays while echoing the requested end offset, so advance by the values actually returned. */
 export function getDocumentSnippet(blacklab: BlackLabApi, indexId: string, docId: string, field: string | undefined, start: number, end: number): CancelableRequest<BLHit> {

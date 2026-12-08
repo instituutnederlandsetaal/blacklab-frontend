@@ -2,7 +2,7 @@
 import { User, UserManager } from 'oidc-client-ts';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { createEndpoint } from '@/shared/api/lib/api-endpoint';
+import { createEndpoint } from '@/shared/api/endpoint';
 import { createLoginSystem } from '@/shared/auth/loginsystem';
 
 afterEach(() => {

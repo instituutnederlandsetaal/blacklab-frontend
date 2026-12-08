@@ -11,7 +11,7 @@ import type { DisplaySettingsForRendering, HitRowData } from '@/pages/search/res
 import type { Corpus } from '@/types/apptypes';
 import type { BLHitResults } from '@/types/blacklabtypes';
 
-import { CancelableRequest } from '@/shared/api/lib/api-types';
+import { CancelableRequest } from '@/shared/http/request';
 
 import GroupRowDetails from '@/pages/search/results/table/GroupRowDetails.vue';
 

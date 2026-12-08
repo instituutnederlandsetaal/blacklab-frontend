@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ExecutedSearchRequest } from '@/pages/search/model/results/result-types';
 import type { BLDocResults, BLHitGroupResults, BLHitResults } from '@/types/blacklabtypes';
 
-import { ApiError, CancelableRequest } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
+import { CancelableRequest } from '@/shared/http/request';
 
 import ResultTotals from '@/pages/search/results/ResultTotals.vue';
 

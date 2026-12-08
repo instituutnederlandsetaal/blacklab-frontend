@@ -89,7 +89,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue';
 import type { NormalizedFormat } from '@/types/apptypes';
 
 import { useBlackLabApi } from '@/shared/api';
-import type { ApiError } from '@/shared/api/lib/api-types';
+import type { ApiError } from '@/shared/http/error';
 import type { Option, Options } from '@/shared/utils/options';
 
 import Modal from '@/shared/ui/Modal.vue';

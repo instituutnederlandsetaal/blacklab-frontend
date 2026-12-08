@@ -13,7 +13,8 @@ import { createArticleResources } from '@/pages/article/model/article-resources'
 import type { Corpus } from '@/types/apptypes';
 import { type BLDocInfo, type BLHitInDoc, type BLHitResults, type BLDocument } from '@/types/blacklabtypes';
 
-import { ApiError, CancelableRequest } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
+import { CancelableRequest } from '@/shared/http/request';
 import { LoadableState } from '@/shared/loadable/core';
 
 const ids = {

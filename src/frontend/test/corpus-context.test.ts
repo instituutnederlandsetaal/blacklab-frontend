@@ -5,7 +5,7 @@ import { nextTick, ref, watch } from 'vue';
 import { createCorpusContext } from '@/features/corpus/corpus-context';
 import type { CFPageConfig, NormalizedIndex } from '@/types/apptypes';
 
-import { CancelableRequest } from '@/shared/api/lib/api-types';
+import { CancelableRequest } from '@/shared/http/request';
 import { LoadableState } from '@/shared/loadable/core';
 
 function createDeferredRequest<T>() {

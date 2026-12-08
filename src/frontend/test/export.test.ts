@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Corpus } from '@/types/apptypes';
 import type { BLSearchResult } from '@/types/blacklabtypes';
 
-import { CancelableRequest } from '@/shared/api/lib/api-types';
+import { CancelableRequest } from '@/shared/http/request';
 
 import Export from '@/pages/search/results/Export.vue';
 

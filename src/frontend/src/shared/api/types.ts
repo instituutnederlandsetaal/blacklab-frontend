@@ -1,4 +1,4 @@
-import type { AxiosRequestConfig, Canceler } from 'axios';
+import type { AxiosRequestConfig } from 'axios';
 
 import type { CFPageConfig, NormalizedBlacklabServer, NormalizedFormat, NormalizedIndex, NormalizedIndexBase, Tagset } from '@/types/apptypes';
 import type {
@@ -19,6 +19,8 @@ import type {
 	BLTermOccurances,
 	BLUser,
 } from '@/types/blacklabtypes';
+
+import type { CancelableRequest } from '@/shared/http/request';
 
 type ApiEndpoint<ResponseType = never, Params extends any[] = []> = (...args: [...Params, requestParameters?: AxiosRequestConfig]) => CancelableRequest<ResponseType>;
 
@@ -78,62 +80,4 @@ export interface BlackLabApi {
 	getTermFrequencies: ApiEndpoint<BLTermOccurances, [indexId: string, annotationId: string, values?: string[], filter?: string, number?: number]>;
 	getTermAutocomplete: ApiEndpoint<string[], [indexId: string, annotatedFieldId: string, annotationId: string, prefix: string]>;
 	getMetadataAutocomplete: ApiEndpoint<string[], [indexId: string, metadataFieldId: string, prefix: string]>;
-}
-
-export class CancelableRequest<T> implements Promise<T> {
-	constructor(
-		public request: Promise<T>,
-		public cancel: Canceler,
-	) {}
-
-	get [Symbol.toStringTag]() {
-		return 'CancelableRequest';
-	}
-
-	public then<TResult1 = T, TResult2 = never>(
-		onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | null,
-		onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null,
-	): CancelableRequest<TResult1 | TResult2> {
-		return new CancelableRequest(this.request.then(onfulfilled, onrejected), this.cancel);
-	}
-	public catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | null): CancelableRequest<T | TResult> {
-		return new CancelableRequest(this.request.catch(onrejected), this.cancel);
-	}
-	public finally(onfinally?: (() => void) | null): CancelableRequest<T> {
-		return new CancelableRequest(this.request.finally(onfinally), this.cancel);
-	}
-
-	public static isCancelableRequest<T>(value: any): value is CancelableRequest<T> {
-		return value instanceof CancelableRequest;
-	}
-}
-
-export class ApiError extends Error {
-	/** Full technical details, if available, for expandable diagnostics. */
-	public readonly diagnostics: string | undefined;
-
-	public static CANCELLED = new ApiError('Request Cancelled', 'The request was cancelled by the user.', 'Cancelled', -1);
-
-	constructor(
-		public readonly title: string,
-		public readonly message: string,
-		/** Message representing the httpCode, like "Not Found" for 404 */
-		public readonly statusText: string,
-		/** Http code, -1 if generic network error, http code otherwise, or none if no network error at all. */
-		public readonly httpCode: number | undefined,
-		diagnostics?: string,
-	) {
-		super(message);
-		this.diagnostics = diagnostics;
-	}
-
-	get isCancelledRequest() {
-		return this === ApiError.CANCELLED;
-	}
-
-	public static wrap(error: any): ApiError {
-		if (error instanceof ApiError) return error;
-		if (error instanceof Error) return new ApiError('Unknown Error', `${error.message}`, 'Error', undefined);
-		return new ApiError(error?.title ?? 'Unknown Error', error?.message ?? `${JSON.stringify(error)}`, error?.statusText ?? 'Error', error?.httpCode ?? undefined, error?.diagnostics);
-	}
 }

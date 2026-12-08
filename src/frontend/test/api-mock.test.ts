@@ -6,7 +6,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 
 import { useBlackLabApi, useFrontendApi } from '@/shared/api';
-import { ApiError, CancelableRequest } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
+import { CancelableRequest } from '@/shared/http/request';
 
 describe('createMockApi', () => {
 	afterEach(() => {

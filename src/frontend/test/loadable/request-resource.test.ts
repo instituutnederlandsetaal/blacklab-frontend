@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils';
 import { describe, expect, test, vi } from 'vitest';
 import { effectScope, nextTick, ref, watch } from 'vue';
 
-import { ApiError } from '@/shared/api/lib/api-types';
+import { ApiError } from '@/shared/http/error';
 import { useRequestResource, type RequestLike, type RequestResource, type RequestResourceState, type RequestRun } from '@/shared/loadable/request-resource';
 
 function deferred<T>(cancel = vi.fn<() => void>()) {

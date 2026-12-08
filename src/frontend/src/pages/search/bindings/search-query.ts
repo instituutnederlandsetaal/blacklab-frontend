@@ -2,13 +2,13 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router';
 
 import { queryNumber, queryString } from '@/app/router/url/query';
 import { COLLOCATION_STRING_PARAMS } from '@/features/form/model/types/blacklab-params';
-import type { ResultSettings, SharedResultSettings, ResultViewState } from '@/pages/search/model/results/results-state';
+import type { ResultSettings, ResultViewState, SharedResultSettings } from '@/pages/search/model/results/results-state';
 import { samplingParameters } from '@/pages/search/model/results/search-parameters';
 import type { SubmittedQuery, SubmittedSearch } from '@/pages/search/model/submitted-search';
 import { isBLCollocationType } from '@/types/blacklabtypes';
 import { groupDisplayModes } from '@/types/group-display-mode';
 
-import { cleanQueryParams } from '@/shared/api/lib/api-utils';
+import { cleanQueryParams } from '@/shared/http/parameters';
 
 function parseCollocationContext(value: string): number | string | null {
 	const parts = value.trim().split(':');

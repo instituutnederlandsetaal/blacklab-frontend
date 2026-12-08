@@ -37,7 +37,7 @@ import type { NormalizedFormat } from '@/types/apptypes';
 import type { BLUser } from '@/types/blacklabtypes';
 
 import { useBlackLabApi } from '@/shared/api';
-import type { ApiError } from '@/shared/api/lib/api-types';
+import type { ApiError } from '@/shared/http/error';
 import type { Options } from '@/shared/utils/options';
 
 import Modal from '@/shared/ui/Modal.vue';

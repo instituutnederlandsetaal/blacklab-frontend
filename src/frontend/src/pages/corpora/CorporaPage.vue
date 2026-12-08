@@ -72,7 +72,8 @@ import { useLayout } from '@/app/shell/layout';
 import type { NormalizedBlacklabServer, NormalizedFormat, NormalizedIndexBase } from '@/types/apptypes';
 
 import { useBlackLabApi } from '@/shared/api/index.ts';
-import { ApiError, type CancelableRequest } from '@/shared/api/lib/api-types.ts';
+import { ApiError } from '@/shared/http/error';
+import type { CancelableRequest } from '@/shared/http/request';
 import { useRequestResource } from '@/shared/loadable/request-resource';
 
 import CorpusTable from './CorpusTable.vue';
