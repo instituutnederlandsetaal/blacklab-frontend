@@ -19,8 +19,8 @@
 					<debug
 						><li v-if="$route.name !== 'corpora'"><router-link :to="{ name: 'corpora' }">[Corpora]</router-link></li></debug
 					>
-					<li v-for="link in links" :key="link.attributes.href ?? link.attributes.to">
-						<component :is="link.isExternal ? 'a' : 'router-link'" v-bind="link.attributes">{{ link.label }}</component>
+					<li v-for="link in links" :key="link.href">
+						<component :is="link.component" v-bind="link.attributes">{{ link.label }}</component>
 					</li>
 				</ul>
 
@@ -74,14 +74,19 @@ const config = useCfPageConfig();
 const indexId = useCorpusId();
 const index = useCorpus({ IAcknowledgeItCanBeUndefined: true });
 const displayNameInNavbar = computed(() => config.value.displayName || index.value?.displayName || indexId.value || 'BlackLab Frontend');
-const links = computed<Array<{ label: string; attributes: Record<string, string>; isExternal: boolean }>>(() =>
-	config.value.navbarLinks.map(({ label, attributes }) => {
-		const { href, target, ...rest } = attributes;
-		const url = new URL(href, window.location.origin);
-		const to = url.origin === window.location.origin && routerPath(url, router.options.history.base);
-		return to ? { label, attributes: { ...rest, to }, isExternal: false } : { label, attributes, isExternal: true };
-	}),
-);
+const links = computed(() => {
+	const history = router.options.history;
+	const page = new URL(history.createHref(router.currentRoute.value.fullPath), window.location.origin);
+	return config.value.navbarLinks.map(({ label, attributes }) => {
+		const { href, ...rest } = attributes;
+		const url = URL.parse(href, page);
+		const path = url?.origin === page.origin && routerPath(url, history.base);
+		if (path && (!rest.target || rest.target === '_self') && !('download' in rest) && router.resolve(path).matched.length) {
+			return { label, href, component: 'router-link', attributes: { ...rest, to: path } };
+		}
+		return { label, href, component: 'a', attributes };
+	});
+});
 
 function hideBanner() {
 	bannerFromLocalStorage.value = config.value.bannerMessage!;

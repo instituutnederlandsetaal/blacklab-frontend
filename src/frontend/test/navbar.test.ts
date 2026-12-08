@@ -56,6 +56,48 @@ test.each([
 	expect(routerPath(new URL(href, window.location.origin), base)).toBe(expected);
 });
 
+test('configured links resolve relative to the displayed page and preserve their browser target', async () => {
+	const router = createRouter({
+		history: createMemoryHistory(),
+		routes: [
+			{ name: 'corpora', path: '/', component: {} },
+			{ name: 'search', path: '/:corpus/search', component: {} },
+			{ name: 'about', path: '/:corpus/about', component: {} },
+		],
+	});
+	await router.push('/one/search');
+	const config = {
+		navbarLinks: [
+			{ label: 'About', attributes: { href: 'about', target: '_self' } },
+			{ label: 'Overview', attributes: { href: '/', target: '_blank' } },
+			{ label: 'Manual', attributes: { href: '/assets/manual.pdf', target: '_self' } },
+		],
+	};
+	const wrapper = mount(Navbar, {
+		global: {
+			plugins: [router, createMockCorpusContext({ config }), app => provideCorpusId(app, ref<string>())],
+			stubs: { LoginButton: true, LocaleSelector: true },
+		},
+	});
+	const links = () => wrapper.findAll('.navbar-nav a');
+	await links()[0].trigger('click');
+	await flushPromises();
+	expect(router.currentRoute.value.path).toBe('/one/about');
+	expect(links()[1].attributes('target')).toBe('_blank');
+	// Observe the browser's default action after the link's own click handler.
+	wrapper.element.addEventListener(
+		'click',
+		(event: Event) => {
+			expect(event.defaultPrevented).toBe(false);
+			event.preventDefault();
+		},
+		{ once: true },
+	);
+	await links()[2].trigger('click');
+	await router.push('/two/search');
+	expect(links()[0].attributes('href')).toBe('/two/about');
+});
+
 test('suppresses resolved logo writes after reconfiguration and unmount', async () => {
 	const router = createRouter({ history: createMemoryHistory(), routes: [{ name: 'corpora', path: '/', component: { template: '<div />' } }] });
 	await router.push('/');
