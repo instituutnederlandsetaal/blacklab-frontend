@@ -1,6 +1,6 @@
 # Page state, URLs, and history
 
-Search uses unidirectional data flow. Components read state from the feature instance and send edits to the owner. The URL represents the submitted query and the selected result view. The URL bindings restore page state on navigation. The history dialog navigates with Vue Router, and result tables use its named article route to build links.
+The search URL identifies the submitted query, selected view, and result controls. The mounted search page owns these along with its form draft and query history.
 
 ```text
 editable form ──submit──> submitted search ─┐
@@ -21,16 +21,16 @@ initial load / Back / Forward / saved search ──> restore application state
 | Expanded request range                               | Pure derivation of selection and preference | Never stored or serialized                 |
 | Unknown URL parameters and hash                      | URL binding                                 | Preserved from incoming search             |
 
-The search feature creates the owners and connects them to two bindings. `pages/search/bindings/search-form-binding.ts` handles form submission, reset, and draft restoration. `pages/search/bindings/search-url-binding.ts` restores incoming routes and publishes result changes. Corpus changes reset the owners together in `search-plugin.ts`. The results instance exposes the effective API request as `results.parameters`, computed from the submitted snapshot, corpus, and selected view controls.
+`SearchPage.vue` creates the state after the corpus loads. The editable draft and its submission and restore actions live in `bindings/search-form-binding.ts`. Results requests derive from the submitted snapshot, corpus and selected view controls through `results.parameters`.
 
 ## State transitions
 
 - **Submit:** capture the compiled form as a submitted query, apply its result presets, select the target view, and reset every view to the first preferred page. Later draft edits do not affect that snapshot.
 - **Result control or tab change:** update the relevant store immediately. Switching views retains each view's selection. Requests derive from the selected view, and the binding updates the URL afterward.
-- **Initial load, browser navigation, or saved-search loading:** decode query and result settings synchronously, reset all views to defaults, then hydrate only the matched view. Restore the editable form asynchronously without replacing result controls. The form is visible for orientation during loading; input made before restoration finishes can be replaced.
+- **Initial load, browser navigation, or saved-search loading:** decode query and result settings synchronously, reset all views to defaults, then hydrate only the matched view. Restore the editable form asynchronously without replacing result controls. The form accepts edits once its configured scripts and draft restoration have settled.
 - **Reset:** clear the submitted query and selected view and reset the form and result views.
 - **Form runtime replacement:** restore the new form from the submitted search, preserving result settings. Changes to the submitted search, corpus, or runtime can supersede a restoration while the before-state-loaded hook runs.
-- **Corpus change:** recreate the view modules and initialize the stores for the new corpus before publishing its context.
+- **Corpus change:** unmount the old page, then create a fresh search session and load the saved history for the new corpus.
 
 Eligibility belongs to the view. Every registered view stays selectable. A collocation query with `docs` selected displays the inactive-view message and makes no documents request.
 
@@ -54,11 +54,9 @@ Missing URL counts use the preference at hydration time. The preference is never
 
 ## URL and history boundary
 
-The search and article URL bindings share `createUrlBinding` in `shared/url/binding.ts`. On incoming navigation it stops publishing, lets the page restore URL-visible state synchronously, then watches for changes. Draft restoration can finish later. Each outgoing write carries an identity until navigation settles, so Back and Forward can restore that same entry on later visits.
+`shared/url/search.ts` owns the link format used by the search page, history replay and file import. `shared/url/search-navigation.ts` reads the route when the page mounts and on successful navigation. It subscribes to edits after applying the incoming query so opening a bookmark preserves its spelling and fragment. A link that requests sampling without a seed gets its generated seed through a history replacement.
 
-`shared/url/article-query.ts` reads article parameters and writes the query used by both result links and the article URL binding.
-
-`search-query.ts` reads and writes the submitted query, selected view controls, and extension parameters. Opening a link preserves its spelling and hash. When a shared link requests sampling without a seed, the search binding replaces the URL with the generated seed.
+Only the mounted page publishes edits. A result change can update the address while a user types in the form. A Back, Forward or saved-search navigation restores the submitted draft and resets inactive views. `shared/url/article.ts` constructs the article links used by result rows and reads them in the article page.
 
 The search feature records a history entry after the binding publishes a result URL. Opening a saved search restores its draft even if its URL is already current. Importing a link adds it to history and leaves the active search alone. The history store decodes each entry once and uses its submitted search and grouping for deduplication. On import it uses the form runtime to reconstruct the display summary.
 
