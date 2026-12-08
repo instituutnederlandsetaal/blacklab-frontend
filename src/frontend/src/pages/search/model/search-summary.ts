@@ -18,11 +18,6 @@ export function summarizeCompiledForm(result: CompiledFormResult) {
 	};
 }
 
-function summarizeSubmittedSearch(submitted?: SubmittedSearch, compiled?: CompiledFormResult | null): SearchSummary {
-	const summaries = compiled ? summarizeCompiledForm(compiled) : undefined;
-	return { pattern: summaries?.pattern || submitted?.params.patt || undefined, filter: summaries?.filter || submitted?.params.filter || undefined };
-}
-
 /** Return undefined when no field contributes, so callers can fall back to raw query text. */
 function formatSummaryEntries(entries: readonly SummaryEntry[], type: SummaryType): string | undefined {
 	const matching = entries.filter(entry => entry.summaryType.includes(type));
@@ -31,5 +26,10 @@ function formatSummaryEntries(entries: readonly SummaryEntry[], type: SummaryTyp
 
 /** Summarize the submitted query; editable drafts and result controls are not inputs. */
 export function createSearchSummary(submittedInput: MaybeRefOrGetter<SubmittedSearch | undefined>, restored: Readonly<Ref<RestoredForm | null>>) {
-	return computed(() => summarizeSubmittedSearch(toValue(submittedInput), restored.value?.submittedResult));
+	return computed<SearchSummary>(() => {
+		const params = toValue(submittedInput)?.params;
+		const compiled = restored.value?.submittedResult;
+		const summary = compiled && summarizeCompiledForm(compiled);
+		return { pattern: summary?.pattern || params?.patt || undefined, filter: summary?.filter || params?.filter || undefined };
+	});
 }
