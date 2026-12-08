@@ -7,21 +7,21 @@ import { nextTick, ref, shallowRef, type Ref } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 
 import { searchFormIds } from '@/customization-api/shared/form/ids';
-import type { CorpusContext } from '@/features/corpus/corpus-context';
 import { ContainerRenderer, createCollocationTarget, filterTextController, FormBuilder, FormRuntime, TextField, type CompiledFormResult } from '@/features/form';
 import { createSearchFormBinding } from '@/pages/search/bindings/search-form-binding';
-import { createSearchUrlBinding } from '@/pages/search/bindings/search-url-binding';
-import * as HistoryStore from '@/pages/search/history/query-history-store';
 import type { EffectiveSearchParameters } from '@/pages/search/model/results/result-types';
 import { ResultsState } from '@/pages/search/model/results/results-state';
 import { createSubmittedSearch, type SubmittedSearchState } from '@/pages/search/model/submitted-search';
 import type { Corpus } from '@/types/apptypes';
 
-import { createCorpus, createSearchFormFixture } from './form/search-form-fixture';
+import { createCorpus, createSearchFormFixture } from '../form/search-form-fixture';
+
+import { createSearchNavigation } from '@/shared/url/search-navigation';
 
 let loadedCorpus: Ref<Corpus | undefined>;
 let submittedSearch: SubmittedSearchState;
 let results: ResultsState;
+let saved: string[];
 const cleanup: (() => void)[] = [];
 const base = '/blacklab-frontend';
 const path = '/test-corpus/search';
@@ -67,14 +67,13 @@ async function setup(
 		customizationsReady,
 		beforeStateLoaded: () => beforeStateLoaded(runtime),
 		results,
-		corpus: loadedCorpus,
 		runtime,
 		submitted: submittedSearch,
 	});
-	const binding = createSearchUrlBinding(router, { corpus: loadedCorpus, search: submittedSearch, form: searchForm, results, onResultsUrl: url => HistoryStore.actions.addEntry({ url }) });
+	const stop = createSearchNavigation(router, { corpus: corpus.id!, search: submittedSearch, results, onResultsUrl: url => saved.push(url) });
 
 	const sync = {
-		...binding,
+		stop,
 		run: async (change: () => unknown) => {
 			change();
 			await nextTick();
@@ -107,8 +106,7 @@ beforeEach(() => {
 		ref(20),
 	);
 	vi.stubGlobal('CONTEXT_URL', base);
-	const context = { index: corpus } as CorpusContext;
-	HistoryStore.init(context);
+	saved = [];
 });
 afterEach(() => {
 	cleanup
@@ -120,11 +118,11 @@ afterEach(() => {
 });
 
 describe('search URLs and browser history', () => {
-	test('runs beforeStateLoaded once per corpus even when the hook rebuilds the form', async () => {
+	test('runs beforeStateLoaded once per visit even when the hook rebuilds the form', async () => {
 		const beforeStateLoaded = vi.fn(async (runtime: Ref<FormRuntime | null>) => {
 			runtime.value = form({ withField: true });
 		});
-		const { router, runtime, loadedCorpus, sync, activeSearchParameters } = await setup(undefined, { beforeStateLoaded });
+		const { router, runtime, sync, activeSearchParameters } = await setup(undefined, { beforeStateLoaded });
 		await restored(activeSearchParameters);
 		expect(beforeStateLoaded).toHaveBeenCalledTimes(1);
 
@@ -133,15 +131,12 @@ describe('search URLs and browser history', () => {
 		await router.push(`${path}/hits?patt=${encodeURIComponent('[word="later"]')}`);
 		await restored(activeSearchParameters, '[word="later"]');
 		expect(beforeStateLoaded).toHaveBeenCalledTimes(1);
-
-		loadedCorpus.value = { ...corpus };
-		await vi.waitFor(() => expect(beforeStateLoaded).toHaveBeenCalledTimes(2));
 	});
 
 	test('waits for corpus scripts to register their hooks before restoring the first search', async () => {
 		const customizationsReady = ref(false);
 		const configured = vi.fn();
-		const { sync, runtime } = await setup(`${path}/docs?f.form=search.simple&f.late=Austen`, {
+		const { restoring, runtime } = await setup(`${path}/docs?f.form=search.simple&f.late=Austen`, {
 			customizationsReady,
 			beforeStateLoaded: async runtime => {
 				configured();
@@ -150,12 +145,12 @@ describe('search URLs and browser history', () => {
 		});
 		await flushPromises();
 		expect(configured).not.toHaveBeenCalled();
-		expect(sync.initialReadSettled.value).toBe(false);
+		expect(restoring.value).toBe(true);
 		customizationsReady.value = true;
 		await flushPromises();
 		expect(configured).toHaveBeenCalledOnce();
 		expect(runtime.value?.state.state.value.late).toMatchObject({ value: 'Austen' });
-		expect(sync.initialReadSettled.value).toBe(true);
+		expect(restoring.value).toBe(false);
 	});
 
 	test('restores the editable form on each navigation after a failed customization hook', async () => {
@@ -175,17 +170,15 @@ describe('search URLs and browser history', () => {
 		expect(log).toHaveBeenCalledWith('beforeStateLoaded hook failed', error);
 	});
 
-	test('waits for the incoming search form to finish restoring before the initial page is ready', async () => {
+	test('runs the incoming search while the editable form waits for its hook', async () => {
 		const gate = deferred();
-		const { router, activeSearchParameters, sync, restoring } = await setup(`${path}/hits?patt=${encodeURIComponent(pattern)}&sample=25`, { beforeStateLoaded: () => gate.promise });
+		const { router, activeSearchParameters, restoring } = await setup(`${path}/hits?patt=${encodeURIComponent(pattern)}&sample=25`, { beforeStateLoaded: () => gate.promise });
 
 		await vi.waitFor(() => expect(router.currentRoute.value.query.sampleseed).toBeDefined());
 
-		expect(sync.initialReadSettled.value).toBe(false);
 		expect(restoring.value).toBe(true);
 		gate.resolve();
 		await restored(activeSearchParameters);
-		expect(sync.initialReadSettled.value).toBe(true);
 		expect(restoring.value).toBe(false);
 	});
 
@@ -194,7 +187,6 @@ describe('search URLs and browser history', () => {
 		await restored(activeSearchParameters);
 		const seed = activeSearchParameters.value?.sampleseed;
 		expect(Number.isSafeInteger(seed)).toBe(true);
-		expect(sync.initialReadSettled.value).toBe(true);
 		expect(router.currentRoute.value.query.sampleseed).toBe(String(seed));
 		expect(results.settings.sampleSeed).toBe(seed);
 		await sync.run(() => (results.view('hits').state.first = 20));
@@ -286,7 +278,51 @@ describe('search URLs and browser history', () => {
 		await flushPromises();
 		expect(router.currentRoute.value.query).toEqual({ filter: 'author:Austen' });
 		expect(activeSearchParameters.value?.filter).toBe('author:Austen');
-		expect(HistoryStore.getState()).toEqual([]);
+		expect(saved).toEqual([]);
+	});
+
+	test('replaying the pending address from history restores the saved draft', async () => {
+		const { router, runtime } = await setup(`${path}/hits?f.form=search.simple&f.late=saved`);
+		runtime.value = form({ withField: true });
+		await flushPromises();
+		runtime.value.state.state.value.late = { value: 'unsent', caseSensitive: false };
+		const entered = deferred();
+		const release = deferred();
+		let destination = '';
+		router.beforeEach(to => {
+			if (!destination) {
+				destination = to.fullPath;
+				entered.resolve();
+				return release.promise;
+			}
+		});
+		results.view('hits').state.sort = '-size';
+		await entered.promise;
+		try {
+			await router.push(destination);
+			await flushPromises();
+			expect(runtime.value.state.state.value.late).toMatchObject({ value: 'saved' });
+			expect(saved).toEqual([]);
+		} finally {
+			release.resolve();
+		}
+	});
+
+	test('a rejected result edit restores the controls and leaves the unsent draft editable', async () => {
+		const { router, runtime, sync } = await setup(`${path}/hits?f.form=search.simple&f.late=saved`);
+		runtime.value = form({ withField: true });
+		await flushPromises();
+		runtime.value.state.state.value.late = { value: 'unsent', caseSensitive: false };
+		const remove = router.beforeEach(() => false);
+		const hits = results.view('hits');
+		await sync.run(() => hits.setRange({ first: 20, number: 20 }));
+		expect(hits.state.first).toBe(0);
+		expect(runtime.value.state.state.value.late).toMatchObject({ value: 'unsent' });
+		expect(saved).toEqual([]);
+		remove();
+		await sync.run(() => hits.setRange({ first: 20, number: 20 }));
+		expect(router.currentRoute.value.query.first).toBe('20');
+		expect(saved).toHaveLength(1);
 	});
 
 	test('a replacement form restores only the current URL after a pending hook', async () => {
@@ -337,14 +373,14 @@ describe('search URLs and browser history', () => {
 			first: '0',
 			number: '20',
 		});
-		const history = [...HistoryStore.getState()];
+		const history = [...saved];
 		const browserEntries = window.history.length;
 		runtime.value!.state.state.value.late = { value: 'unsent draft', caseSensitive: false };
 		runtime.value = form({ collocations: true, withField: true });
 		await nextTick();
 		await restored(activeSearchParameters);
 		expect(runtime.value.state.state.value.late).not.toEqual({ value: 'unsent draft', caseSensitive: false });
-		expect(HistoryStore.getState()).toEqual(history);
+		expect(saved).toEqual(history);
 		expect(window.history.length).toBe(browserEntries);
 		expect(activeSearchParameters.value).toMatchObject({ ...params, scorertype: 'coll-salience', viewgroup: 'word:ship', sort: '-size', sample: 25, sampleseed: 123 });
 		expect(window.location.href).toBe(url);
@@ -388,7 +424,7 @@ describe('search URLs and browser history', () => {
 		expect(router.currentRoute.value.fullPath).toBe(incoming);
 		expect(window.history.length).toBe(browserEntries);
 		await sync.run(() => (results.view('hits').state.first = 20));
-		expect(router.currentRoute.value.query).toMatchObject({ patt: pattern, pattgapdata: 'water', interface: '{"form":"search"}' });
+		expect(router.currentRoute.value.query).toMatchObject({ patt: pattern, pattgapdata: 'water' });
 		await sync.run(() => searchForm.submit({ ...submittedQuery(), params: {} }));
 		expect(router.currentRoute.value.query).not.toHaveProperty('query');
 		expect(router.currentRoute.value.query).not.toHaveProperty('field');
