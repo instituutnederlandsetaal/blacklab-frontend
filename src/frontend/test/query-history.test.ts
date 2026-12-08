@@ -58,10 +58,13 @@ describe('URL query history', () => {
 		});
 	});
 
-	test('reads the v4 Explore grouping and export label', () => {
-		const url = '/test/search/hits?patt=[]&group=context:lemma:s:H&interface=' + encodeURIComponent('{"form":"explore","exploreMode":"frequency"}');
+	test.each([
+		['context:lemma:s:H', { interface: JSON.stringify({ form: 'explore', exploreMode: 'frequency' }) }],
+		['hit:lemma', { 'f.form': searchFormIds.exploreForm('frequency'), 'f.explore-frequency-annotation': 'lemma' }],
+	] as const)('exports the Frequency label for a saved %s grouping', (group, form) => {
+		const url = '/test/search/hits?' + new URLSearchParams({ patt: '[]', group, ...form });
 		history.actions.addEntry({ url });
-		expect(history.getState()[0]).toMatchObject({ groupBy: ['context:lemma:s:H'], exportResults: 'frequency', displayValues: { pattern: '[]' } });
+		expect(history.getState()[0]).toMatchObject({ groupBy: [group], exportResults: 'frequency', displayValues: { pattern: '[]' } });
 	});
 
 	test('rejects malformed or non-search links without losing other saved searches', () => {
