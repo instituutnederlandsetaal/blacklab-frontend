@@ -1,6 +1,7 @@
 import { parseQuery, type LocationQuery, type LocationQueryRaw } from 'vue-router';
 
-import { FORM_QUERY_PREFIX } from '@/features/form/model/persistence/query';
+import { searchFormIds } from '@/customization-api/shared/form/ids';
+import { FORM_QUERY_PREFIX, FORM_SELECTOR_QUERY_KEY, formQueryCodec } from '@/features/form/model/persistence/query';
 import { COLLOCATION_STRING_PARAMS } from '@/features/form/model/types/blacklab-params';
 import type { ResultViewState, SharedResultSettings } from '@/pages/search/model/results/results-state';
 import { samplingParameters } from '@/pages/search/model/results/search-parameters';
@@ -9,10 +10,6 @@ import { isBLCollocationType } from '@/types/blacklabtypes';
 import { groupDisplayModes } from '@/types/group-display-mode';
 
 import { queryString, queryNumber } from './parameters';
-
-export function searchLocation(corpus: string, results: string | null, query: LocationQueryRaw = {}, hash = '') {
-	return { name: 'search', params: { corpus, results: results ?? '' }, query, hash };
-}
 
 /** A saved search can come from another deployment. Replay the search on this router's base. */
 export function readSearchLink(href: string, origin: string) {
@@ -43,6 +40,26 @@ function readDisplayState(value: string | null): unknown {
 	} catch {
 		return null;
 	}
+}
+
+/** Translate the v4 Simple single-word and Explore Frequency links to the standard form's persisted fields. */
+function readV4Form(value: string, params: SubmittedQuery, groupBy: string[]): LocationQuery {
+	let ui;
+	try {
+		ui = JSON.parse(value);
+	} catch {
+		return {};
+	}
+	if (!params.patt || params.pattgapdata || params.colltype) return {};
+	if (ui?.form === 'search' && ui.patternMode === 'simple') {
+		const match = /^\[([\w-]+)="([\p{L}\p{M}\p{N}_-]+)"\]$/u.exec(params.patt);
+		if (match && !formQueryCodec.isReserved(match[1])) return { [FORM_SELECTOR_QUERY_KEY]: searchFormIds.searchForm('simple'), [formQueryCodec.key(match[1])]: match[2] };
+	}
+	if (ui?.form === 'explore' && ui.exploreMode === 'frequency' && params.patt === '[]' && groupBy.length === 1) {
+		const annotation = /^hit:([\w-]+)(?::s)?$/.exec(groupBy[0])?.[1] ?? /^context:([\w-]+):s:H$/.exec(groupBy[0])?.[1];
+		if (annotation) return { [FORM_SELECTOR_QUERY_KEY]: searchFormIds.exploreForm('frequency'), [formQueryCodec.key('explore-frequency-annotation')]: annotation };
+	}
+	return {};
 }
 
 export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number) {
@@ -112,14 +129,15 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 		sampleSize: count ?? (percentage !== null && percentage >= 0 && percentage <= 100 ? percentage : null),
 		sampleSeed: integer(takeNumber('sampleseed'), Number.MIN_SAFE_INTEGER),
 	};
-	const form: LocationQuery = {};
-	delete extras.interface;
+	const legacy = take('interface');
+	let form: LocationQuery = {};
 	for (const [key, value] of Object.entries(extras)) {
 		if (key.startsWith(FORM_QUERY_PREFIX) && value !== undefined) {
 			form[key] = value;
 			delete extras[key];
 		}
 	}
+	if (legacy && !Object.keys(form).length) form = readV4Form(legacy, params, groupBy);
 	return { submitted: { params, form }, view, global, extras };
 }
 
