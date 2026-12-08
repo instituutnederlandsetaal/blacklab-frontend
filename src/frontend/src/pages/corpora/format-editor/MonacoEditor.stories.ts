@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { nextTick, ref } from 'vue';
 
-import monaco from './monacoEditor';
+import monaco from './monaco';
 
 import MonacoEditor from './MonacoEditor.vue';
 

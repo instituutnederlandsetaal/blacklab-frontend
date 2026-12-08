@@ -3,7 +3,7 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import MonacoEditor from '@/shared/ui/MonacoEditor.vue';
+import MonacoEditor from '@/pages/corpora/format-editor/MonacoEditor.vue';
 
 type FakeModel = {
 	value: string;
@@ -31,7 +31,7 @@ const mock = vi.hoisted(() => ({
 	uriFrom: vi.fn((value: unknown) => value),
 }));
 
-vi.mock('@/shared/ui/monacoEditor', () => ({
+vi.mock('@/pages/corpora/format-editor/monaco', () => ({
 	default: {
 		Uri: { from: mock.uriFrom },
 		editor: {

@@ -104,7 +104,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; create: []; success: [message: string] }>();
 const blacklab = useBlackLabApi();
 // This causes the Monaco editor to become its own bundle, since it is bigger than the rest of the application code combined.
-const MonacoEditor = defineAsyncComponent(() => import('@/shared/ui/MonacoEditor.vue'));
+const MonacoEditor = defineAsyncComponent(() => import('./format-editor/MonacoEditor.vue'));
 
 const formatName = ref('');
 const formatPresetName = ref('');

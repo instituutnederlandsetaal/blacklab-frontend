@@ -19,7 +19,7 @@ import jsonWorkerUrl from 'monaco-editor/languages/features/json/json.worker.js?
 import { jsonDefaults } from 'monaco-editor/languages/features/json/register';
 import { configureMonacoYaml, type JSONSchema } from 'monaco-yaml';
 
-import yamlWorkerUrl from './monacoYaml.worker?worker&url';
+import yamlWorkerUrl from './yaml.worker?worker&url';
 
 function createWorker(workerUrl: string): Worker {
 	const url = new URL(workerUrl, window.location.href);

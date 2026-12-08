@@ -10,7 +10,7 @@ import type * as Monaco from 'monaco-editor/editor';
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { PropType } from 'vue';
 
-import monaco from './monacoEditor';
+import monaco from './monaco';
 
 type MonacoEditorLanguage = 'json' | 'yaml';
 
