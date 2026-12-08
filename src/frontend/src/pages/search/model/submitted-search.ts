@@ -20,8 +20,6 @@ export type SubmittedQuery = {
 export type SubmittedSearch = {
 	readonly params: Readonly<SubmittedQuery>;
 	readonly form: Readonly<Record<string, string | null | readonly (string | null)[]>>;
-	/** Older saved searches use this field for export labels. */
-	readonly legacyInterface?: string;
 };
 
 export type SubmittedSearchState = {

@@ -36,7 +36,7 @@
 						<td class="history-table-contain-text" :title="entry.grouping">{{ entry.grouping }}</td>
 						<td>
 							<div class="btn-group">
-								<button type="button" class="btn btn-default" @click="openSearch(entry.url)">{{ $t('history.search') }}</button>
+								<button type="button" class="btn btn-default" @click="openSearch(entry.path)">{{ $t('history.search') }}</button>
 								<button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown"><span class="caret" /></button>
 								<ul class="dropdown-menu dropdown-menu-right">
 									<li>
@@ -85,7 +85,7 @@
 						><button type="submit" class="btn btn-primary">{{ $t('history.importUrl') }}</button></span
 					>
 				</div>
-				<div v-if="importUrlError" class="text-danger">{{ importUrlError }}</div>
+				<div v-if="importUrlError" class="text-danger">{{ $t('history.invalidSearchUrl') }}</div>
 			</form>
 			<button v-else class="btn btn-link btn-open-import" @click="importUrlVisible = !importUrlVisible"><span class="fa fa-lg fa-plus"></span> {{ $t('history.importFromLink') }}</button>
 		</template>
@@ -102,7 +102,6 @@ import { useSearchFormSystem } from '@/pages/search/model/form/search-form-syste
 import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/grouping';
 
 import { useI18n } from '@/shared/i18n';
-import { routerPath } from '@/shared/url/router-path';
 import useUid from '@/shared/utils/uid';
 
 import Modal from '@/shared/ui/Modal.vue';
@@ -118,7 +117,7 @@ const shareUrlInput = useTemplateRef<HTMLInputElement>('shareUrlInput');
 const sessionStart = Date.now();
 const shownOlderEntries = ref(0);
 const sharingUrl = ref<string | null>(null);
-const importUrlError = ref<string | null>(null);
+const importUrlError = ref(false);
 const importUrlVisible = ref(false);
 const clearHistoryVisible = ref(false);
 const uid = useUid();
@@ -140,10 +139,8 @@ function resultLabel(viewedResults: string | null | undefined, collocation: bool
 	return viewedResults ?? '-';
 }
 
-async function openSearch(href: string) {
-	const url = new URL(href);
-	await nextTick();
-	let failure = await router.push(routerPath(url, router.options.history.base) ?? url.pathname + url.search + url.hash);
+async function openSearch(path: string) {
+	let failure = await router.push(path);
 	// Replaying the current search must also discard its unsent draft.
 	if (isNavigationFailure(failure, NavigationFailureType.duplicated) && router.currentRoute.value === failure.from) {
 		const { path, query, hash } = failure.from;
@@ -173,17 +170,16 @@ function importFromUrl() {
 	const input = importUrlInput.value!;
 	const importUrl = input.value;
 	if (!importUrl) {
-		importUrlError.value = null;
+		importUrlError.value = false;
 		importUrlVisible.value = false;
 		return;
 	}
-	if (!input.checkValidity()) {
-		importUrlError.value = 'Invalid url';
+	if (!input.checkValidity() || !HistoryStore.actions.addEntry({ url: importUrl }, runtime.value)) {
+		importUrlError.value = true;
 		return;
 	}
 
-	HistoryStore.actions.addEntry({ url: importUrl }, runtime.value);
-	importUrlError.value = null;
+	importUrlError.value = false;
 	importUrlVisible.value = false;
 }
 

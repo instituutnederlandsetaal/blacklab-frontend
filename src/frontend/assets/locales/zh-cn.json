@@ -376,6 +376,7 @@
 		"delete": "删除",
 		"deleteAll": "全部删除",
 		"loadMore": "加载更多",
+		"invalidSearchUrl": "请输入搜索结果页面的网址。",
 		"importUrl": "导入网址",
 		"copyUrlHere": "在此处复制您的网址",
 		"importFromLink": "从链接导入",

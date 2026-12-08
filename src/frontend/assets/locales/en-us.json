@@ -376,6 +376,7 @@
 		"delete": "Delete",
 		"deleteAll": "Delete all",
 		"loadMore": "Load more",
+		"invalidSearchUrl": "Enter a search results URL.",
 		"importUrl": "Import url",
 		"copyUrlHere": "Copy your url here",
 		"importFromLink": "Import from a link",

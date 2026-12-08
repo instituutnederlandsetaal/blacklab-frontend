@@ -23,6 +23,28 @@ describe('URL query history', () => {
 		expect(getState()).toEqual([]);
 	});
 
+	test('imports the v4 tutorial link from another deployment and replays its local search path', () => {
+		const url = 'http://localhost:8080/blacklab-frontend/example/search/docs?patt=""';
+		expect(actions.addEntry({ url })).toBe(true);
+		expect(getState()[0]).toMatchObject({
+			path: '/example/search/docs?patt=%22%22',
+			viewedResults: 'docs',
+			displayValues: { pattern: '""' },
+		});
+	});
+
+	test('reads the v4 Explore grouping and export label', () => {
+		const url = '/test/search/hits?patt=[]&group=context:lemma:s:H&interface=' + encodeURIComponent('{"form":"explore","exploreMode":"frequency"}');
+		actions.addEntry({ url });
+		expect(getState()[0]).toMatchObject({ groupBy: ['context:lemma:s:H'], exportResults: 'frequency', displayValues: { pattern: '[]' } });
+	});
+
+	test('rejects malformed or non-search links without losing other saved searches', () => {
+		actions.addEntry({ url: '/test/search/hits?patt=[]' });
+		for (const url of ['http://[', '/test/search/%f0', '/search/hits', 'file:///test/search/hits']) expect(actions.addEntry({ url })).toBe(false);
+		expect(getState()).toHaveLength(1);
+	});
+
 	test.each(['', '/blacklab-frontend'])('includes the origin in saved result links under "%s" while preserving the trailing slash and hash', base => {
 		const url = `${base}/test-corpus/search/hits/?patt=[]#results`;
 		actions.addEntry({ url });

@@ -1,23 +1,24 @@
 import { stripIndent } from 'common-tags';
 import { shallowRef } from 'vue';
-import { parseQuery } from 'vue-router';
 
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import { type CorpusContext } from '@/features/corpus/corpus-context';
 import type { FormRuntime } from '@/features/form';
 import { FORM_SELECTOR_QUERY_KEY } from '@/features/form/model/persistence/query';
 import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
-import { readGroupBy, readSubmittedSearch } from '@/pages/search/bindings/search-query';
+import { defaults } from '@/pages/search/model/results/results-state';
 import { summarizeSubmittedSearch } from '@/pages/search/model/search-summary';
 import type { Corpus } from '@/types/apptypes';
 
 import { debugLog } from '@/shared/debug/debug';
-import { queryString } from '@/shared/url/blacklab-parameters';
+import { queryString } from '@/shared/url/parameters';
+import { readSearchQuery, readSearchLink } from '@/shared/url/search';
 import { stableStringify } from '@/shared/utils/stable-stringify';
 
 type HistoryEntryInput = { url: string; timestamp?: number; displayValues?: { pattern: string; filters: string } };
 type FullHistoryEntry = Required<HistoryEntryInput> & {
 	identity: string;
+	path: string;
 	viewedResults: string;
 	groupBy: string[];
 	collocation: boolean;
@@ -48,23 +49,21 @@ function exportView(query: Record<string, unknown>, viewedResults: string | null
 }
 
 function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntryInput, runtime?: FormRuntime | null): FullHistoryEntry | null {
-	const uri = new URL(url, window.location.origin);
-	const path = uri.pathname.split('/').filter(Boolean).map(decodeURIComponent);
-	const viewedResults = path.at(-1);
-	if (!viewedResults || path.at(-2) !== 'search') return null;
-	const query = parseQuery(uri.search);
-	const submitted = readSubmittedSearch(query);
+	const link = readSearchLink(url, window.location.origin);
+	if (!link) return null;
+	const { submitted, view } = readSearchQuery(link.query, defaults.pageSize);
 	const { params, form } = submitted;
-	const groupBy = params.colltype ? [] : readGroupBy(query);
+	const { groupBy } = view;
 	const summary = summarizeSubmittedSearch(submitted, runtime && restoreSubmittedForm(runtime, submitted).submittedResult);
 	return Object.freeze({
-		url: uri.href,
+		url: link.href,
+		path: link.path,
 		timestamp,
-		viewedResults,
+		viewedResults: link.results,
 		groupBy,
 		collocation: !!params.colltype,
 		hasGapValues: !!params.pattgapdata,
-		exportResults: exportView(query, viewedResults),
+		exportResults: exportView(link.query, link.results),
 		identity: stableStringify({ params, form, groupBy: [...groupBy].sort() }),
 		displayValues: { pattern: displayValues?.pattern || summary.pattern || '-', filters: displayValues?.filters || summary.filter || '-' },
 	});
@@ -118,9 +117,10 @@ const get = {
 const actions = {
 	addEntry: (entry: HistoryEntryInput, runtime?: FormRuntime | null) => {
 		const fullEntry = createEntry(entry, runtime);
-		if (!fullEntry) return;
+		if (!fullEntry) return false;
 		state.value = [fullEntry, ...state.value.filter(entry => entry.identity !== fullEntry.identity)].slice(0, 200);
 		saveToLocalStorage(state.value);
+		return true;
 	},
 	removeEntry: (i: number) => {
 		const entries = [...state.value];

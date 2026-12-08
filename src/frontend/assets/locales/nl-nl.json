@@ -376,6 +376,7 @@
 		"delete": "Verwijderen",
 		"deleteAll": "Alles verwijderen",
 		"loadMore": "Meer laden",
+		"invalidSearchUrl": "Voer de URL van een zoekresultaat in.",
 		"importUrl": "URL importeren",
 		"copyUrlHere": "Kopieer uw URL hier",
 		"importFromLink": "Importeren vanaf een link",
