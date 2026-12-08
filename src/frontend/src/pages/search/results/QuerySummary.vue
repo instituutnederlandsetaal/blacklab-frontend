@@ -7,14 +7,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { useSearchSummary } from '@/pages/search/model/search-summary';
+import type { SearchSummary } from '@/pages/search/model/search-summary';
 
 import { useI18n } from '@/shared/i18n';
 
 const translate = useI18n();
-const querySummary = useSearchSummary();
+const props = defineProps<{ query: SearchSummary }>();
 const summary = computed(() => {
-	const { pattern, filter } = querySummary.value;
+	const { pattern, filter } = props.query;
 	return [
 		pattern && `${pattern} ${translate.$t('results.querySummary.within')}`,
 		filter ? `${translate.$t('results.querySummary.documentsWhere')} ${filter}` : translate.$t('results.querySummary.allDocuments'),

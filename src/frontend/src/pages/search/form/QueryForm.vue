@@ -1,25 +1,22 @@
 <template>
-	<FormSystem v-if="runtime" :runtime="runtime" :inert="!formInteractive || undefined" @submit="submit" @reset="formBinding.reset" :class="containerClass">
+	<FormSystem v-if="runtime" :runtime="runtime" :inert="loading || undefined" @submit="submit" @reset="emit('reset')" :class="containerClass">
 		<template #actions>
 			<button type="button" class="btn btn-default btn-lg" @click="historyOpen = true">{{ $t('queryForm.history') }}</button>
 			<button type="button" class="btn btn-default btn-lg" @click="settingsOpen = true"><span class="glyphicon glyphicon-cog" style="vertical-align: text-top"></span></button>
 		</template>
 	</FormSystem>
 	<QueryFormSettings v-if="settingsOpen" id="settings" @close="settingsOpen = false" />
-	<History v-if="historyOpen" id="history" @close="historyOpen = false" />
+	<History v-if="historyOpen" :runtime="runtime" id="history" @close="historyOpen = false" />
 </template>
 
 <script setup lang="ts">
 import { stripIndent } from 'common-tags';
-import { computed, onScopeDispose, ref, watch } from 'vue';
+import { onScopeDispose, ref, watch } from 'vue';
 
-import { usePageBootstrap } from '@/app/router/page-bootstrap';
 import { useLayout } from '@/app/shell/layout';
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import { useCorpus } from '@/features/corpus/corpus-context';
-import type { CompiledFormResult } from '@/features/form';
-import { useSearchFormBinding } from '@/pages/search/bindings/search-form-binding';
-import { useSearchFormSystem } from '@/pages/search/model/form/search-form-system';
+import type { CompiledFormResult, FormRuntime } from '@/features/form';
 import { createFilteredResultCountLoader } from '@/pages/search/model/result-count/result-count-from-filters';
 import { useResultsState } from '@/pages/search/model/results/results-state';
 
@@ -29,13 +26,9 @@ import FormSystem from '@/features/form/ui/FormSystem.vue';
 import QueryFormSettings from '@/pages/search/form/QueryFormSettings.vue';
 import History from '@/pages/search/history/History.vue';
 
+defineProps<{ runtime: FormRuntime | null; loading: boolean }>();
+const emit = defineEmits<{ submit: [snapshot: CompiledFormResult]; reset: [] }>();
 const { containerClass } = useLayout();
-
-const runtime = useSearchFormSystem();
-const formBinding = useSearchFormBinding();
-const customizationsReady = usePageBootstrap().customizationsReady;
-// Scripts can replace the form and restoration can replace its draft; accept input once both have settled.
-const formInteractive = computed(() => customizationsReady.value && !formBinding.loading.value);
 const settingsOpen = ref(false);
 const historyOpen = ref(false);
 
@@ -62,6 +55,6 @@ function submit(snapshot: CompiledFormResult) {
 		if (!confirm(message)) return;
 	}
 	(document.activeElement as HTMLElement | null)?.blur();
-	formBinding.submit(snapshot);
+	emit('submit', snapshot);
 }
 </script>

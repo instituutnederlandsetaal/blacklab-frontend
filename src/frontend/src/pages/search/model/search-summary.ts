@@ -3,11 +3,7 @@ import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import type { CompiledFormResult, RestoredForm, SummaryEntry, SummaryType } from '@/features/form';
 import type { SubmittedSearch } from '@/pages/search/model/submitted-search';
 
-import createAppInjection from '@/shared/vue/injection';
-
 export type SearchSummary = { pattern?: string; filter?: string };
-
-export const [searchSummaryKey, provideSearchSummary, useSearchSummary] = createAppInjection<Readonly<Ref<SearchSummary>>>('searchSummary');
 
 export function summarizeCompiledForm(result: CompiledFormResult) {
 	return {

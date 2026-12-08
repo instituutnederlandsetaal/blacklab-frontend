@@ -2,9 +2,6 @@
 
 import { mount } from '@vue/test-utils';
 import { describe, expect, test, vi } from 'vitest';
-import { ref } from 'vue';
-
-import { provideSearchSummary } from '@/pages/search/model/search-summary';
 
 import BreadCrumbs from '@/pages/search/results/BreadCrumbs.vue';
 import QuerySummary from '@/pages/search/results/QuerySummary.vue';
@@ -16,8 +13,7 @@ describe('result support components', () => {
 		['', 'author: Austen', 'results.querySummary.documentsWhere author: Austen'],
 		['[word="water"]', 'author: Austen', '[word="water"] results.querySummary.within results.querySummary.documentsWhere author: Austen'],
 	])('assembles the pattern %j and filter %j summary', (pattern, filters, expected) => {
-		const summary = ref({ pattern, filter: filters });
-		const wrapper = mount(QuerySummary, { global: { plugins: [app => provideSearchSummary(app, summary)] } });
+		const wrapper = mount(QuerySummary, { props: { query: { pattern, filter: filters } } });
 		expect(wrapper.get('.content').attributes('title')).toBe(expected);
 	});
 

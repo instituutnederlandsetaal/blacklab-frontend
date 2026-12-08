@@ -8,8 +8,8 @@ import { createCustomizations } from '@/customization-api/internal/internal-api'
 import { createCustomizationRegistry } from '@/customization-api/registry';
 import type { CollocationParams, CompiledFormResult, FormParams } from '@/features/form';
 import { createLegacySearchStoreGlobals } from '@/interop/legacy-store-adapters/search';
-import { createSearchFormBinding } from '@/pages/search/bindings/search-form-binding';
 import { QueryHistory } from '@/pages/search/history/query-history-store';
+import { createSearchFormSession } from '@/pages/search/model/form/search-form-session';
 import { ResultsState } from '@/pages/search/model/results/results-state';
 import { createSubmittedSearch } from '@/pages/search/model/submitted-search';
 
@@ -21,7 +21,7 @@ const customizations = createCustomizations(customizationRegistry, corpus, UISto
 const submittedSearch = createSubmittedSearch();
 
 const results = new ResultsState({ corpus, submitted: submittedSearch.current, withSpans: customizations.searchWithSpans, debug: false }, ref(20));
-const binding = createSearchFormBinding({ customizationsReady: true, beforeStateLoaded: async () => {}, submitted: submittedSearch, results, runtime: shallowRef(null) });
+const binding = createSearchFormSession({ customizationsReady: true, beforeStateLoaded: async () => {}, submitted: submittedSearch, results, runtime: shallowRef(null) });
 const searchFromSubmit = binding.submit;
 function resetStores() {
 	submittedSearch.reset();

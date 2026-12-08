@@ -4,20 +4,21 @@ import { createMockApi, resolvedRequest } from '@test/mocks/api';
 import { createMockI18n } from '@test/mocks/i18n';
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, onTestFinished, test } from 'vitest';
-import { computed, defineComponent, effectScope, h } from 'vue';
+import { computed, defineComponent, effectScope, h, onMounted, watch, type PropType } from 'vue';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 
 import * as FilterStore from '@/app/legacy-stores/filter-store';
 import * as TagsetStore from '@/app/legacy-stores/tagset-store';
 import * as UIStore from '@/app/legacy-stores/ui-store';
 import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
+import { createLayout } from '@/app/shell/layout';
 import { createCustomizations } from '@/customization-api/internal/internal-api';
 import { createCustomizationRegistry } from '@/customization-api/registry';
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import { createCorpusContext, defaultConfig } from '@/features/corpus/corpus-context';
+import type { FormRuntime } from '@/features/form';
 import { installCommonStoreGlobals } from '@/interop/window-globals';
 import { useQueryHistory } from '@/pages/search/history/query-history-store';
-import { useSearchFormSystem } from '@/pages/search/model/form/search-form-system';
 import { useResultsState } from '@/pages/search/model/results/results-state';
 
 import { createCorpus } from '../form/search-form-fixture';
@@ -71,24 +72,55 @@ async function setup(initialUrl: string, configure = () => {}) {
 	installCommonStoreGlobals(corpusState.corpus, registry);
 	const commonStores = Reflect.get(globalThis, 'vuexModules');
 	configure();
+	const bootstrap = createPageBootstrapContext();
+	const layout = createLayout();
+	const scriptsReadyAtFormMount: boolean[] = [];
 	const probe = defineComponent({
+		props: { runtime: { type: Object as PropType<FormRuntime | null>, required: true } },
 		setup() {
-			return { results: useResultsState(), runtime: useSearchFormSystem(), history: useQueryHistory() };
+			onMounted(() => scriptsReadyAtFormMount.push(bootstrap.scriptsReady.value));
+			return { results: useResultsState(), history: useQueryHistory() };
 		},
-		render: () => h(History),
+		render() {
+			return h(History, { runtime: this.runtime });
+		},
 	});
 	const wrapper = mount(RouterView, {
 		global: {
-			plugins: [router, corpusState, customizations, createPageBootstrapContext(), api, createDebugSystem({ enabledByDefault: false, visible: false }), createMockI18n()],
+			plugins: [router, corpusState, customizations, bootstrap, layout, api, createDebugSystem({ enabledByDefault: false, visible: false }), createMockI18n()],
 			stubs: { QueryForm: probe, Results: true, QuerySummary: true, Debug: true },
 		},
 	});
 	onTestFinished(() => wrapper.unmount());
 	await flushPromises();
-	return { commonStores, router, page: () => wrapper.getComponent(probe).vm, dialog: () => wrapper.getComponent(History) };
+	return { commonStores, bootstrap, layout, wrapper, router, scriptsReadyAtFormMount, page: () => wrapper.getComponent(probe).vm, dialog: () => wrapper.getComponent(History) };
 }
 
 describe('lazy search feature', () => {
+	test('enables scripts after the form mounts and keeps them mounted across search navigation', async () => {
+		const { router, bootstrap, scriptsReadyAtFormMount } = await setup('/test-corpus/search');
+		expect(scriptsReadyAtFormMount).toEqual([false]);
+		expect(bootstrap.scriptsReady.value).toBe(true);
+		const changes: boolean[] = [];
+		onTestFinished(watch(bootstrap.scriptsReady, ready => changes.push(ready), { flush: 'sync' }));
+		await router.push('/test-corpus/search/docs?filter=author%3Asea');
+		await flushPromises();
+		expect(changes).toEqual([]);
+		expect(scriptsReadyAtFormMount).toEqual([false]);
+	});
+
+	test('displays the results summary when a view is selected and follows the selected layout', async () => {
+		const { router, layout, wrapper } = await setup('/test-corpus/search');
+		expect(wrapper.find('#summary').exists()).toBe(false);
+		await router.push('/test-corpus/search/hits?patt=water');
+		await flushPromises();
+		expect(wrapper.get('#summary').classes()).toContain('container');
+		layout.wideView.value = true;
+		await flushPromises();
+		expect(wrapper.get('#summary').classes()).toContain('container-fluid');
+		layout.wideView.value = false;
+	});
+
 	test('mounts a search with corpus configuration supplied from an earlier page', async () => {
 		const { router, page } = await setup('/test-corpus/docs/document', () => {
 			UIStore.actions.search.simple.searchAnnotationId('lemma');

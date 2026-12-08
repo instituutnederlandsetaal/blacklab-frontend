@@ -8,7 +8,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import { ContainerRenderer, createCollocationTarget, filterTextController, FormBuilder, FormRuntime, TextField, type CompiledFormResult } from '@/features/form';
-import { createSearchFormBinding } from '@/pages/search/bindings/search-form-binding';
+import { createSearchFormSession } from '@/pages/search/model/form/search-form-session';
 import type { EffectiveSearchParameters } from '@/pages/search/model/results/result-types';
 import { ResultsState } from '@/pages/search/model/results/results-state';
 import { createSubmittedSearch, type SubmittedSearchState } from '@/pages/search/model/submitted-search';
@@ -62,7 +62,7 @@ async function setup(
 	});
 	await router.push(url);
 	const runtime = shallowRef<FormRuntime | null>(form());
-	const searchForm = createSearchFormBinding({
+	const searchForm = createSearchFormSession({
 		customizationsReady,
 		beforeStateLoaded: () => beforeStateLoaded(runtime),
 		results,

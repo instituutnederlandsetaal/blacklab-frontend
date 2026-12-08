@@ -2,9 +2,9 @@ import { stripIndent } from 'common-tags';
 import { shallowRef } from 'vue';
 
 import type { FormRuntime } from '@/features/form';
-import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
 import { defaults } from '@/pages/search/model/results/results-state';
 import { summarizeSubmittedSearch } from '@/pages/search/model/search-summary';
+import { restoreSubmittedForm } from '@/pages/search/model/submitted-search';
 import { readSearchQuery, readSearchLink } from '@/pages/search/url/search-query';
 import type { Corpus } from '@/types/apptypes';
 

@@ -3,7 +3,7 @@
 import { beforeEach, afterEach, expect, test } from 'vitest';
 
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
-import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
+import { restoreSubmittedForm } from '@/pages/search/model/submitted-search';
 import { readSearchQuery } from '@/pages/search/url/search-query';
 
 import { createSearchFormFixture, type SearchFormFixture } from '../form/search-form-fixture';

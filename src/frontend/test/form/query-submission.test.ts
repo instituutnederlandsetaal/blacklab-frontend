@@ -5,14 +5,14 @@ import { createMockCorpusContext } from '@test/mocks/corpus';
 import { createMockTranslate } from '@test/mocks/i18n';
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
-import { nextTick, ref } from 'vue';
+import { defineComponent, h, nextTick, ref } from 'vue';
 
 import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import type { CompiledFormResult } from '@/features/form';
-import { createSearchFormBinding, searchFormBindingKey, restoreSubmittedForm, submittedSearchFromResult } from '@/pages/search/bindings/search-form-binding';
-import { searchFormSystemKey } from '@/pages/search/model/form/search-form-system';
+import { createSearchFormSession } from '@/pages/search/model/form/search-form-session';
 import { ResultsState, resultsStateKey } from '@/pages/search/model/results/results-state';
+import { restoreSubmittedForm, submittedSearchFromResult } from '@/pages/search/model/submitted-search';
 import { createSubmittedSearch } from '@/pages/search/model/submitted-search';
 
 import { createCorpus, createSearchFormFixture, selectRenderedForm } from './search-form-fixture';
@@ -29,13 +29,16 @@ function mountSearchForm({ corpus = createCorpus(), api = createMockApi(), befor
 	const pageBootstrap = createPageBootstrapContext();
 	pageBootstrap.changePage({ name: 'search', customScriptTiming: 'after-page-bootstrap' }, false);
 	pageBootstrap.markScriptsReady();
-	const binding = createSearchFormBinding({ customizationsReady: pageBootstrap.customizationsReady, beforeStateLoaded, submitted, results, runtime: system.runtime });
-	const wrapper = mount(QueryForm, {
-		global: {
-			provide: { [resultsStateKey]: results, [searchFormSystemKey]: system.runtime, [searchFormBindingKey]: binding },
-			plugins: [api, createMockCorpusContext({ corpus }), pageBootstrap],
+	const binding = createSearchFormSession({ customizationsReady: pageBootstrap.customizationsReady, beforeStateLoaded, submitted, results, runtime: system.runtime });
+	const wrapper = mount(
+		defineComponent(() => () => h(QueryForm, { runtime: system.runtime.value, loading: binding.loading.value, onSubmit: binding.submit, onReset: binding.reset })),
+		{
+			global: {
+				provide: { [resultsStateKey]: results },
+				plugins: [api, createMockCorpusContext({ corpus })],
+			},
 		},
-	});
+	);
 	onTestFinished(() => {
 		binding.stop();
 		fixture.scope.stop();

@@ -1,5 +1,7 @@
 import { shallowReadonly, shallowRef, type Ref } from 'vue';
 
+import type { CompiledFormResult, FormOverrides, FormRuntime } from '@/features/form';
+import { restoreForm } from '@/features/form/model/persistence/restore';
 import type { BLCollocationType } from '@/types/blacklabtypes';
 
 export type SubmittedQuery = {
@@ -43,4 +45,19 @@ export function createSubmittedSearch(): SubmittedSearchState {
 			current.value = undefined;
 		},
 	};
+}
+
+/** Restore the editable form from the submitted snapshot. Result controls stay in their stores. */
+export function restoreSubmittedForm(runtime: FormRuntime, submitted: SubmittedSearch) {
+	const { withspans, pattgapdata: _gap, ...params } = submitted.params;
+	const overrides: FormOverrides = params;
+	if (withspans) overrides.withspans = true;
+	if (runtime.definition.context.corpus.isParallelCorpus === false) delete overrides.searchfield;
+	return restoreForm(runtime.definition, submitted.form, overrides);
+}
+
+/** Grouping, sorting, and scoring belong to result views. */
+export function submittedSearchFromResult(result: CompiledFormResult): SubmittedSearch {
+	const { group: _group, sort: _sort, scorertype: _scorer, ...params } = result.params;
+	return { params, form: result.encoded };
 }

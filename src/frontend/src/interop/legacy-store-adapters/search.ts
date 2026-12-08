@@ -1,8 +1,8 @@
 import { reactive, type MaybeRefOrGetter } from 'vue';
 
 import * as ArticleModule from '@/app/legacy-stores/article-configuration-store';
-import type { SearchFormActions } from '@/pages/search/bindings/search-form-binding';
 import type { QueryHistory } from '@/pages/search/history/query-history-store';
+import type { SearchFormActions } from '@/pages/search/model/form/search-form-session';
 import { defaults, type ResultsState, ResultView, initialViewState, type ResultViewState } from '@/pages/search/model/results/results-state';
 
 /** Custom results components receive the same store shape as legacy window globals. */

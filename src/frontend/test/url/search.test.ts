@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { submittedSearchFromResult } from '@/pages/search/bindings/search-form-binding';
 import { defaults as preferences, initialViewState } from '@/pages/search/model/results/results-state';
+import { submittedSearchFromResult } from '@/pages/search/model/submitted-search';
 import { writeSearchQuery, readSearchQuery } from '@/pages/search/url/search-query';
 
 const defaults = { ...preferences, context: null, sampleSeed: null, sampleSize: null };

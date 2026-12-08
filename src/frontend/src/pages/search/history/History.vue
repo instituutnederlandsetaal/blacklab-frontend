@@ -97,8 +97,8 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useCorpus } from '@/features/corpus/corpus-context';
+import type { FormRuntime } from '@/features/form';
 import { useQueryHistory, type FullHistoryEntry } from '@/pages/search/history/query-history-store';
-import { useSearchFormSystem } from '@/pages/search/model/form/search-form-system';
 import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/grouping';
 import { replaySearch } from '@/pages/search/url/search-navigation';
 
@@ -109,7 +109,7 @@ import Modal from '@/shared/ui/Modal.vue';
 
 const emit = defineEmits<{ close: [] }>();
 const router = useRouter();
-const runtime = useSearchFormSystem();
+const props = defineProps<{ runtime: FormRuntime | null }>();
 const historyStore = useQueryHistory();
 const corpus = useCorpus();
 const translate = useI18n();
@@ -166,7 +166,7 @@ function importFromUrl() {
 		importUrlVisible.value = false;
 		return;
 	}
-	if (!input.checkValidity() || !historyStore.actions.addEntry({ url: importUrl }, runtime.value)) {
+	if (!input.checkValidity() || !historyStore.actions.addEntry({ url: importUrl }, props.runtime)) {
 		importUrlError.value = true;
 		return;
 	}

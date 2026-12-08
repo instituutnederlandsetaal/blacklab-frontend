@@ -9,8 +9,8 @@ import { createCustomizationRegistry } from '@/customization-api/registry';
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import { createCorpusValue } from '@/features/corpus/corpus-context';
 import type { FormRuntime } from '@/features/form';
-import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
 import { createSearchFormSystem } from '@/pages/search/model/form/search-form-system';
+import { restoreSubmittedForm } from '@/pages/search/model/submitted-search';
 import { readSearchQuery } from '@/pages/search/url/search-query';
 import type { Corpus, NormalizedAnnotation, NormalizedMetadataField } from '@/types/apptypes';
 

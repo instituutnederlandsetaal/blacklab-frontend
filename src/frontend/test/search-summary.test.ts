@@ -3,8 +3,8 @@ import { describe, expect, test } from 'vitest';
 import { computed, shallowRef } from 'vue';
 
 import { ContainerRenderer, filterTextController, FormBuilder, FormRuntime, TextField, type CompiledFormResult } from '@/features/form';
-import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
 import { createSearchSummary, summarizeCompiledForm } from '@/pages/search/model/search-summary';
+import { restoreSubmittedForm } from '@/pages/search/model/submitted-search';
 import type { SubmittedSearch } from '@/pages/search/model/submitted-search';
 
 function form(displayName = 'Author') {

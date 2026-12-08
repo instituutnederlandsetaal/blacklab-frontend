@@ -1,4 +1,4 @@
-import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 
 import type { SearchPatternMode } from '@/customization-api/external/external-api';
 import { createSearchFormCustomizationApi } from '@/customization-api/external/search-form-customization-api';
@@ -53,7 +53,6 @@ import { interpretBcqlJson } from '@/shared/blacklab-query/bcql-json-interpreter
 import debug from '@/shared/debug/debug';
 import type { Translate } from '@/shared/i18n';
 import { optionValues, type Options, type OptionText } from '@/shared/options';
-import createAppInjection from '@/shared/vue/injection';
 
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
 import HeadingView from '@/features/form/views/HeadingView.vue';
@@ -105,8 +104,6 @@ type BuildContext = {
 	nodeConstructors: ReturnType<typeof createSearchFormNodeConstructors>;
 	translate: Translate;
 };
-
-const [searchFormSystemKey, , useSearchFormSystem] = createAppInjection<Readonly<Ref<FormRuntime | null>>>('searchFormSystem');
 
 function createSharedFilters(context: BuildContext): FormNode | null {
 	const { blacklabApi, builder, corpus, customizations, nodeConstructors, translate } = context;
@@ -608,4 +605,4 @@ function createSimplePatternForm(context: BuildContext, annotation: NormalizedAn
 	return simpleForm;
 }
 
-export { searchFormSystemKey, useSearchFormSystem, createSearchFormSystem };
+export { createSearchFormSystem };

@@ -1,37 +1,33 @@
 import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
 
-import { restoreForm, type CompiledFormResult, type FormOverrides, type FormRuntime } from '@/features/form';
+import type { CompiledFormResult, FormRuntime } from '@/features/form';
 import type { ResultsState } from '@/pages/search/model/results/results-state';
 import { createSearchSummary } from '@/pages/search/model/search-summary';
-import type { SubmittedSearch, SubmittedSearchState } from '@/pages/search/model/submitted-search';
+import { restoreSubmittedForm, submittedSearchFromResult, type SubmittedSearchState } from '@/pages/search/model/submitted-search';
 
 import { debugLog } from '@/shared/debug/debug';
-import createAppInjection from '@/shared/vue/injection';
 
 export type SearchFormActions = {
 	submit: (snapshot: CompiledFormResult) => CompiledFormResult;
 	reset: () => void;
 };
 
-const [searchFormBindingKey, , useSearchFormBinding] = createAppInjection<SearchFormActions & { loading: Readonly<Ref<boolean>> }>('search-form-binding');
-
 type Dependencies = {
 	customizationsReady: MaybeRefOrGetter<boolean>;
 	beforeStateLoaded: () => Promise<unknown>;
-
 	runtime: Readonly<Ref<FormRuntime | null>>;
 	submitted: SubmittedSearchState;
 	results: ResultsState;
 };
 
-export function createSearchFormBinding({ customizationsReady, beforeStateLoaded, runtime, submitted, results }: Dependencies) {
+export function createSearchFormSession({ customizationsReady, beforeStateLoaded, runtime, submitted, results }: Dependencies) {
 	const draftSource = computed(() => {
 		const search = submitted.current.value;
 		return search && runtime.value ? { search, form: runtime.value } : null;
 	});
 	const restoredForm = computed(() => draftSource.value && restoreSubmittedForm(draftSource.value.form, draftSource.value.search));
 	const appliedSource = shallowRef<typeof draftSource.value>(null);
-	const loading = computed(() => draftSource.value !== null && appliedSource.value !== draftSource.value);
+	const loading = computed(() => !toValue(customizationsReady) || (draftSource.value !== null && appliedSource.value !== draftSource.value));
 	let setup: Promise<unknown> | undefined;
 
 	function submit(snapshot: CompiledFormResult) {
@@ -98,20 +94,3 @@ export function createSearchFormBinding({ customizationsReady, beforeStateLoaded
 		stop,
 	};
 }
-
-/** Restore the editable form from the submitted snapshot. Result controls stay in their stores. */
-export function restoreSubmittedForm(runtime: FormRuntime, submitted: SubmittedSearch) {
-	const { withspans, pattgapdata: _gap, ...params } = submitted.params;
-	const overrides: FormOverrides = params;
-	if (withspans) overrides.withspans = true;
-	if (runtime.definition.context.corpus.isParallelCorpus === false) delete overrides.searchfield;
-	return restoreForm(runtime.definition, submitted.form, overrides);
-}
-
-/** Grouping, sorting, and scoring belong to result views. */
-export function submittedSearchFromResult(result: CompiledFormResult): SubmittedSearch {
-	const { group: _group, sort: _sort, scorertype: _scorer, ...params } = result.params;
-	return { params, form: result.encoded };
-}
-
-export { searchFormBindingKey, useSearchFormBinding };
