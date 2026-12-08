@@ -11,8 +11,6 @@
  * https://blacklab.ivdnt.org/server/rest-api/search/parse-pattern.html#json-query-structure
  */
 
-import type { BLParsePatternResponse } from '@/types/blacklabtypes';
-
 import type {
 	BCQLAndNode,
 	BCQLCompareNode,
@@ -80,7 +78,7 @@ export type Result = {
 	optional?: boolean;
 };
 
-function interpretBcqlJson(bcql: string, json: BCQLTextPatternStruct, defaultAnnotation: string): Result[] {
+export function interpretBcqlJson(json: BCQLTextPatternStruct, defaultAnnotation: string): Result[] {
 	function _not(clause: BCQLTextPatternNode): Condition {
 		const condition = clause.type === 'regex' ? _regex(clause) : clause.type === 'compare' ? _compare(clause) : null;
 		if (condition == null) throw new Error('Can only interpret not on regex or comparison');
@@ -312,7 +310,7 @@ function interpretBcqlJson(bcql: string, json: BCQLTextPatternStruct, defaultAnn
 		};
 	}
 
-	function _parallelQuery(bcql: string, input: BCQLTextPatternStruct): Result[] {
+	function _parallelQuery(input: BCQLTextPatternStruct): Result[] {
 		if (input.type == 'relmatch') {
 			const isParallel = input.children.every(c => !!c.targetVersion);
 			if (!isParallel) throw new Error('Cannot interpret non-parallel relmatch queries in the frontend');
@@ -356,23 +354,5 @@ function interpretBcqlJson(bcql: string, json: BCQLTextPatternStruct, defaultAnn
 		return input;
 	}
 
-	return _parallelQuery(bcql, stripRspanAll(json));
+	return _parallelQuery(stripRspanAll(json));
 }
-
-const parsePatternCache: Map<string, Result[]> = new Map();
-
-async function parseBcql(
-	blacklab: { getParsePattern(indexId: string, pattern: string): PromiseLike<BLParsePatternResponse> },
-	indexId: string,
-	bcql: string,
-	defaultAnnotation: string,
-): Promise<Result[]> {
-	const cacheKey = indexId + ':::' + bcql;
-	if (parsePatternCache.has(cacheKey)) return parsePatternCache.get(cacheKey)!;
-	const response = await blacklab.getParsePattern(indexId, bcql);
-	const result = interpretBcqlJson(bcql, response.parsed.json, defaultAnnotation);
-	parsePatternCache.set(cacheKey, result);
-	return result;
-}
-
-export { parseBcql };

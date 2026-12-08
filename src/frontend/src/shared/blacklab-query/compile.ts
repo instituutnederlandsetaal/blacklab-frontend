@@ -27,6 +27,7 @@ type WrapperAttribute = CqlWithinWrapper['attributes'][string];
 // Pipeline
 // =========================================================================================================================
 
+/** Compile a structured form query. Boolean groups of token sequences combine by token position. */
 export function compileCql(pattern: CqlPatternNode): string | null {
 	const extracted = extractWrappers(pattern);
 	return emitCqlWithWrappers(simplifyCql(extracted.pattern), simplifyWrappers(extracted.wrappers));

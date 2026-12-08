@@ -49,7 +49,7 @@ import { blackLabSupportsCollocations } from '@/types/blacklabtypes';
 import type { BlackLabApi } from '@/shared/api/types';
 import { disambiguatedAnnotationLabel, getAnnotationSubset, getMetadataSubset } from '@/shared/blacklab-helpers/field-groups';
 import { normalizeAnnotationUIType } from '@/shared/blacklab-helpers/normalize/normalize-corpus';
-import { parseBcql } from '@/shared/blacklab-query/bcql-json-interpreter';
+import { interpretBcqlJson } from '@/shared/blacklab-query/bcql-json-interpreter';
 import debug from '@/shared/debug/debug';
 import type { Translate } from '@/shared/i18n';
 import { optionValues, type Options, type OptionText } from '@/shared/options';
@@ -261,8 +261,8 @@ function createCollocationsSection(
 		defaultAnnotation: mainAnnotationId,
 		defaultWithin: sentenceElement && withinOptions.some(option => option.value === sentenceElement) ? sentenceElement : '',
 		parsePattern: async (cql: string) => {
-			const parsed = await parseBcql(context.blacklabApi, context.corpus.id, cql, mainAnnotationId);
-			return getQueryBuilderStateFromParsedQuery(parsed).query;
+			const response = await context.blacklabApi.getParsePattern(context.corpus.id, cql);
+			return getQueryBuilderStateFromParsedQuery(interpretBcqlJson(response.parsed.json, mainAnnotationId)).query;
 		},
 		sortWithinOptions,
 		withinOptions,
