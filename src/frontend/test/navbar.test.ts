@@ -7,9 +7,8 @@ import { ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { provideCorpusId } from '@/app/router/corpus-id-injection';
+import { routerPath } from '@/app/router/router-path';
 import { customCssChangedEvent } from '@/interop/page-customization';
-
-import { routerPath } from '@/shared/url/router-path';
 
 import Navbar from '@/app/shell/Navbar.vue';
 
@@ -53,7 +52,7 @@ test.each([
 	['/blf', '/blf', '/'],
 	['/blf', '/blf/corpus/search?q=term#hits', '/corpus/search?q=term#hits'],
 	['/blf', '/blf-other/help', null],
-] as const)('maps navbar and saved-search URLs under %s', (base, href, expected) => {
+] as const)('maps navbar URLs under %s', (base, href, expected) => {
 	expect(routerPath(new URL(href, window.location.origin), base)).toBe(expected);
 });
 

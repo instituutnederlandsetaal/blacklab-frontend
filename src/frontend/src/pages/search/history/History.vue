@@ -100,9 +100,9 @@ import { useCorpus } from '@/features/corpus/corpus-context';
 import { useQueryHistory, type FullHistoryEntry } from '@/pages/search/history/query-history-store';
 import { useSearchFormSystem } from '@/pages/search/model/form/search-form-system';
 import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/grouping';
+import { replaySearch } from '@/pages/search/url/search-navigation';
 
 import { useI18n } from '@/shared/i18n';
-import { replaySearch } from '@/shared/url/search-navigation';
 import useUid from '@/shared/utils/uid';
 
 import Modal from '@/shared/ui/Modal.vue';

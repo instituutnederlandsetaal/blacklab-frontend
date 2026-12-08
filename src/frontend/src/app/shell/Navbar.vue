@@ -41,11 +41,11 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useCorpusId } from '@/app/router/corpus-id-injection';
+import { routerPath } from '@/app/router/router-path';
 import { useLayout } from '@/app/shell/layout';
 import { useCfPageConfig, useCorpus } from '@/features/corpus/corpus-context';
 import { customCssChangedEvent } from '@/interop/page-customization';
 
-import { routerPath } from '@/shared/url/router-path';
 import { localStorageSynced } from '@/shared/utils/localstore';
 
 import LoginButton from '@/shared/auth/LoginButton.vue';

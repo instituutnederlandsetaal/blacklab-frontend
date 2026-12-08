@@ -3,7 +3,8 @@ import { isNavigationFailure, NavigationFailureType, type RouteLocationNormalize
 
 import type { ResultsState } from '@/pages/search/model/results/results-state';
 import type { SubmittedSearchState } from '@/pages/search/model/submitted-search';
-import { readSearchQuery, writeSearchQuery } from '@/pages/search/url/search-query';
+
+import { readSearchQuery, writeSearchQuery } from './search-query';
 
 import { stableStringify } from '@/shared/utils/stable-stringify';
 

@@ -21,11 +21,11 @@ import { DEFAULT_RESULT_CONTEXT_SIZE, resultContextSizeKey } from '@/pages/searc
 import { ResultsState, defaults, resultsStateKey } from '@/pages/search/model/results/results-state';
 import { searchSummaryKey } from '@/pages/search/model/search-summary';
 import { createSubmittedSearch } from '@/pages/search/model/submitted-search';
+import { createSearchNavigation } from '@/pages/search/url/search-navigation';
 
 import { useBlackLabApi } from '@/shared/api';
 import { useDebugSystem } from '@/shared/debug/debug';
 import { useI18n } from '@/shared/i18n';
-import { createSearchNavigation } from '@/shared/url/search-navigation';
 
 import SearchContent from './SearchContent.vue';
 

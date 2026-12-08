@@ -12,11 +12,10 @@ import { createSearchFormBinding } from '@/pages/search/bindings/search-form-bin
 import type { EffectiveSearchParameters } from '@/pages/search/model/results/result-types';
 import { ResultsState } from '@/pages/search/model/results/results-state';
 import { createSubmittedSearch, type SubmittedSearchState } from '@/pages/search/model/submitted-search';
+import { createSearchNavigation } from '@/pages/search/url/search-navigation';
 import type { Corpus } from '@/types/apptypes';
 
 import { createCorpus, createSearchFormFixture } from '../form/search-form-fixture';
-
-import { createSearchNavigation } from '@/shared/url/search-navigation';
 
 let loadedCorpus: Ref<Corpus | undefined>;
 let submittedSearch: SubmittedSearchState;
