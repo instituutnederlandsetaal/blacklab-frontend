@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
+import type { LocationQuery } from 'vue-router';
 
-import { readSearchQuery, readSubmittedSearch } from '@/pages/search/bindings/search-query';
+import { readSearchQuery } from '@/shared/url/search';
+
+function readSubmittedSearch(query: Partial<LocationQuery>) {
+	return readSearchQuery(query, 20).submitted;
+}
 
 describe('search query decoding', () => {
 	test('extracts the curated canonical request parameters and normalizes aliases', () => {

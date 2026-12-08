@@ -1,6 +1,7 @@
 import { createMockApi } from '@test/mocks/api';
 import { createMockTranslate } from '@test/mocks/i18n';
 import { effectScope } from 'vue';
+import type { LocationQuery } from 'vue-router';
 
 import * as UIStore from '@/app/legacy-stores/ui-store';
 import { createCustomizations } from '@/customization-api/internal/internal-api';
@@ -9,11 +10,11 @@ import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import { createCorpusValue } from '@/features/corpus/corpus-context';
 import type { FormRuntime } from '@/features/form';
 import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
-import { readSubmittedSearch } from '@/pages/search/bindings/search-query';
 import { createSearchFormSystem } from '@/pages/search/model/form/search-form-system';
 import type { Corpus, NormalizedAnnotation, NormalizedMetadataField } from '@/types/apptypes';
 
 import debug from '@/shared/debug/debug';
+import { readSearchQuery } from '@/shared/url/search';
 
 export function annotation(id: string, overrides: Partial<NormalizedAnnotation> = {}): NormalizedAnnotation {
 	return {
@@ -187,8 +188,8 @@ export function createSearchFormFixture() {
 
 export type SearchFormFixture = ReturnType<typeof createSearchFormFixture>;
 
-export function readSearchFormState(runtime: FormRuntime, query: Parameters<typeof readSubmittedSearch>[0]) {
-	return restoreSubmittedForm(runtime, readSubmittedSearch(query)).state;
+export function readSearchFormState(runtime: FormRuntime, query: Partial<LocationQuery>) {
+	return restoreSubmittedForm(runtime, readSearchQuery(query, 20).submitted).state;
 }
 
 export function selectRenderedForm(runtime: FormRuntime, formId: string) {

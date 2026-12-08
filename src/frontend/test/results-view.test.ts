@@ -7,12 +7,11 @@ import { createTestResultsState } from '@test/mocks/results-state';
 import { shallowMount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { computed, nextTick, reactive, ref, shallowRef } from 'vue';
-import { createRouter, createMemoryHistory, type Router, type LocationQuery } from 'vue-router';
+import { createRouter, createMemoryHistory, type Router } from 'vue-router';
 
-import { readSubmittedSearch } from '@/pages/search/bindings/search-query';
 import type { EffectiveSearchParameters } from '@/pages/search/model/results/result-types';
 import { type ResultsState, resultsStateKey, type ResultView } from '@/pages/search/model/results/results-state';
-import type { SubmittedSearch } from '@/pages/search/model/submitted-search';
+import type { SubmittedSearch, SubmittedQuery } from '@/pages/search/model/submitted-search';
 import type { Corpus } from '@/types/apptypes';
 import type { BLHitGroupResults, BLHitResults, BLSearchResult } from '@/types/blacklabtypes';
 
@@ -112,8 +111,8 @@ async function flush() {
 }
 
 const submitted = shallowRef<SubmittedSearch>();
-function selectSearch(query: Partial<LocationQuery> = { patt: 'first' }, view = 'hits') {
-	submitted.value = readSubmittedSearch(query);
+function selectSearch(params: SubmittedQuery = { patt: 'first' }, view = 'hits') {
+	submitted.value = { params, form: {} };
 	results.selectView(view);
 }
 
@@ -302,7 +301,7 @@ describe('ResultsView', () => {
 		expect(api.blacklabApi.getHits).toHaveBeenCalledOnce();
 		expect(requests[0].request.cancel).not.toHaveBeenCalled();
 
-		submitted.value = readSubmittedSearch({ patt: 'second' });
+		submitted.value = { params: { patt: 'second' }, form: {} };
 		await nextTick();
 		expect(api.blacklabApi.getHits).toHaveBeenCalledTimes(2);
 		expect(api.blacklabApi.getHits.mock.calls[1][1]).toMatchObject({ patt: 'second' });

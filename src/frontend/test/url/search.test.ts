@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
 import { submittedSearchFromResult } from '@/pages/search/bindings/search-form-binding';
-import { writeSearchQuery, readSearchQuery, readSubmittedSearch } from '@/pages/search/bindings/search-query';
 import { defaults as preferences, initialViewState } from '@/pages/search/model/results/results-state';
+
+import { writeSearchQuery, readSearchQuery } from '@/shared/url/search';
 
 const defaults = { ...preferences, context: null, sampleSeed: null, sampleSize: null };
 
@@ -30,7 +31,7 @@ describe('search URL serialization', () => {
 
 	test('clears removed result settings and retains collocation context independently of snippet context', () => {
 		const result = writeSearchQuery({
-			submitted: readSubmittedSearch({ colltype: 'proximity', context: '3:4', group: 'hit:word', viewgroup: 'word:water', sort: '-size', sample: '20', sampleseed: '123' }),
+			submitted: readSearchQuery({ colltype: 'proximity', context: '3:4', group: 'hit:word', viewgroup: 'word:water', sort: '-size', sample: '20', sampleseed: '123' }, 20).submitted,
 			global: { ...defaults, context: 9 },
 			view: initialViewState,
 		});
