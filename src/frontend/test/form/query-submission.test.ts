@@ -3,14 +3,14 @@
 import { createMockApi } from '@test/mocks/api';
 import { createMockCorpusContext } from '@test/mocks/corpus';
 import { createMockTranslate } from '@test/mocks/i18n';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 
 import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import type { CompiledFormResult } from '@/features/form';
-import { createSearchFormBinding, provideSearchFormBinding, restoreSubmittedForm, submittedSearchFromResult } from '@/pages/search/bindings/search-form-binding';
+import { createSearchFormBinding, restoreSubmittedForm, submittedSearchFromResult } from '@/pages/search/bindings/search-form-binding';
 import { ResultsState, resultsStateKey } from '@/pages/search/model/results/results-state';
 import { createSubmittedSearch } from '@/pages/search/model/submitted-search';
 
@@ -20,27 +20,26 @@ import { CancelableRequest } from '@/shared/http/request';
 
 import QueryForm from '@/pages/search/form/QueryForm.vue';
 
-function mountSearchForm({ corpus = createCorpus(), api = createMockApi() } = {}) {
+function mountSearchForm({ corpus = createCorpus(), api = createMockApi(), beforeStateLoaded = async () => {} } = {}) {
 	const fixture = createSearchFormFixture();
 	const system = fixture.createSystem({ corpus, blacklabApi: api.blacklabApi, translate: createMockTranslate() });
 	const submitted = createSubmittedSearch();
 	const results = new ResultsState({ corpus, submitted: submitted.current, withSpans: () => null, debug: false }, ref(20));
-	const binding = createSearchFormBinding({ customizationsReady: true, beforeStateLoaded: async () => {}, submitted, results, corpus, runtime: system.runtime });
 	const pageBootstrap = createPageBootstrapContext();
 	pageBootstrap.changePage({ name: 'search', customScriptTiming: 'after-page-bootstrap' }, false);
 	pageBootstrap.markScriptsReady();
-	const restoring = ref(false);
+	const binding = createSearchFormBinding({ customizationsReady: pageBootstrap.customizationsReady, beforeStateLoaded, submitted, results, corpus, runtime: system.runtime });
 	const wrapper = mount(QueryForm, {
 		global: {
 			provide: { [resultsStateKey]: results },
-			plugins: [api, createMockCorpusContext({ corpus }), system, pageBootstrap, app => provideSearchFormBinding(app, { ...binding, loading: restoring })],
+			plugins: [api, createMockCorpusContext({ corpus }), system, pageBootstrap, binding],
 		},
 	});
 	onTestFinished(() => {
 		binding.stop();
 		fixture.scope.stop();
 	});
-	return { wrapper, runtime: system.runtime.value!, submitted: submitted.current, results, pageBootstrap, restoring };
+	return { wrapper, runtime: system.runtime.value!, submitted: submitted.current, results, pageBootstrap, load: submitted.replace };
 }
 
 describe('search form submission', () => {
@@ -91,21 +90,28 @@ describe('search form submission', () => {
 		expect(cancel).toHaveBeenCalledOnce();
 	});
 
-	test('keeps form controls inert until scripts and restoration settle', async () => {
-		const { wrapper, pageBootstrap, restoring } = mountSearchForm();
-		const formRoot = () => wrapper.get('.blf-form-system');
+	test('keeps form controls inert while scripts load and restores the latest submitted search after their hook settles', async () => {
+		const gate = Promise.withResolvers<void>();
+		const beforeStateLoaded = vi.fn(() => gate.promise);
+		const { wrapper, pageBootstrap, load } = mountSearchForm({ beforeStateLoaded });
+		const formRoot = wrapper.get('.blf-form-system');
+		const loadWord = (word: string) => load({ form: { 'f.form': searchFormIds.searchForm('simple'), 'f.word': word }, params: {} });
 		pageBootstrap.setCustomScriptsSettled(false);
-		await nextTick();
-		expect(formRoot().attributes()).toHaveProperty('inert');
+		loadWord('first');
+		await flushPromises();
+		expect(beforeStateLoaded).not.toHaveBeenCalled();
+		expect(formRoot.attributes()).toHaveProperty('inert');
 
-		restoring.value = true;
 		pageBootstrap.setCustomScriptsSettled(true);
-		await nextTick();
-		expect(formRoot().attributes()).toHaveProperty('inert');
+		await flushPromises();
+		expect(beforeStateLoaded).toHaveBeenCalledOnce();
+		expect(formRoot.attributes()).toHaveProperty('inert');
 
-		restoring.value = false;
-		await nextTick();
-		expect(formRoot().attributes()).not.toHaveProperty('inert');
+		loadWord('second');
+		gate.resolve();
+		await flushPromises();
+		expect(wrapper.get('input[type="text"]').element).toHaveProperty('value', 'second');
+		expect(formRoot.attributes()).not.toHaveProperty('inert');
 	});
 
 	test('submits user input through QueryForm and keeps the running query independent of later edits', async () => {

@@ -1,5 +1,4 @@
-import { until } from '@vueuse/core';
-import { computed, nextTick, shallowRef, toValue, watch, type App, type MaybeRefOrGetter, type Ref } from 'vue';
+import { computed, shallowRef, toValue, watch, type App, type MaybeRefOrGetter, type Ref } from 'vue';
 
 import { restoreForm, type CompiledFormResult, type FormOverrides, type FormRuntime } from '@/features/form';
 import type { ResultsState } from '@/pages/search/model/results/results-state';
@@ -15,7 +14,7 @@ export type SearchFormActions = {
 	reset: () => void;
 };
 
-export const [, provideSearchFormBinding, useSearchFormBinding] = createAppInjection<SearchFormActions & { loading: Readonly<Ref<boolean>> }>('search-form-binding');
+const [, provideSearchFormBinding, useSearchFormBinding] = createAppInjection<SearchFormActions & { loading: Readonly<Ref<boolean>> }>('search-form-binding');
 
 type Dependencies = {
 	customizationsReady: MaybeRefOrGetter<boolean>;
@@ -27,14 +26,17 @@ type Dependencies = {
 };
 
 export function createSearchFormBinding({ customizationsReady, beforeStateLoaded, corpus, runtime, submitted, results }: Dependencies) {
-	const restoredForm = computed(() => (runtime.value && submitted.current.value ? restoreSubmittedForm(runtime.value, submitted.current.value) : null));
-	const pending = shallowRef<{ corpus: Corpus; search: SubmittedSearch } | null>(null);
-	const loading = computed(() => pending.value !== null);
+	const draftSource = computed(() => {
+		const search = submitted.current.value;
+		const index = toValue(corpus);
+		return search && index && runtime.value ? { search, index, form: runtime.value } : null;
+	});
+	const restoredForm = computed(() => draftSource.value && restoreSubmittedForm(draftSource.value.form, draftSource.value.search));
+	const appliedSource = shallowRef<typeof draftSource.value>(null);
+	const loading = computed(() => draftSource.value !== null && appliedSource.value !== draftSource.value);
 	const setupHooks = new WeakMap<Corpus, Promise<unknown>>();
-	let stopped = false;
 
 	function submit(snapshot: CompiledFormResult) {
-		pending.value = null;
 		const { params, targetView, resultPreset } = snapshot;
 		const name = params.colltype !== undefined ? 'hits' : (targetView ?? (params.patt ? 'hits' : 'docs'));
 		results.resetRanges();
@@ -52,61 +54,52 @@ export function createSearchFormBinding({ customizationsReady, beforeStateLoaded
 		}
 		if (resultPreset !== undefined) view.state.groupDisplayMode = resultPreset;
 		submitted.replace(submittedSearchFromResult(snapshot));
+		// This snapshot came from the live draft. Keep its unsaved fields and tab selections.
+		appliedSource.value = draftSource.value;
 		return snapshot;
 	}
 
 	function reset() {
-		pending.value = null;
 		submitted.reset();
 		results.selectView(null);
 		results.resetAllViews();
 	}
 
-	async function restore() {
-		const currentCorpus = toValue(corpus);
-		const snapshot = submitted.current.value;
-		if (stopped || !currentCorpus || !snapshot) {
-			pending.value = null;
-			return;
-		}
-		const target = { corpus: currentCorpus, search: snapshot };
-		pending.value = target;
-		const isCurrent = () => pending.value === target && toValue(corpus) === target.corpus && submitted.current.value === target.search;
-		try {
-			await nextTick();
-			if (!toValue(customizationsReady)) await until(() => toValue(customizationsReady) || !isCurrent()).toBeTruthy({ flush: 'post' });
-			if (!isCurrent()) return;
-			let setup = setupHooks.get(currentCorpus);
+	const stop = watch(
+		[draftSource, () => toValue(customizationsReady)],
+		async ([target, ready], _, onCleanup) => {
+			if (!target) {
+				appliedSource.value = null;
+				return;
+			}
+			if (!ready || target === appliedSource.value) return;
+
+			let active = true;
+			onCleanup(() => (active = false));
+			let setup = setupHooks.get(target.index);
 			if (!setup) {
-				setup = beforeStateLoaded().catch(error => console.error('beforeStateLoaded hook failed', error));
-				setupHooks.set(currentCorpus, setup);
+				setup = Promise.resolve()
+					.then(beforeStateLoaded)
+					.catch(error => console.error('beforeStateLoaded hook failed', error));
+				setupHooks.set(target.index, setup);
 			}
 			await setup;
-			if (!isCurrent()) return;
-			// A hook can replace the form. Read the current definition after all hooks have settled.
-			const form = restoredForm.value;
-			if (form) runtime.value?.state.replaceState(form.state);
-			if (form?.state.issues.length) debugLog('form', 'Search form restoration issues', form.state.issues);
-		} catch (error) {
-			if (pending.value === target) console.error('Failed to restore search form', error);
-		} finally {
-			if (pending.value === target) pending.value = null;
-		}
-	}
-
-	const stopWatching = watch(runtime, () => {
-		if (!loading.value) void restore();
-	});
-	function stop() {
-		stopWatching();
-		stopped = true;
-		pending.value = null;
-	}
+			if (!active || target !== draftSource.value || !toValue(customizationsReady)) return;
+			try {
+				const restored = restoredForm.value!;
+				target.form.state.replaceState(restored.state);
+				if (restored.state.issues.length) debugLog('form', 'Search form restoration issues', restored.state.issues);
+			} catch (error) {
+				console.error('Failed to restore search form', error);
+			}
+			appliedSource.value = target;
+		},
+		{ flush: 'post', immediate: true },
+	);
 	return {
 		summary: createSearchSummary(submitted.current, restoredForm),
 		submit,
 		reset,
-		restore,
 		loading,
 		stop,
 		install(app: App) {
@@ -130,3 +123,5 @@ export function submittedSearchFromResult(result: CompiledFormResult): Submitted
 	const { group: _group, sort: _sort, scorertype: _scorer, ...params } = result.params;
 	return { params, form: result.encoded };
 }
+
+export { useSearchFormBinding };

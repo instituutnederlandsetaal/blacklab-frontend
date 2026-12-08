@@ -64,7 +64,6 @@ export function createSearchPlugin({ router, customizationsReady, corpusState, b
 		corpus: corpusState.corpus,
 		search: submittedSearch,
 		results,
-		form,
 		onResultsUrl(url) {
 			const { pattern, filter } = form.summary.value;
 			HistoryStore.actions.addEntry({ url, displayValues: { pattern: pattern ?? '', filters: filter ?? '' } });
