@@ -15,7 +15,7 @@
 			<p>The requested corpus is unavailable.</p>
 			<router-link :to="{ name: 'corpora' }">Browse corpora</router-link>
 		</div>
-		<router-view v-else-if="loadingState.isLoaded() && loadingState.value.index" />
+		<router-view v-else-if="loadingState.isLoaded() && loadingState.value.index" :key="loadingState.value.index.id" />
 	</div>
 </template>
 

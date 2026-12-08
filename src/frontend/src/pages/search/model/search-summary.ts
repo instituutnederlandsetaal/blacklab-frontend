@@ -7,7 +7,7 @@ import createAppInjection from '@/shared/vue/injection';
 
 export type SearchSummary = { pattern?: string; filter?: string };
 
-export const [, provideSearchSummary, useSearchSummary] = createAppInjection<Readonly<Ref<SearchSummary>>>('searchSummary');
+export const [searchSummaryKey, provideSearchSummary, useSearchSummary] = createAppInjection<Readonly<Ref<SearchSummary>>>('searchSummary');
 
 export function summarizeCompiledForm(result: CompiledFormResult) {
 	return {

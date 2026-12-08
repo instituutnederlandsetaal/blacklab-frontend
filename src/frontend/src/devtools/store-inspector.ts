@@ -4,9 +4,9 @@ import { isRef, toRaw, unref, watch, type App, type Ref } from 'vue';
 import * as ArticleStore from '@/app/legacy-stores/article-configuration-store';
 import * as TagsetStore from '@/app/legacy-stores/tagset-store';
 import * as UIStore from '@/app/legacy-stores/ui-store';
-import * as HistoryStore from '@/pages/search/history/query-history-store';
-import type { ResultsState } from '@/pages/search/model/results/results-state';
 import type { Corpus } from '@/types/apptypes';
+
+import type { InspectedSearch } from './inspected-search';
 
 const DEVTOOLS_PLUGIN_ID = 'blacklab-frontend-store-devtools';
 const STORE_INSPECTOR_ID = 'blacklab-frontend-store-inspector';
@@ -42,12 +42,12 @@ type StoreGroup = {
 
 type InspectorStores = { root: StoreLeaf; groups: StoreGroup[]; leaves: StoreLeaf[] };
 
-function inspectorStores(results: ResultsState, corpus: Readonly<Ref<Corpus | undefined>>): InspectorStores {
-	const viewStates = () => Object.fromEntries([...results.views].map(([name, view]) => [name, view.state]));
+function inspectorStores(search: Readonly<Ref<InspectedSearch | undefined>>, corpus: Readonly<Ref<Corpus | undefined>>): InspectorStores {
+	const viewStates = () => Object.fromEntries([...(search.value?.results.views ?? [])].map(([name, view]) => [name, view.state]));
 	const root: StoreLeaf = {
 		id: ROOT_STORE_ID,
 		label: 'Root Store',
-		readGetters: () => ({ viewedResultsSettings: () => results.selectedView?.state ?? null }),
+		readGetters: () => ({ viewedResultsSettings: () => search.value?.results.selectedView?.state ?? null }),
 	};
 
 	const groups: StoreGroup[] = [
@@ -56,7 +56,7 @@ function inspectorStores(results: ResultsState, corpus: Readonly<Ref<Corpus | un
 			label: 'Core',
 			children: [
 				{ id: 'store:corpus', label: 'Corpus', readState: () => corpus.value, readGetters: () => {} },
-				{ id: 'store:history', label: 'History', readState: HistoryStore.getState, readGetters: () => HistoryStore.get },
+				{ id: 'store:history', label: 'History', readState: () => search.value?.history.getState(), readGetters: () => search.value?.history.get },
 				{ id: 'store:tagset', label: 'Tagset', readState: TagsetStore.getState, readGetters: () => TagsetStore.get },
 				{ id: 'store:ui', label: 'UI', readState: UIStore.getState, readGetters: () => UIStore.get },
 				{ id: 'store:article', label: 'Article', readState: ArticleStore.getState, readGetters: () => ArticleStore.get },
@@ -69,10 +69,10 @@ function inspectorStores(results: ResultsState, corpus: Readonly<Ref<Corpus | un
 				{
 					id: 'store:interface',
 					label: 'Selected View',
-					readState: () => ({ viewedResults: results.selectedViewName }),
-					readGetters: () => ({ viewedResults: () => results.selectedViewName }),
+					readState: () => ({ viewedResults: search.value?.results.selectedViewName }),
+					readGetters: () => ({ viewedResults: () => search.value?.results.selectedViewName }),
 				},
-				{ id: 'store:global-results', label: 'Global', readState: () => results.settings, readGetters: () => ({}) },
+				{ id: 'store:global-results', label: 'Global', readState: () => search.value?.results.settings, readGetters: () => ({}) },
 				{
 					id: 'store:views',
 					label: 'Views',
@@ -258,8 +258,8 @@ function createRefreshScheduler(api: { sendInspectorTree(id: string): void; send
 	};
 }
 
-export function installStoreInspectorDevtools(app: App, results: ResultsState, corpus: Readonly<Ref<Corpus | undefined>>): void {
-	const stores = inspectorStores(results, corpus);
+export function installStoreInspectorDevtools(app: App, search: Readonly<Ref<InspectedSearch | undefined>>, corpus: Readonly<Ref<Corpus | undefined>>): void {
+	const stores = inspectorStores(search, corpus);
 	setupDevtoolsPlugin(
 		{
 			id: DEVTOOLS_PLUGIN_ID,

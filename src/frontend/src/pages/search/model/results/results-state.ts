@@ -199,7 +199,7 @@ export class ResultsState {
 	}
 }
 
-export const [resultsStateKey, provideResultsState, useResultsState] = createAppInjection<ResultsState>('results-state');
+export const [resultsStateKey, , useResultsState] = createAppInjection<ResultsState>('results-state');
 
 export class ResultView {
 	readonly state: ResultViewState;

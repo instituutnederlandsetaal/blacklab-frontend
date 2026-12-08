@@ -74,7 +74,7 @@ function createBlfRouter(pageBootstrap: PageBootstrap) {
 						name: 'search',
 						path: 'search/:results?',
 						meta: { name: 'search', getTitle: (displayName: string) => `${displayName} Search`, customScriptTiming: 'after-page-bootstrap' },
-						component: () => import('@/pages/search/entrypoint').then(feature => feature.SearchPage),
+						component: () => import('@/pages/search/SearchPage.vue'),
 					},
 					{
 						name: 'article',

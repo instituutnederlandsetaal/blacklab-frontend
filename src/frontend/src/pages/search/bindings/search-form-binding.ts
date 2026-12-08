@@ -1,10 +1,9 @@
-import { computed, shallowRef, toValue, watch, type App, type MaybeRefOrGetter, type Ref } from 'vue';
+import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
 
 import { restoreForm, type CompiledFormResult, type FormOverrides, type FormRuntime } from '@/features/form';
 import type { ResultsState } from '@/pages/search/model/results/results-state';
 import { createSearchSummary } from '@/pages/search/model/search-summary';
 import type { SubmittedSearch, SubmittedSearchState } from '@/pages/search/model/submitted-search';
-import type { Corpus } from '@/types/apptypes';
 
 import { debugLog } from '@/shared/debug/debug';
 import createAppInjection from '@/shared/vue/injection';
@@ -14,27 +13,26 @@ export type SearchFormActions = {
 	reset: () => void;
 };
 
-const [, provideSearchFormBinding, useSearchFormBinding] = createAppInjection<SearchFormActions & { loading: Readonly<Ref<boolean>> }>('search-form-binding');
+const [searchFormBindingKey, , useSearchFormBinding] = createAppInjection<SearchFormActions & { loading: Readonly<Ref<boolean>> }>('search-form-binding');
 
 type Dependencies = {
 	customizationsReady: MaybeRefOrGetter<boolean>;
 	beforeStateLoaded: () => Promise<unknown>;
-	corpus: MaybeRefOrGetter<Corpus | undefined>;
+
 	runtime: Readonly<Ref<FormRuntime | null>>;
 	submitted: SubmittedSearchState;
 	results: ResultsState;
 };
 
-export function createSearchFormBinding({ customizationsReady, beforeStateLoaded, corpus, runtime, submitted, results }: Dependencies) {
+export function createSearchFormBinding({ customizationsReady, beforeStateLoaded, runtime, submitted, results }: Dependencies) {
 	const draftSource = computed(() => {
 		const search = submitted.current.value;
-		const index = toValue(corpus);
-		return search && index && runtime.value ? { search, index, form: runtime.value } : null;
+		return search && runtime.value ? { search, form: runtime.value } : null;
 	});
 	const restoredForm = computed(() => draftSource.value && restoreSubmittedForm(draftSource.value.form, draftSource.value.search));
 	const appliedSource = shallowRef<typeof draftSource.value>(null);
 	const loading = computed(() => draftSource.value !== null && appliedSource.value !== draftSource.value);
-	const setupHooks = new WeakMap<Corpus, Promise<unknown>>();
+	let setup: Promise<unknown> | undefined;
 
 	function submit(snapshot: CompiledFormResult) {
 		const { params, targetView, resultPreset } = snapshot;
@@ -76,13 +74,9 @@ export function createSearchFormBinding({ customizationsReady, beforeStateLoaded
 
 			let active = true;
 			onCleanup(() => (active = false));
-			let setup = setupHooks.get(target.index);
-			if (!setup) {
-				setup = Promise.resolve()
-					.then(beforeStateLoaded)
-					.catch(error => console.error('beforeStateLoaded hook failed', error));
-				setupHooks.set(target.index, setup);
-			}
+			setup ??= Promise.resolve()
+				.then(beforeStateLoaded)
+				.catch(error => console.error('beforeStateLoaded hook failed', error));
 			await setup;
 			if (!active || target !== draftSource.value || !toValue(customizationsReady)) return;
 			try {
@@ -102,10 +96,6 @@ export function createSearchFormBinding({ customizationsReady, beforeStateLoaded
 		reset,
 		loading,
 		stop,
-		install(app: App) {
-			provideSearchFormBinding(app, { submit, reset, loading });
-			app.onUnmount(stop);
-		},
 	};
 }
 
@@ -124,4 +114,4 @@ export function submittedSearchFromResult(result: CompiledFormResult): Submitted
 	return { params, form: result.encoded };
 }
 
-export { useSearchFormBinding };
+export { searchFormBindingKey, useSearchFormBinding };

@@ -44,8 +44,12 @@ export function installCommonStoreGlobals(corpus: Ref<Corpus | undefined>, regis
 
 /** Expose compatibility stores supplied by the active page runtime. */
 export function installLegacyStoreGlobals(modules: Record<string, unknown>) {
-	const target = ((globalThis as InteropGlobal).vuexModules ??= {});
-	Object.assign(target, modules);
+	const globals = globalThis as InteropGlobal;
+	const previous = globals.vuexModules;
+	globals.vuexModules = { ...previous, ...modules };
+	return () => {
+		globals.vuexModules = previous;
+	};
 }
 
 /** Expose the Vue application handles retained for legacy scripts. */

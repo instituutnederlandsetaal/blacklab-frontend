@@ -10,7 +10,8 @@ import { nextTick, ref } from 'vue';
 import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import type { CompiledFormResult } from '@/features/form';
-import { createSearchFormBinding, restoreSubmittedForm, submittedSearchFromResult } from '@/pages/search/bindings/search-form-binding';
+import { createSearchFormBinding, searchFormBindingKey, restoreSubmittedForm, submittedSearchFromResult } from '@/pages/search/bindings/search-form-binding';
+import { searchFormSystemKey } from '@/pages/search/model/form/search-form-system';
 import { ResultsState, resultsStateKey } from '@/pages/search/model/results/results-state';
 import { createSubmittedSearch } from '@/pages/search/model/submitted-search';
 
@@ -28,18 +29,18 @@ function mountSearchForm({ corpus = createCorpus(), api = createMockApi(), befor
 	const pageBootstrap = createPageBootstrapContext();
 	pageBootstrap.changePage({ name: 'search', customScriptTiming: 'after-page-bootstrap' }, false);
 	pageBootstrap.markScriptsReady();
-	const binding = createSearchFormBinding({ customizationsReady: pageBootstrap.customizationsReady, beforeStateLoaded, submitted, results, corpus, runtime: system.runtime });
+	const binding = createSearchFormBinding({ customizationsReady: pageBootstrap.customizationsReady, beforeStateLoaded, submitted, results, runtime: system.runtime });
 	const wrapper = mount(QueryForm, {
 		global: {
-			provide: { [resultsStateKey]: results },
-			plugins: [api, createMockCorpusContext({ corpus }), system, pageBootstrap, binding],
+			provide: { [resultsStateKey]: results, [searchFormSystemKey]: system.runtime, [searchFormBindingKey]: binding },
+			plugins: [api, createMockCorpusContext({ corpus }), pageBootstrap],
 		},
 	});
 	onTestFinished(() => {
 		binding.stop();
 		fixture.scope.stop();
 	});
-	return { wrapper, runtime: system.runtime.value!, submitted: submitted.current, results, pageBootstrap, load: submitted.replace };
+	return { wrapper, runtime: system.runtime.value!, submitted: submitted.current, results, pageBootstrap, submission: submitted };
 }
 
 describe('search form submission', () => {
@@ -93,9 +94,9 @@ describe('search form submission', () => {
 	test('keeps form controls inert while scripts load and restores the latest submitted search after their hook settles', async () => {
 		const gate = Promise.withResolvers<void>();
 		const beforeStateLoaded = vi.fn(() => gate.promise);
-		const { wrapper, pageBootstrap, load } = mountSearchForm({ beforeStateLoaded });
+		const { wrapper, pageBootstrap, submission } = mountSearchForm({ beforeStateLoaded });
 		const formRoot = wrapper.get('.blf-form-system');
-		const loadWord = (word: string) => load({ form: { 'f.form': searchFormIds.searchForm('simple'), 'f.word': word }, params: {} });
+		const loadWord = (word: string) => submission.replace({ form: { 'f.form': searchFormIds.searchForm('simple'), 'f.word': word }, params: {} });
 		pageBootstrap.setCustomScriptsSettled(false);
 		loadWord('first');
 		await flushPromises();

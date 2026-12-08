@@ -9,7 +9,7 @@ import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
 import { createLayout } from '@/app/shell/layout';
 import { resultsStateKey } from '@/pages/search/model/results/results-state';
 
-import SearchPage from '@/pages/search/SearchPage.vue';
+import SearchContent from '@/pages/search/SearchContent.vue';
 
 test('enables search page scripts only after its DOM is mounted', () => {
 	const pageBootstrap = createPageBootstrapContext();
@@ -31,7 +31,7 @@ test('enables search page scripts only after its DOM is mounted', () => {
 		pageBootstrap.markScriptsReady();
 	});
 
-	const wrapper = shallowMount(SearchPage, {
+	const wrapper = shallowMount(SearchContent, {
 		global: {
 			plugins: [pageBootstrap],
 			provide: { [resultsStateKey]: createTestResultsState() },
@@ -51,7 +51,7 @@ test('does not retrigger scripts for an already-ready search page', () => {
 	const readinessChanges = vi.fn();
 	const stop = watch(pageBootstrap.scriptsReady, readinessChanges, { flush: 'sync' });
 
-	const wrapper = shallowMount(SearchPage, {
+	const wrapper = shallowMount(SearchContent, {
 		global: {
 			plugins: [pageBootstrap],
 			provide: { [resultsStateKey]: createTestResultsState() },
@@ -69,7 +69,7 @@ test('shows results whenever the store selects a result view', async () => {
 	const layout = createLayout();
 	const results = createTestResultsState();
 	results.selectView('hits');
-	const wrapper = shallowMount(SearchPage, {
+	const wrapper = shallowMount(SearchContent, {
 		global: {
 			plugins: [createPageBootstrapContext(), layout],
 			provide: { [resultsStateKey]: results },

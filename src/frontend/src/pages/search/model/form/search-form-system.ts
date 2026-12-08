@@ -1,4 +1,4 @@
-import { computed, toValue, type MaybeRefOrGetter, type ObjectPlugin, type Ref } from 'vue';
+import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 
 import type { SearchPatternMode } from '@/customization-api/external/external-api';
 import { createSearchFormCustomizationApi } from '@/customization-api/external/search-form-customization-api';
@@ -106,7 +106,7 @@ type BuildContext = {
 	translate: Translate;
 };
 
-const [_searchFormSystemKey, provideSearchFormSystem, useSearchFormSystem] = createAppInjection<Readonly<Ref<FormRuntime | null>>>('searchFormSystem');
+const [searchFormSystemKey, , useSearchFormSystem] = createAppInjection<Readonly<Ref<FormRuntime | null>>>('searchFormSystem');
 
 function createSharedFilters(context: BuildContext): FormNode | null {
 	const { blacklabApi, builder, corpus, customizations, nodeConstructors, translate } = context;
@@ -523,20 +523,13 @@ function createSearchFormDefinition(corpus: Corpus, tagset: Tagset | undefined, 
 	return builder;
 }
 
-type SearchFormSystemPlugin = ObjectPlugin & {
-	runtime: Readonly<Ref<FormRuntime | null>>;
-};
-
-const createSearchFormSystem = (options: CreateSearchFormSystemOptions): SearchFormSystemPlugin => {
+const createSearchFormSystem = (options: CreateSearchFormSystemOptions) => {
 	const runtime = computed(() => {
 		const corpus = toValue(options.corpus);
 		// Deferred label getters keep locale and debug changes from rebuilding the live form.
 		return corpus ? new FormRuntime(createSearchFormDefinition(corpus, toValue(options.tagset), options.blacklabApi, options.translate, options.customizations)) : null;
 	});
-	return {
-		install: app => provideSearchFormSystem(app, runtime),
-		runtime,
-	};
+	return { runtime };
 };
 
 function createExpertPatternForm(context: BuildContext, sharedWithin: FormFieldNode | null, sharedFilters: FormNode | null) {
@@ -615,4 +608,4 @@ function createSimplePatternForm(context: BuildContext, annotation: NormalizedAn
 	return simpleForm;
 }
 
-export { useSearchFormSystem, createSearchFormSystem };
+export { searchFormSystemKey, useSearchFormSystem, createSearchFormSystem };
