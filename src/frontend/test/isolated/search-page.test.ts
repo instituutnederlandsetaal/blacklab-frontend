@@ -169,15 +169,28 @@ describe('lazy search feature', () => {
 		expect(router.currentRoute.value.fullPath).toBe(path);
 	});
 
-	test('imports graph and older query URLs without changing the active search', async () => {
+	test('imports current and foreign corpus links through the dialog without changing the active search', async () => {
 		const activePath = '/test-corpus/search/hits?patt=%5Bword%3D%22sea%22%5D';
-		const { page, router } = await setup(activePath);
-		const { history, runtime, results } = page();
-		history.actions.addEntry({ url: `/test-corpus/search/hits?patt=%5Bword%3D%22ship%22%5D&f.form=${encodeURIComponent(searchFormIds.searchForm('simple'))}&f.word=ship` }, runtime);
-		expect(history.getState()[0].displayValues.pattern).toBe('word: ship');
-		history.actions.addEntry({ url: '/test-corpus/search/hits?query=%5Bword%3D%22water%22%5D&filter=author%3AAusten' }, runtime);
-		expect(history.getState()[0].displayValues).toEqual({ pattern: '[word="water"]', filters: 'author:Austen' });
+		const { page, router, dialog } = await setup(activePath);
+		const group = 'span-attribute:speech:person';
+		const urls = [
+			{
+				url: `https://example.test/test-corpus/search/hits?patt=%5Bword%3D%22ship%22%5D&f.form=${encodeURIComponent(searchFormIds.searchForm('simple'))}&f.word=ship&group=${group}`,
+				cells: ['word: ship', '-', 'speech person'],
+			},
+			{
+				url: `https://example.test/other/search/hits?query=%5Bword%3D%22water%22%5D&filter=author%3AAusten&group=${group}`,
+				cells: ['[word="water"]', 'author:Austen', group],
+			},
+		];
+		for (const { url, cells } of urls) {
+			await dialog().get('.btn-open-import').trigger('click');
+			await dialog().get('input[type="url"]').setValue(url);
+			await dialog().get('form.history-table-import-url').trigger('submit');
+			const row = dialog().get('tbody tr');
+			expect(row.findAll('td.history-table-contain-text').map(cell => cell.text())).toEqual(cells);
+		}
 		expect(router.currentRoute.value.fullPath).toBe(activePath);
-		expect(results.parameters.value?.patt).toBe('[word="sea"]');
+		expect(page().results.parameters.value?.patt).toBe('[word="sea"]');
 	});
 });

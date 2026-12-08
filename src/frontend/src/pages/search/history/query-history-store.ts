@@ -15,6 +15,7 @@ import createAppInjection from '@/shared/vue/injection';
 type HistoryEntryInput = { url: string; timestamp?: number; displayValues?: { pattern: string; filters: string } };
 export type FullHistoryEntry = Required<HistoryEntryInput> & {
 	identity: string;
+	corpusId: string;
 	path: string;
 	viewedResults: string;
 	groupBy: string[];
@@ -40,6 +41,7 @@ function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntr
 	const summary = summarizeSubmittedSearch(submitted, compiled);
 	return Object.freeze({
 		url: link.href,
+		corpusId: link.corpus,
 		path: link.path,
 		timestamp,
 		viewedResults: link.results,

@@ -130,7 +130,10 @@ const recentHistory = computed(() => {
 		.filter((entry, index) => entry.timestamp >= sessionStart || olderEntryCount++ < shownOlderEntries.value || index < 2)
 		.map(entry => ({
 			...entry,
-			grouping: humanizeSerializedGroupBy(translate, entry.groupBy, corpus.value.allAnnotationsMap, corpus.value.allMetadataFieldsMap).join(' ') || '-',
+			grouping:
+				(entry.corpusId === corpus.value.id
+					? humanizeSerializedGroupBy(translate, entry.groupBy, corpus.value.allAnnotationsMap, corpus.value.allMetadataFieldsMap).join(' ')
+					: entry.groupBy.join(',')) || '-',
 		}));
 });
 
