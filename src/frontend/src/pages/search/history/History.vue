@@ -36,7 +36,7 @@
 						<td class="history-table-contain-text" :title="entry.grouping">{{ entry.grouping }}</td>
 						<td>
 							<div class="btn-group">
-								<button type="button" class="btn btn-default" @click="async () => (await replaySearch(router, entry.path)) && emit('close')">{{ $t('history.search') }}</button>
+								<button type="button" class="btn btn-default" @click="async () => (await replaySearch(router, entry.resultsPath)) && emit('close')">{{ $t('history.search') }}</button>
 								<button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown"><span class="caret" /></button>
 								<ul class="dropdown-menu dropdown-menu-right">
 									<li>
@@ -111,10 +111,7 @@ const recentHistory = computed(() => {
 		.filter((entry, index) => entry.timestamp >= sessionStart || olderEntryCount++ < shownOlderEntries.value || index < 2)
 		.map(entry => ({
 			...entry,
-			grouping:
-				(entry.corpusId === corpus.value.id
-					? humanizeSerializedGroupBy(translate, entry.groupBy, corpus.value.allAnnotationsMap, corpus.value.allMetadataFieldsMap).join(' ')
-					: entry.groupBy.join(',')) || '-',
+			grouping: humanizeSerializedGroupBy(translate, entry.groupBy, corpus.value.allAnnotationsMap, corpus.value.allMetadataFieldsMap).join(' ') || '-',
 		}));
 });
 

@@ -349,7 +349,7 @@ export function humanizeGroupByOrSortBy(i18n: Translate, g: GroupBy | SortBy, an
 			}
 			// Document-level metadata
 			return meta.field
-				? i18n.$t('results.groupBy.summary.metadata', { field: i18n.$tMetaDisplayName(metadata[meta.field]) ?? { id: meta.field } }).toString()
+				? i18n.$t('results.groupBy.summary.metadata', { field: i18n.$tMetaDisplayName(metadata[meta.field] ?? { id: meta.field }) }).toString()
 				: i18n.$t('results.groupBy.specify').toString();
 		} else if (g.type === 'group-property') {
 			if (g.property === 'identity') return i18n.$t('results.table.sort_groupName').toString();

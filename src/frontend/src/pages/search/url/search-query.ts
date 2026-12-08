@@ -11,15 +11,14 @@ import { groupDisplayModes } from '@/types/group-display-mode';
 
 import { queryString, queryNumber } from '@/shared/url/parameters';
 
-/** A saved search can come from another deployment. Replay the search on this router's base. */
+/** Read a stored history URL, retaining the original spelling of its result path, query and fragment. */
 export function readSearchLink(href: string, origin: string) {
 	try {
 		const url = new URL(href, origin);
-		const path = url.pathname.match(/\/([^/]+)\/search\/([^/]+)\/?$/);
+		const path = url.pathname.match(/\/([^/]+)\/search(\/([^/]+)\/?)$/);
 		if (!path || !['https:', 'http:'].includes(url.protocol)) return null;
-		const corpus = decodeURIComponent(path[1]);
-		const results = decodeURIComponent(path[2]);
-		return { href: url.href, path: path[0] + url.search + url.hash, query: parseQuery(url.search), corpus, results };
+		const [, corpus, resultsPath, results] = path;
+		return { href: url.href, resultsPath: resultsPath + url.search + url.hash, query: parseQuery(url.search), corpus: decodeURIComponent(corpus), results: decodeURIComponent(results) };
 	} catch {
 		return null;
 	}

@@ -7,8 +7,9 @@ import type { SubmittedSearchState } from '@/pages/search/model/submitted-search
 import { readSearchQuery, writeSearchQuery } from './search-query';
 
 /** Loading the current saved search also discards its unsent draft. */
-export async function replaySearch(router: Router, path: string) {
-	const failure = await router.push(path);
+export async function replaySearch(router: Router, resultsPath: string) {
+	const searchPath = router.resolve({ name: 'search', params: { results: '' } }).path;
+	const failure = await router.push(searchPath + resultsPath);
 	if (!isNavigationFailure(failure, NavigationFailureType.duplicated)) return !failure;
 	const current = failure.from;
 	return !(await router.replace({ path: current.path, query: current.query, hash: current.hash, force: true }));

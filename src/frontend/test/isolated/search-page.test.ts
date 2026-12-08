@@ -3,7 +3,7 @@
 import { createMockApi, resolvedRequest } from '@test/mocks/api';
 import { createMockI18n } from '@test/mocks/i18n';
 import { flushPromises, mount } from '@vue/test-utils';
-import { describe, expect, onTestFinished, test } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test } from 'vitest';
 import { computed, defineComponent, effectScope, h, onMounted, watch, type PropType } from 'vue';
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
 
@@ -32,7 +32,7 @@ import SearchPage from '@/pages/search/SearchPage.vue';
 async function setup(initialUrl: string, configure = () => {}) {
 	const api = createMockApi({
 		blacklab: {
-			getCorpus: id => resolvedRequest({ ...createCorpus(), id }),
+			getCorpus: id => resolvedRequest({ ...createCorpus(), id, timeModified: 'now' }),
 		},
 		frontend: { getConfig: defaultConfig, getTagset: undefined },
 	});
@@ -99,6 +99,8 @@ async function setup(initialUrl: string, configure = () => {}) {
 }
 
 describe('lazy search feature', () => {
+	beforeEach(() => localStorage.clear());
+
 	test('enables scripts after the form mounts and keeps them mounted across search navigation', async () => {
 		const { router, bootstrap, scriptsReadyAtFormMount } = await setup('/test-corpus/search');
 		expect(scriptsReadyAtFormMount).toEqual([false]);
@@ -170,4 +172,22 @@ describe('lazy search feature', () => {
 		expect(router.currentRoute.value.fullPath).toBe(savedPath);
 	});
 
+	test('replays a previously imported search in the corpus that saved it and shares the original link', async () => {
+		const resultsPath = '/hits?patt=%5Bword%3D%22water%22%5D&group=field:publisher#results';
+		const url = 'https://old.example/blacklab-frontend/source-corpus/search' + resultsPath;
+		localStorage.setItem(
+			'cf/history/test-corpus',
+			JSON.stringify({ version: 9, indexLastModified: 'now', history: [{ url, timestamp: 123, displayValues: { pattern: 'Word: water', filters: '-' } }] }),
+		);
+		const { page, router, dialog } = await setup('/test-corpus/search');
+		const row = dialog().get('tbody tr');
+		expect(row.text()).toContain('Word: water');
+		await row.get('.dropdown-menu a').trigger('click');
+		expect(dialog().get<HTMLInputElement>('input[readonly]').element.value).toBe(url);
+		await dialog().get('.history-popup').trigger('click');
+		await row.get('button').trigger('click');
+		await flushPromises();
+		expect(router.currentRoute.value.fullPath).toBe('/test-corpus/search' + resultsPath);
+		expect(page().results.parameters.value).toMatchObject({ patt: '[word="water"]', group: 'field:publisher' });
+	});
 });
