@@ -29,6 +29,14 @@ public class TestBlackLabApiPaths {
 	}
 
 	@Test
+	public void preservesTheImplementationVersionWhenSelectingApiPaths() {
+		var version = new BlackLabApi.ServerVersion("v4.4.2-SNAPSHOT");
+		assertEquals("v4.4.2-SNAPSHOT", version.implementation());
+		assertEquals(Version.V4, version.api());
+		assertEquals(Version.V5, new BlackLabApi.ServerVersion("dev").api());
+	}
+
+	@Test
 	public void corpusMetadataUsesVersionSpecificOptions() throws Exception {
 		var v4 = paths(Version.V4);
 		assertRequest(v4.corpusMetadataXml("books"), "books", "api=4", "outputformat=xml");

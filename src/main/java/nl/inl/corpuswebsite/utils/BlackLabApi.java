@@ -25,7 +25,7 @@ import nl.inl.corpuswebsite.config.GlobalConfig.Keys;
  */
 public class BlackLabApi {
 	// Store version per URL, as it can change over time (globalConfig can be updated while the server is running)
-	private static final Map<String, Version> detectedVersions = new ConcurrentHashMap<>();
+	private static final Map<String, ServerVersion> detectedVersions = new ConcurrentHashMap<>();
 	private static final ObjectMapper json = new ObjectMapper();
 	
 	// NOTE: not static! Each instance of BlackLabApi is tied to a specific server URL and request/response pair.
@@ -51,30 +51,30 @@ public class BlackLabApi {
 	}
 
 	private Result<Paths, HttpException> paths() {
-		return version().map(v -> new Paths(blsUrl, v, this::authRequest));
+		return version().map(v -> new Paths(blsUrl, v.api(), this::authRequest));
 	}
 
-	/** Return the previously detected API version without contacting BlackLab. */
+	/** Return the previously detected implementation version without contacting BlackLab. */
 	public static String getDetectedVersion(String blsUrl) {
-		Version detected = detectedVersions.get(blsUrl);
-		return detected == null ? null : detected.api;
+		ServerVersion detected = detectedVersions.get(blsUrl);
+		return detected == null ? null : detected.implementation();
 	}
 
-	private Result<Version, HttpException> version() {
+	private Result<ServerVersion, HttpException> version() {
 		String configured = config.get(Keys.BLACKLAB_VERSION);
-		if (configured != null) return Result.success(Version.forServer(configured));
+		if (configured != null) return Result.success(new ServerVersion(configured));
 		// NOTE: only successful version detections are stored in the cache; failed attempts will be retried on subsequent requests.
 		return Result.attempt(HttpException.class, () -> detectedVersions.computeIfAbsent(blsUrl, url -> detectVersion(url).getOrThrow()))
 				.mapError(HttpException::wrap);
 	}
 
-	private Result<Version, HttpException> detectVersion(String blsUrl) {
+	private Result<ServerVersion, HttpException> detectVersion(String blsUrl) {
 		return authRequest().url(blsUrl, "").query("outputformat", "json").request(true)
 				.mapWithErrorHandling(json::readTree)
 				.mapError(e -> e instanceof JsonProcessingException ? new HttpException(502, "Invalid JSON in BlackLab server info") : HttpException.wrap(e))
 				.map(info -> StringUtils.trimToNull(info.path("blacklabVersion").asText("")))
 				.orError(() -> new HttpException(502, "Missing blacklabVersion in BlackLab server info"))
-				.map(Version::forServer);
+				.map(ServerVersion::new);
 	}
 
 	public Result<String, HttpException> getDocumentMetadata(String corpus, String documentId) {
@@ -119,10 +119,12 @@ public class BlackLabApi {
 		Version(String api) {
 			this.api = api;
 		}
+	}
 
-		static Version forServer(String version) {
-			// Use the latest supported API for unknown versions, as the browser does.
-			return version.startsWith("4") ? V4 : V5;
+	record ServerVersion(String implementation, Version api) {
+		ServerVersion(String implementation) {
+			// Unknown releases use the latest supported API, as in the browser.
+			this(implementation, implementation.matches("v?0*4(?:\\D.*)?") ? Version.V4 : Version.V5);
 		}
 	}
 
