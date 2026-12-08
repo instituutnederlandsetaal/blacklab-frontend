@@ -10,11 +10,22 @@
 </template>
 
 <script setup lang="ts">
+import { useRoute } from 'vue-router';
+
+import { isInitialPageReady, useInitialLoading } from '@/app/entrypoint/initial-loading';
+import { usePageBootstrap } from '@/app/router/page-bootstrap';
 import { useLayout } from '@/app/shell/layout';
-import { useCfPageConfig } from '@/features/corpus/corpus-context';
+import { useCfPageConfig, useCorpusContextLoader } from '@/features/corpus/corpus-context';
+import { startCustomizationInterop } from '@/interop/page-customization-setup';
 
 import Navbar from '@/app/shell/Navbar.vue';
 import HtmlRenderer from '@/shared/ui/HtmlRenderer.vue';
+
+const route = useRoute();
+const corpus = useCorpusContextLoader();
+const { contentReady } = usePageBootstrap();
+useInitialLoading(() => isInitialPageReady(route, corpus, contentReady.value));
+startCustomizationInterop();
 
 const { containerClass } = useLayout();
 

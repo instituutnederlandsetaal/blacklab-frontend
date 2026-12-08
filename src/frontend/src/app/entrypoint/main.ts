@@ -6,7 +6,6 @@ import '@/global.scss';
 import FloatingVue from 'floating-vue';
 import { createApp, shallowRef } from 'vue';
 
-import { createInitialLoading } from '@/app/entrypoint/initial-loading';
 import * as ArticleStore from '@/app/legacy-stores/article-configuration-store';
 import * as LegacyFilterStore from '@/app/legacy-stores/filter-store';
 import * as TagsetStore from '@/app/legacy-stores/tagset-store';
@@ -19,10 +18,7 @@ import { createCustomizationRegistry } from '@/customization-api/registry';
 import { inspectedSearchKey, type InspectedSearch } from '@/devtools/inspected-search';
 import { createCorpusContext } from '@/features/corpus/corpus-context';
 import { installHooksGlobal, runHooks } from '@/interop/hooks';
-import { startCustomizationInterop } from '@/interop/page-customization-setup';
 import { installCommonStoreGlobals, installCorpusGlobal, installCustomizationApiGlobals, installVueGlobals } from '@/interop/window-globals';
-
-import { isInitialPageReady } from './initial-readiness';
 
 import { createApi } from '@/shared/api';
 import { createLoginSystem, type LoginSystemConfig } from '@/shared/auth/loginsystem';
@@ -100,8 +96,6 @@ async function start() {
 			.catch(error => console.error('Could not load the store inspector', error));
 	}
 
-	app.use(createInitialLoading(() => isInitialPageReady(router.router.currentRoute.value, corpusState.contextLoader, pageBootstrap.contentReady.value)));
-	app.runWithContext(() => startCustomizationInterop());
 	const instance = app.mount('#vue-root');
 	installVueGlobals(app, instance);
 }

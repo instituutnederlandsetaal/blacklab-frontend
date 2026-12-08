@@ -4,15 +4,22 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, test } from 'vitest';
 import { defineComponent, h, ref, shallowRef } from 'vue';
 
-import { createInitialLoading } from '@/app/entrypoint/initial-loading';
-import { isInitialPageReady } from '@/app/entrypoint/initial-readiness';
+import { useInitialLoading, isInitialPageReady } from '@/app/entrypoint/initial-loading';
 
 import { ApiError } from '@/shared/http/error';
 import { Loadable, type Loadable as LoadableType } from '@/shared/loadable/core';
 
-const Page = defineComponent({
-	setup: () => () => h('div', 'Page'),
-});
+function mountPage(ready: () => boolean) {
+	return mount(
+		defineComponent({
+			setup() {
+				useInitialLoading(ready);
+				return () => h('div', 'Page');
+			},
+		}),
+		{ attachTo: '#app' },
+	);
+}
 const searchRoute = { name: 'search', matched: [{}], params: { corpus: 'OFR' } };
 
 afterEach(() => {
@@ -25,10 +32,7 @@ test('keeps the app inert until the context and page are ready', async () => {
 	document.body.classList.add('startup-pending');
 	const context = shallowRef<LoadableType<{ index?: object }>>(Loadable.Loading());
 	const contentReady = ref(false);
-	const wrapper = mount(Page, {
-		attachTo: '#app',
-		global: { plugins: [createInitialLoading(() => isInitialPageReady(searchRoute, context.value, contentReady.value))] },
-	});
+	const wrapper = mountPage(() => isInitialPageReady(searchRoute, context.value, contentReady.value));
 
 	await flushPromises();
 	expect(document.getElementById('startup-status')).not.toBeNull();
@@ -59,10 +63,7 @@ test('corpus error and missing-index views can appear while a global page still 
 
 test('clears the initial screen after mount when the page is already ready', async () => {
 	document.body.innerHTML = '<div id="startup-status"></div><div id="vue-root" inert><div id="app"></div></div>';
-	const wrapper = mount(Page, {
-		attachTo: '#app',
-		global: { plugins: [createInitialLoading(true)] },
-	});
+	const wrapper = mountPage(() => true);
 	await flushPromises();
 	expect(document.getElementById('startup-status')).toBeNull();
 	wrapper.unmount();
