@@ -64,7 +64,7 @@ Default flow:
   2. Start that frontend container on an isolated host port.
   3. Configure it with BF_BLSURL/BF_BLSURLEXTERNAL=${defaultBlackLabUrl}
   4. Start Vite on :5173 with /blacklab-frontend proxied to that container.
-  5. Drive ${defaultCorpus} search through Playwright and assert the URL and visible search state.
+  5. Drive ${defaultCorpus} search through Playwright and check the URL, form and persisted history through the History dialog.
 
 Environment / options:
   BLF_SMOKE_CORPUS / --corpus              Corpus id. Defaults to ${defaultCorpus}
@@ -342,6 +342,7 @@ async function snapshot(page) {
 			hasVueRoot: !!document.querySelector('#vue-root'),
 			hasNewForm: !!formSystem,
 			hasActiveNewForm: !!activeForm,
+			historyRows: [...document.querySelectorAll('#history tbody tr')].map(row => row.innerText),
 			selectedTabs: formSystem
 				? [...formSystem.querySelectorAll('[role="tab"][aria-selected="true"]')].map(tab => ({
 						name: tab.textContent?.trim() ?? '',
@@ -655,23 +656,37 @@ async function waitForResetState(page, selectorOverride, timeout) {
 	assert((await input.inputValue()) === '', 'Expected the simple-search input to be empty after reset.', await snapshot(page));
 }
 
-async function restoreHistoryEntry(page, selectorOverride, expectedTerm, timeout) {
+async function checkHistoryAndReplay(page, selectorOverride, expected, index, timeout) {
 	await newFormRoot(page)
 		.getByRole('button', { name: /history|geschiedenis/i })
 		.click();
-	const term = expectedTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	const row = page
-		.locator('#history tbody tr')
-		.filter({ hasText: new RegExp(`\\b${term}\\b`) })
-		.first();
-	await row.waitFor({ state: 'visible', timeout });
-	await row
-		.getByRole('button', { name: /search|zoek/i })
-		.first()
-		.click();
-	await waitForSearchState(page, expectedTerm, timeout);
-	await assertQueryInputValue(page, selectorOverride, expectedTerm, timeout, 'after history restore');
-	console.log(`ok restored history entry for '${expectedTerm}' through the history dialog`);
+	const rows = page.locator('#history tbody tr');
+	await rows.first().waitFor({ state: 'visible', timeout });
+	const summaries = await rows.evaluateAll(rows =>
+		rows.map(row => {
+			const [pattern, filters] = row.querySelectorAll('.history-table-contain-text');
+			return { pattern: pattern.innerText.trim(), filters: filters.innerText.trim() };
+		}),
+	);
+	const corpus = decodeURIComponent(new URL(expected[index].url).pathname.split('/').at(-3));
+	const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key))?.history ?? [], `cf/history/${corpus}`);
+	const details = { expected, summaries, stored };
+	assert(stored.length === expected.length && summaries.length === expected.length, 'Unexpected number of saved searches.', details);
+	for (const [i, { term, url }] of expected.entries()) {
+		assert(stored[i].url === url, 'Stored search URLs must match the submitted URLs, newest first.', details);
+		assert(
+			summaries[i].pattern.includes(term) && summaries[i].pattern === stored[i].displayValues?.pattern && summaries[i].filters === stored[i].displayValues?.filters,
+			'The History dialog must display the submitted search and its saved summary.',
+			details,
+		);
+	}
+
+	const { term, mode, url } = expected[index];
+	await rows.nth(index).getByRole('button', { name: /search|zoek/i }).first().click();
+	await waitForSearchState(page, term, timeout, mode);
+	await assertQueryInputValue(page, selectorOverride, term, timeout, 'after history replay');
+	await assertUrlUnchanged(page, url, 'after history replay');
+	console.log(`ok History lists both persisted searches in order and replays the exact URL for '${term}'`);
 }
 
 async function runArticleNavigationSmoke(page, term, timeout) {
@@ -943,21 +958,20 @@ async function run() {
 		await assertUrlUnchanged(page, secondSearchUrl, 'after browser Forward');
 		console.log(`ok browser forward restored '${queryTwo}' in the extended form`);
 
-		await restoreHistoryEntry(page, selectorOverride, queryOne, timeout);
-		const restoredUrl = page.url();
+		const expectedHistory = [
+			{ term: queryTwo, mode: 'extended', url: secondSearchUrl },
+			{ term: queryOne, mode: 'simple', url: firstSearchUrl },
+		];
 		await (await findQueryInput(page, selectorOverride, timeout)).fill('unsubmitted history draft');
-		await assertUrlUnchanged(page, restoredUrl, 'while editing a draft after history restore');
-		await restoreHistoryEntry(page, selectorOverride, queryOne, timeout);
-		await assertUrlUnchanged(page, restoredUrl, 'when loading the saved search already shown in the URL');
-		console.log('ok loading the current saved search restores its form despite an unchanged URL');
+		await assertUrlUnchanged(page, secondSearchUrl, 'while editing a draft');
+		await checkHistoryAndReplay(page, selectorOverride, expectedHistory, 0, timeout);
 
-		const beforeReload = page.url();
 		await page.reload({ waitUntil: 'domcontentloaded', timeout });
 		await waitForApp(page, timeout);
-		await waitForSearchState(page, queryOne, timeout);
-		await assertQueryInputValue(page, selectorOverride, queryOne, timeout, 'after reload');
-		await assertUrlUnchanged(page, beforeReload, 'after reload');
-		console.log(`ok reload restored '${queryOne}' from the URL`);
+		await waitForSearchState(page, queryTwo, timeout, 'extended');
+		await assertQueryInputValue(page, selectorOverride, queryTwo, timeout, 'after reload');
+		await assertUrlUnchanged(page, secondSearchUrl, 'after reload');
+		await checkHistoryAndReplay(page, selectorOverride, expectedHistory, 1, timeout);
 
 		if (article) await runArticleNavigationSmoke(page, queryOne, timeout);
 		await runLateCustomizationSmoke(page, queryOne, timeout);
