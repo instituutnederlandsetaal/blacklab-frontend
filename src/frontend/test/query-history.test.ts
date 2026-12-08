@@ -4,29 +4,38 @@ import { File } from 'node:buffer';
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { CorpusContext } from '@/features/corpus/corpus-context';
-import { actions, get, getState, init } from '@/pages/search/history/query-history-store';
+import { QueryHistory } from '@/pages/search/history/query-history-store';
 
+let history: QueryHistory;
+const corpus = { id: 'test-corpus', timeModified: 'now' };
 beforeEach(() => {
 	window.localStorage.clear();
+	history = new QueryHistory(corpus);
 });
 
 afterEach(() => {
-	actions.clear();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
 
 describe('URL query history', () => {
 	test('does not record URLs without search results', () => {
-		for (const url of ['/test/search', '/test/docs/document']) actions.addEntry({ url });
-		expect(getState()).toEqual([]);
+		for (const url of ['/test/search', '/test/docs/document']) history.actions.addEntry({ url });
+		expect(history.getState()).toEqual([]);
+	});
+
+	test('each corpus keeps its own history while another corpus is active', () => {
+		const other = new QueryHistory({ id: 'other', timeModified: 'now' });
+		history.actions.addEntry({ url: '/test-corpus/search/hits?patt=water' });
+		other.actions.addEntry({ url: '/other/search/docs?filter=author:Austen' });
+		expect(new QueryHistory(corpus).getState().map(entry => entry.path)).toEqual(['/test-corpus/search/hits?patt=water']);
+		expect(other.getState().map(entry => entry.path)).toEqual(['/other/search/docs?filter=author:Austen']);
 	});
 
 	test('imports the v4 tutorial link from another deployment and replays its local search path', () => {
 		const url = 'http://localhost:8080/blacklab-frontend/example/search/docs?patt=""';
-		expect(actions.addEntry({ url })).toBe(true);
-		expect(getState()[0]).toMatchObject({
+		expect(history.actions.addEntry({ url })).toBe(true);
+		expect(history.getState()[0]).toMatchObject({
 			path: '/example/search/docs?patt=%22%22',
 			viewedResults: 'docs',
 			displayValues: { pattern: '""' },
@@ -35,21 +44,21 @@ describe('URL query history', () => {
 
 	test('reads the v4 Explore grouping and export label', () => {
 		const url = '/test/search/hits?patt=[]&group=context:lemma:s:H&interface=' + encodeURIComponent('{"form":"explore","exploreMode":"frequency"}');
-		actions.addEntry({ url });
-		expect(getState()[0]).toMatchObject({ groupBy: ['context:lemma:s:H'], exportResults: 'frequency', displayValues: { pattern: '[]' } });
+		history.actions.addEntry({ url });
+		expect(history.getState()[0]).toMatchObject({ groupBy: ['context:lemma:s:H'], exportResults: 'frequency', displayValues: { pattern: '[]' } });
 	});
 
 	test('rejects malformed or non-search links without losing other saved searches', () => {
-		actions.addEntry({ url: '/test/search/hits?patt=[]' });
-		for (const url of ['http://[', '/test/search/%f0', '/search/hits', 'file:///test/search/hits']) expect(actions.addEntry({ url })).toBe(false);
-		expect(getState()).toHaveLength(1);
+		history.actions.addEntry({ url: '/test/search/hits?patt=[]' });
+		for (const url of ['http://[', '/test/search/%f0', '/search/hits', 'file:///test/search/hits']) expect(history.actions.addEntry({ url })).toBe(false);
+		expect(history.getState()).toHaveLength(1);
 	});
 
 	test.each(['', '/blacklab-frontend'])('includes the origin in saved result links under "%s" while preserving the trailing slash and hash', base => {
 		const url = `${base}/test-corpus/search/hits/?patt=[]#results`;
-		actions.addEntry({ url });
-		expect(getState()[0].url).toBe(window.location.origin + url);
-		expect(getState()[0]).toMatchObject({ viewedResults: 'hits', collocation: false, groupBy: [] });
+		history.actions.addEntry({ url });
+		expect(history.getState()[0].url).toBe(window.location.origin + url);
+		expect(history.getState()[0]).toMatchObject({ viewedResults: 'hits', collocation: false, groupBy: [] });
 	});
 
 	test.each([
@@ -59,27 +68,27 @@ describe('URL query history', () => {
 		['search field', 'searchfield=contents__nl', 'searchfield=contents__en'],
 		['collocation window', 'patt=[]&colltype=proximity&context=3', 'patt=[]&colltype=proximity&context=5'],
 	])('keeps searches with different %s settings', (_label, first, second) => {
-		for (const query of [first, second]) actions.addEntry({ url: '/test-corpus/search/hits?' + query });
-		expect(getState()).toHaveLength(2);
+		for (const query of [first, second]) history.actions.addEntry({ url: '/test-corpus/search/hits?' + query });
+		expect(history.getState()).toHaveLength(2);
 	});
 
 	test('retains different searches with the same legacy hash', () => {
-		for (const patt of ['Aa', 'BB']) actions.addEntry({ url: '/test/search/hits?patt=' + patt });
-		expect(getState().map(entry => entry.displayValues.pattern)).toEqual(['BB', 'Aa']);
+		for (const patt of ['Aa', 'BB']) history.actions.addEntry({ url: '/test/search/hits?patt=' + patt });
+		expect(history.getState().map(entry => entry.displayValues.pattern)).toEqual(['BB', 'Aa']);
 	});
 
 	test('ignores grouping on collocations when recording history', () => {
 		const url = '/test/search/hits?patt=water&colltype=proximity';
-		actions.addEntry({ url });
-		actions.addEntry({ url: url + '&group=hit:word' });
-		expect(getState()).toHaveLength(1);
-		expect(getState()[0].groupBy).toEqual([]);
+		history.actions.addEntry({ url });
+		history.actions.addEntry({ url: url + '&group=hit:word' });
+		expect(history.getState()).toHaveLength(1);
+		expect(history.getState()[0].groupBy).toEqual([]);
 	});
 
 	test('deduplicates queries when only result settings differ', () => {
 		for (const query of ['first=0&number=20&sort=hit:word&scorertype=coll-dice', 'first=40&number=50&sort=-hit:word&scorertype=coll-salience'])
-			actions.addEntry({ url: '/test-corpus/search/hits?patt=[]&' + query });
-		expect(getState()).toHaveLength(1);
+			history.actions.addEntry({ url: '/test-corpus/search/hits?patt=[]&' + query });
+		expect(history.getState()).toHaveLength(1);
 	});
 
 	test.each([11, 12])('restores searches saved by history version %s with absolute URLs', version => {
@@ -102,14 +111,14 @@ describe('URL query history', () => {
 				],
 			}),
 		);
-		init({ index: { id: 'test-corpus', timeModified: 'now' } } as CorpusContext);
-		expect(getState()).toMatchObject([{ url: window.location.origin + url, displayValues: { pattern: 'Any word', filters: '-' } }]);
+		history = new QueryHistory(corpus);
+		expect(history.getState()).toMatchObject([{ url: window.location.origin + url, displayValues: { pattern: 'Any word', filters: '-' } }]);
 	});
 
 	test('exported searches retain Unicode queries and readable summaries when imported', async () => {
 		const url = '/日本語/search/hits?patt=[word="水😀"]';
-		actions.addEntry({ url, displayValues: { pattern: '日本語\n😀', filters: '著者: 夏目漱石' } });
-		const { file } = get.asFile(getState()[0]);
+		history.actions.addEntry({ url, displayValues: { pattern: '日本語\n😀', filters: '著者: 夏目漱石' } });
+		const { file } = history.get.asFile(history.getState()[0]);
 		const contents = await new Promise<string>(resolve => {
 			const reader = new FileReader();
 			reader.onload = () => resolve(reader.result as string);
@@ -117,7 +126,7 @@ describe('URL query history', () => {
 		});
 		expect(contents).toContain('# Pattern: 日本語');
 		expect(contents).toContain('# Filters: 著者: 夏目漱石');
-		const imported = await get.fromFile(new File([contents], 'unicode-query.txt'));
+		const imported = await history.get.fromFile(new File([contents], 'unicode-query.txt'));
 		const importedUrl = new URL(imported.url);
 		expect(importedUrl.origin).toBe(window.location.origin);
 		expect(decodeURIComponent(importedUrl.pathname)).toBe('/日本語/search/hits');
@@ -127,10 +136,10 @@ describe('URL query history', () => {
 	test('imports a search file exported by the previous version', async () => {
 		const url = '/test-corpus/search/hits?patt=[]';
 		const file = new File(['# Query\n#####\n' + btoa(JSON.stringify({ version: 11, url, patterns: { old: 'snapshot' } })) + '\n#####'], 'query.txt');
-		await expect(get.fromFile(file)).resolves.toEqual({ url });
+		await expect(history.get.fromFile(file)).resolves.toEqual({ url });
 	});
 
 	test.each([undefined, '/example/docs/123'])('rejects a saved file without a replayable search URL', async url => {
-		await expect(get.fromFile(new File([btoa(JSON.stringify({ version: 12, url }))], 'query.txt'))).rejects.toThrow('Could not read query file');
+		await expect(history.get.fromFile(new File([btoa(JSON.stringify({ version: 12, url }))], 'query.txt'))).rejects.toThrow('Could not read query file');
 	});
 });

@@ -2,7 +2,6 @@ import { stripIndent } from 'common-tags';
 import { shallowRef } from 'vue';
 
 import { searchFormIds } from '@/customization-api/shared/form/ids';
-import { type CorpusContext } from '@/features/corpus/corpus-context';
 import type { FormRuntime } from '@/features/form';
 import { FORM_SELECTOR_QUERY_KEY } from '@/features/form/model/persistence/query';
 import { restoreSubmittedForm } from '@/pages/search/bindings/search-form-binding';
@@ -14,9 +13,10 @@ import { debugLog } from '@/shared/debug/debug';
 import { queryString } from '@/shared/url/parameters';
 import { readSearchQuery, readSearchLink } from '@/shared/url/search';
 import { stableStringify } from '@/shared/utils/stable-stringify';
+import createAppInjection from '@/shared/vue/injection';
 
 type HistoryEntryInput = { url: string; timestamp?: number; displayValues?: { pattern: string; filters: string } };
-type FullHistoryEntry = Required<HistoryEntryInput> & {
+export type FullHistoryEntry = Required<HistoryEntryInput> & {
 	identity: string;
 	path: string;
 	viewedResults: string;
@@ -25,7 +25,6 @@ type FullHistoryEntry = Required<HistoryEntryInput> & {
 	exportResults: string | null;
 	hasGapValues: boolean;
 };
-type ModuleRootState = FullHistoryEntry[];
 const version = 12;
 
 type LocalStorageState = {
@@ -34,8 +33,6 @@ type LocalStorageState = {
 	history: HistoryEntryInput[];
 };
 
-// Track current corpus for localStorage keying
-let corpus: Corpus | null = null;
 function exportView(query: Record<string, unknown>, viewedResults: string | null) {
 	const formId = queryString(query, FORM_SELECTOR_QUERY_KEY);
 	const exportResults = (['corpora', 'frequency', 'ngram'] as const).find(mode => searchFormIds.exploreForm(mode) === formId) ?? viewedResults;
@@ -68,9 +65,6 @@ function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntr
 		displayValues: { pattern: displayValues?.pattern || summary.pattern || '-', filters: displayValues?.filters || summary.filter || '-' },
 	});
 }
-
-const state = shallowRef<ModuleRootState>([]);
-const getState = () => state.value;
 
 const get = {
 	asFile: (entry: FullHistoryEntry) => {
@@ -115,76 +109,71 @@ const get = {
 	},
 };
 
-const actions = {
-	addEntry: (entry: HistoryEntryInput, runtime?: FormRuntime | null) => {
-		const fullEntry = createEntry(entry, runtime);
-		if (!fullEntry) return false;
-		state.value = [fullEntry, ...state.value.filter(entry => entry.identity !== fullEntry.identity)].slice(0, 200);
-		saveToLocalStorage(state.value);
-		return true;
-	},
-	removeEntry: (i: number) => {
-		const entries = [...state.value];
-		entries.splice(i, 1);
-		state.value = entries;
-		saveToLocalStorage(entries);
-	},
-	clear: () => {
-		state.value = [];
-		saveToLocalStorage(state.value);
-	},
-};
+export class QueryHistory {
+	private readonly entries = shallowRef<FullHistoryEntry[]>([]);
+	private readonly storageKey: string;
+	private readonly indexLastModified: string;
+	readonly get = get;
+	readonly getState = () => this.entries.value;
 
-const init = (change: CorpusContext) => {
-	corpus = change.index ?? null;
-	state.value = readFromLocalStorage();
-};
-
-const readFromLocalStorage = (): ModuleRootState => {
-	if (!window.localStorage || !corpus?.id || !corpus?.timeModified) {
-		return [];
+	constructor({ id, timeModified }: Pick<Corpus, 'id' | 'timeModified'>) {
+		this.storageKey = `cf/history/${id}`;
+		this.indexLastModified = timeModified;
+		this.reload();
 	}
 
-	const key = `cf/history/${corpus.id}`;
-	const historyJson = window.localStorage.getItem(key);
-	if (historyJson == null) {
-		return [];
-	}
-
-	try {
-		const stored: LocalStorageState = JSON.parse(historyJson);
-		if (stored.indexLastModified !== corpus.timeModified) {
-			debugLog('history', 'Index was modified in between saving and loading history, clearing history.');
-			window.localStorage.removeItem(key);
-			return [];
-		}
-		// Old entries already contain replayable URLs; drop their form snapshots on load.
-		const entries = stored.history
-			.filter(entry => typeof entry.url === 'string' && entry.url)
-			.map(entry => createEntry(entry))
-			.filter(entry => entry !== null)
-			.filter((entry, index, entries) => entries.findIndex(other => other.identity === entry.identity) === index);
-		if (stored.version !== version) saveToLocalStorage(entries);
-		return entries;
-	} catch (e) {
-		debugLog('history', 'Could not read search history from localstorage', e);
-		return [];
-	}
-};
-
-const saveToLocalStorage = (entries: ModuleRootState) => {
-	if (!window.localStorage || !corpus?.id || !corpus?.timeModified) {
-		return;
-	}
-
-	const key = `cf/history/${corpus.id}`;
-	const stored: LocalStorageState = {
-		version,
-		history: entries.map(({ url, timestamp, displayValues }) => ({ url, timestamp, displayValues })),
-		indexLastModified: corpus.timeModified,
+	readonly actions = {
+		addEntry: (entry: HistoryEntryInput, runtime?: FormRuntime | null) => {
+			const fullEntry = createEntry(entry, runtime);
+			if (!fullEntry) return false;
+			this.save([fullEntry, ...this.entries.value.filter(entry => entry.identity !== fullEntry.identity)].slice(0, 200));
+			return true;
+		},
+		removeEntry: (index: number) => {
+			const entries = [...this.entries.value];
+			entries.splice(index, 1);
+			this.save(entries);
+		},
+		clear: () => this.save([]),
 	};
 
-	window.localStorage.setItem(key, JSON.stringify(stored));
-};
+	reload() {
+		this.entries.value = [];
+		if (!this.indexLastModified) return;
+		try {
+			const json = window.localStorage.getItem(this.storageKey);
+			if (!json) return;
+			const stored: LocalStorageState = JSON.parse(json);
+			if (stored.indexLastModified !== this.indexLastModified) {
+				window.localStorage.removeItem(this.storageKey);
+				return;
+			}
+			const entries = stored.history
+				.filter(entry => typeof entry?.url === 'string')
+				.map(entry => createEntry(entry))
+				.filter(entry => entry !== null)
+				.filter((entry, index, entries) => entries.findIndex(other => other.identity === entry.identity) === index);
+			if (stored.version !== version) this.save(entries);
+			else this.entries.value = entries;
+		} catch (error) {
+			debugLog('history', 'Could not read search history from local storage', error);
+		}
+	}
 
-export { actions, get, getState, init, type FullHistoryEntry, type ModuleRootState };
+	private save(entries: FullHistoryEntry[]) {
+		this.entries.value = entries;
+		if (!this.indexLastModified) return;
+		const stored: LocalStorageState = {
+			version,
+			history: entries.map(({ url, timestamp, displayValues }) => ({ url, timestamp, displayValues })),
+			indexLastModified: this.indexLastModified,
+		};
+		try {
+			window.localStorage.setItem(this.storageKey, JSON.stringify(stored));
+		} catch (error) {
+			debugLog('history', 'Could not save search history to local storage', error);
+		}
+	}
+}
+
+export const [queryHistoryKey, , useQueryHistory] = createAppInjection<QueryHistory>('query-history');

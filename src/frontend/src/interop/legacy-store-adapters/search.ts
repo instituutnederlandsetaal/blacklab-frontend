@@ -1,9 +1,8 @@
 import { reactive, type MaybeRefOrGetter } from 'vue';
 
 import * as ArticleModule from '@/app/legacy-stores/article-configuration-store';
-import type { CorpusContext } from '@/features/corpus/corpus-context';
 import type { SearchFormActions } from '@/pages/search/bindings/search-form-binding';
-import * as HistoryModule from '@/pages/search/history/query-history-store';
+import type { QueryHistory } from '@/pages/search/history/query-history-store';
 import { defaults, type ResultsState, ResultView, initialViewState, type ResultViewState } from '@/pages/search/model/results/results-state';
 
 /** Custom results components receive the same store shape as legacy window globals. */
@@ -31,7 +30,7 @@ export class LegacyResultView {
 }
 
 /** Add search compatibility methods while retaining the shared article configuration under root. */
-export function createLegacySearchStoreGlobals(results: ResultsState, form: SearchFormActions, initializeCorpus: (context: CorpusContext) => void) {
+export function createLegacySearchStoreGlobals(results: ResultsState, form: SearchFormActions, initializeCorpus: () => void, history: QueryHistory) {
 	const selection = reactive({
 		get viewedResults() {
 			return results.selectedViewName;
@@ -95,7 +94,7 @@ export function createLegacySearchStoreGlobals(results: ResultsState, form: Sear
 			},
 			init: initializeCorpus,
 		},
-		history: HistoryModule,
+		history: { actions: history.actions, get: history.get, getState: history.getState, init: () => history.reload() },
 		interface: {
 			getState: () => selection,
 			get: { viewedResults: views.getSelectedViewName },

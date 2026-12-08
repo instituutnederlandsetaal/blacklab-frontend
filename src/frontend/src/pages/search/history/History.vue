@@ -46,7 +46,7 @@
 										<a role="button" @click.prevent="downloadAsFile(entry)">{{ $t('history.downloadAsFile') }}</a>
 									</li>
 									<li>
-										<a role="button" @click.prevent="HistoryStore.actions.removeEntry(index)">{{ $t('history.delete') }}</a>
+										<a role="button" @click.prevent="historyStore.actions.removeEntry(index)">{{ $t('history.delete') }}</a>
 									</li>
 									<li>
 										<a role="button" @click.prevent="clearHistoryVisible = true">{{ $t('history.deleteAll') }}</a>
@@ -97,7 +97,7 @@ import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { useRouter, isNavigationFailure, NavigationFailureType } from 'vue-router';
 
 import { useCorpus } from '@/features/corpus/corpus-context';
-import * as HistoryStore from '@/pages/search/history/query-history-store';
+import { useQueryHistory, type FullHistoryEntry } from '@/pages/search/history/query-history-store';
 import { useSearchFormSystem } from '@/pages/search/model/form/search-form-system';
 import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/grouping';
 
@@ -109,6 +109,7 @@ import Modal from '@/shared/ui/Modal.vue';
 const emit = defineEmits<{ close: [] }>();
 const router = useRouter();
 const runtime = useSearchFormSystem();
+const historyStore = useQueryHistory();
 const corpus = useCorpus();
 const translate = useI18n();
 const importUrlInput = useTemplateRef<HTMLInputElement>('importUrlInput');
@@ -121,7 +122,7 @@ const importUrlError = ref(false);
 const importUrlVisible = ref(false);
 const clearHistoryVisible = ref(false);
 const uid = useUid();
-const history = computed(HistoryStore.getState);
+const history = computed(historyStore.getState);
 const recentHistory = computed(() => {
 	let olderEntryCount = 0;
 	return history.value
@@ -149,7 +150,7 @@ async function openSearch(path: string) {
 	if (!failure) emit('close');
 }
 
-async function openShareUrl(entry: HistoryStore.FullHistoryEntry) {
+async function openShareUrl(entry: FullHistoryEntry) {
 	sharingUrl.value = entry.url;
 	await nextTick();
 	shareUrlInput.value?.focus();
@@ -161,8 +162,8 @@ function closeShareUrl() {
 }
 
 /** Keep file-saver out of the initial page bundle. */
-function downloadAsFile(entry: HistoryStore.FullHistoryEntry) {
-	const { file, fileName } = HistoryStore.get.asFile(entry);
+function downloadAsFile(entry: FullHistoryEntry) {
+	const { file, fileName } = historyStore.get.asFile(entry);
 	import('file-saver').then(({ saveAs }) => saveAs(file, fileName));
 }
 
@@ -174,7 +175,7 @@ function importFromUrl() {
 		importUrlVisible.value = false;
 		return;
 	}
-	if (!input.checkValidity() || !HistoryStore.actions.addEntry({ url: importUrl }, runtime.value)) {
+	if (!input.checkValidity() || !historyStore.actions.addEntry({ url: importUrl }, runtime.value)) {
 		importUrlError.value = true;
 		return;
 	}
@@ -184,7 +185,7 @@ function importFromUrl() {
 }
 
 function clearHistory() {
-	HistoryStore.actions.clear();
+	historyStore.actions.clear();
 	clearHistoryVisible.value = false;
 }
 </script>
