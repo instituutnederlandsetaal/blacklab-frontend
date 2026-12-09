@@ -150,8 +150,10 @@ const createConfigAsync: UserConfigFnPromise = async ({ command }) => {
 					main: path.resolve(dirname, 'src/app/entrypoint/main.ts'),
 				},
 				output: {
-					// Merge common application modules and their dependencies, keeping lazy libraries separate.
-					codeSplitting: { groups: [{ name: 'shared', test: id => id.startsWith(sourcePrefix), minShareCount: 2 }] },
+					// Keep the router out of the cache-busted entry, so lazy chunks cannot import and execute it again.
+					codeSplitting: {
+						groups: [{ name: 'shared', test: id => id.startsWith(sourcePrefix) || /[/\\]node_modules[/\\]vue-router[/\\]/.test(id), minShareCount: 2 }],
+					},
 					entryFileNames: '[name].js',
 					chunkFileNames: chunk => `assets/${chunk.facadeModuleId?.match(/\/([^/]+)\/entrypoint\.ts$/)?.[1] ?? '[name]'}-[hash].js`,
 					assetFileNames: asset => (asset.names.some(name => name === 'main.css' || name === 'shared.css') ? '[name][extname]' : 'assets/[name]-[hash][extname]'),
