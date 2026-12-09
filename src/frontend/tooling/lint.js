@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const npmCli = process.env.npm_execpath;
 if (!npmCli) throw new Error('Run lint through npm: npm run lint');
+const verbose = process.argv.includes('--verbose');
 
 const npmCheck = (label, bin, args) => ({ label, command: process.execPath, args: [npmCli, 'exec', '--no', '--', bin, ...args] });
 const nodeCheck = (label, file) => ({ label, command: process.execPath, args: [file] });
@@ -38,7 +39,7 @@ async function runChecks(checks) {
 }
 
 function runCheck(check) {
-	process.stdout.write(`\n[${check.label}]\n`);
+	if (verbose) process.stdout.write(`\n[${check.label}]\n`);
 	return new Promise(resolve => {
 		const child = spawn(check.command, check.args, { cwd: root, env: process.env, stdio: 'inherit' });
 		child.on('error', error => {

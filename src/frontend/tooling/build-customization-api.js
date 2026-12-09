@@ -255,7 +255,9 @@ try {
 	assertMaterializedMetadataField(finalSourceFile, bundle);
 	await writeFile(outputPath, bundle);
 
-	console.log(`Bundled the customization API and materialized ${count} marked type${count === 1 ? '' : 's'} in ${((performance.now() - started) / 1000).toFixed(1)}s.`);
+	if (['info', 'verbose', 'silly'].includes(process.env.npm_config_loglevel ?? '') || process.argv.includes('--verbose')) {
+		console.log(`Bundled the customization API and materialized ${count} marked type${count === 1 ? '' : 's'} in ${((performance.now() - started) / 1000).toFixed(1)}s.`);
+	}
 } finally {
 	await rm(temporaryDirectory, { recursive: true, force: true });
 }

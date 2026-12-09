@@ -13,6 +13,6 @@
 			"@test/*": ["./test/*"]
 		}
 	},
-	"include": ["test/**/*.ts", ".storybook/**/*.ts", "src/**/*.d.ts"],
+	"include": ["test/**/*.ts", ".storybook/**/*.ts", "src/**/*.d.ts", "src/**/*.stories.ts"],
 	"exclude": ["dist", "tmp-types/**/*"]
 }

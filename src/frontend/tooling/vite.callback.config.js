@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 
 // Build separately so the callback stays standalone and auth can join the application's common bundle.
 export default defineConfig({
+	logLevel: ['info', 'verbose', 'silly'].includes(process.env.npm_config_loglevel ?? '') ? 'info' : 'warn',
 	root: path.resolve(import.meta.dirname, '..'),
 	base: './',
 	build: {

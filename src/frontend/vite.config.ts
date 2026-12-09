@@ -93,6 +93,7 @@ const createConfigAsync: UserConfigFnPromise = async ({ command }) => {
 	}
 
 	return {
+		logLevel: command === 'build' && !['info', 'verbose', 'silly'].includes(process.env.npm_config_loglevel ?? '') ? 'warn' : 'info',
 		base: './',
 		plugins,
 		resolve: {
@@ -108,7 +109,7 @@ const createConfigAsync: UserConfigFnPromise = async ({ command }) => {
 			dedupe: ['vue', 'vuex', 'jquery'],
 		},
 		optimizeDeps: {
-			include: ['jquery', 'bootstrap', 'monaco-yaml/yaml.worker.js', 'monaco-editor/editor/common/services/treeViewsDndService', 'monaco-editor/editor/contrib/codelens/browser/codelensCache'],
+			include: ['jquery', 'bootstrap', 'monaco-yaml/yaml.worker.js', 'monaco-editor/editor/common/services/treeViewsDndService', 'monaco-editor/editor/contrib/codelens/browser/codeLensCache'],
 		},
 		define: {
 			__VUE_PROD_DEVTOOLS__: false, // can enable for debugging prod builds, but larger bundle size
@@ -158,9 +159,11 @@ const createConfigAsync: UserConfigFnPromise = async ({ command }) => {
 			},
 		},
 		test: {
+			reporters: ['agent'],
 			vmMemoryLimit: '256MB',
 			coverage: {
 				provider: 'v8', // or 'istanbul'
+				reporter: ['text-summary', 'html', 'clover', 'json'],
 				exclude: ['**/*.stories.*', '**/.storybook/**', '**/*.json', '**/*.json?*'],
 			},
 			projects: testProjects,

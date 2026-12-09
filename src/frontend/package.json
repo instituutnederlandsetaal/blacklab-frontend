@@ -17,7 +17,7 @@
 		"test:url-sync:smoke": "node tooling/url-sync-smoke.js",
 		"test:watch": "vitest --watch",
 		"lint": "node tooling/lint.js",
-		"build": "vite build && vite build --config tooling/vite.callback.config.js && node tooling/copy-bootstrap-assets.js && npm run build:customization-api",
+		"build": "vue-tsc --noEmit -p tsconfig.app.json && vite build && vite build --config tooling/vite.callback.config.js && node tooling/copy-bootstrap-assets.js && npm run build:customization-api",
 		"build:blfschema": "node tooling/compile-schema.js",
 		"build:customization-api": "node tooling/build-customization-api.js && node tooling/write-customization-api-package.js",
 		"start": "vite --host 0.0.0.0 --port 5173",
@@ -28,6 +28,8 @@
 	},
 	"dependencies": {
 		"@fortawesome/fontawesome-free": "^7.2.0",
+		"@types/common-tags": "^1.8.0",
+		"@types/file-saver": "^1.3.1",
 		"@types/jquery": "^4.0.0",
 		"@vitejs/plugin-vue": "^6.0.5",
 		"@vue/compiler-sfc": "^3.5.31",
@@ -56,7 +58,8 @@
 		"vue": "^3.5.34",
 		"vue-3-slider-component": "^1.0.2",
 		"vue-i18n": "^9.14.5",
-		"vue-router": "^4.6.4"
+		"vue-router": "^4.6.4",
+		"vue-tsc": "^3.2.8"
 	},
 	"devDependencies": {
 		"@storybook/addon-a11y": "10.3.6",
@@ -64,8 +67,6 @@
 		"@storybook/addon-vitest": "10.3.6",
 		"@storybook/vue3-vite": "10.3.6",
 		"@types/bootstrap": "^3.4.0",
-		"@types/common-tags": "^1.8.0",
-		"@types/file-saver": "^1.3.1",
 		"@types/node": "^25.6.0",
 		"@vitest/browser-playwright": "4.1.10",
 		"@vitest/coverage-v8": "4.1.10",
@@ -79,8 +80,7 @@
 		"storybook": "10.3.6",
 		"ts-json-schema-generator": "^2.9.0",
 		"vite-plugin-checker": "^0.12.0",
-		"vitest": "4.1.10",
-		"vue-tsc": "^3.2.8"
+		"vitest": "4.1.10"
 	},
 	"allowScripts": {
 		"esbuild@0.27.7": true,

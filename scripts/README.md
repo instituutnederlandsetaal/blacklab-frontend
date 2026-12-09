@@ -116,7 +116,7 @@ Here is a table showing what git branches and tags correspond to which Docker im
   </tbody>
 </table>
 
-To build locally, run `python scripts/build_docker.py <ref>`. 
+To build locally, run `python scripts/build_docker.py <ref>`. Add `--verbose` to show Docker build progress and step logs; the default shows errors and the resulting image ID.
 The script clones into a temp dir and builds and tags the image from there. 
 Use `--push` to also publish to dockerhub. 
 

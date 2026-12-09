@@ -81,7 +81,9 @@ try {
 	);
 
 	run(process.execPath, [typescriptCli, '-p', join(tempRoot, 'tsconfig.json')], tempRoot);
-	console.log('Verified the packed customization API from an isolated strict JavaScript consumer.');
+	if (['info', 'verbose', 'silly'].includes(process.env.npm_config_loglevel ?? '') || process.argv.includes('--verbose')) {
+		console.log('Verified the packed customization API from an isolated strict JavaScript consumer.');
+	}
 } finally {
 	await rm(tempRoot, { recursive: true, force: true });
 }

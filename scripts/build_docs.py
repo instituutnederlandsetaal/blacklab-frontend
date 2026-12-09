@@ -26,11 +26,11 @@ def build(ref, bases, output):
         git("worktree", "add", "--quiet", "--detach", str(checkout), ref)
         try:
             docs = checkout / "docs"
-            subprocess.run([npm, "ci"], cwd=docs, check=True)
+            subprocess.run([npm, "ci", "--loglevel=warn"], cwd=docs, check=True)
             for base in bases:
                 print(f"Building {ref} at {base}", flush=True)
                 subprocess.run(
-                    [npm, "run", "docs:build", "--", "--base", base,
+                    [npm, "--loglevel=warn", "run", "docs:build", "--", "--base", base,
                      "--outDir", str(output / base.strip("/"))],
                     env={**os.environ, "DOCS_REF": ref.removeprefix("origin/")},
                     cwd=docs, check=True,

@@ -24,4 +24,6 @@ await writeFile(
 	)}\n`,
 );
 
-console.log(`Wrote customization API package metadata under ${frontendRoot}dist/customization-api`);
+if (['info', 'verbose', 'silly'].includes(process.env.npm_config_loglevel ?? '') || process.argv.includes('--verbose')) {
+	console.log(`Wrote customization API package metadata under ${frontendRoot}dist/customization-api`);
+}

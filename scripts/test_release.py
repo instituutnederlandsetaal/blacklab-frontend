@@ -103,7 +103,7 @@ class ReleaseTests(unittest.TestCase):
 
         with patch('build_docker.subprocess.run', side_effect=run):
             build('4.3.1', True)
-            build('experimental', False)
+            build('experimental', False, verbose=True)
             build('main', False)
             git('branch', '-f', 'main', 'HEAD')
             with self.assertRaisesRegex(SystemExit, 'stable'):
@@ -113,6 +113,8 @@ class ReleaseTests(unittest.TestCase):
                           'instituutnederlandsetaal/blacklab-frontend:4.3',
                           'instituutnederlandsetaal/blacklab-frontend:4'])
         self.assertIn('BLACKLAB_IMAGE_VERSION=4', seen[0])
+        self.assertEqual(seen[0][seen[0].index('--progress') + 1], 'quiet')
+        self.assertEqual(seen[1][seen[1].index('--progress') + 1], 'plain')
         self.assertIn('BLACKLAB_IMAGE_VERSION=dev', seen[1])
         self.assertIn('instituutnederlandsetaal/blacklab-frontend:experimental', seen[1])
         self.assertIn('BLACKLAB_IMAGE_VERSION=4', seen[2])
