@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type {} from 'vitest/jsdom';
 import { effectScope, nextTick, type EffectScope } from 'vue';
 
 import { localStorageSynced } from '@/shared/utils/localstore';
@@ -10,7 +9,6 @@ describe('localStorageSynced', () => {
 	let scope: EffectScope;
 	beforeEach(() => {
 		scope = effectScope();
-		vi.stubGlobal('localStorage', jsdom.window.localStorage);
 		localStorage.clear();
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date('2026-08-31T12:00:00Z'));
@@ -21,7 +19,6 @@ describe('localStorageSynced', () => {
 		vi.useRealTimers();
 		vi.restoreAllMocks();
 		localStorage.clear();
-		vi.unstubAllGlobals();
 	});
 
 	test('reads legacy values, rejects expired envelopes, and refreshes TTL after assignment', async () => {

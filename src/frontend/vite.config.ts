@@ -10,6 +10,8 @@ import type { TestProjectConfiguration } from 'vitest/config';
 const dirname = import.meta.dirname;
 const sourcePrefix = `${dirname.replaceAll('\\', '/')}/src/`;
 const importDevelopmentDependency = <T>(name: string) => import(name) as Promise<T>;
+// Let jsdom provide storage instead of Node's process-wide Web Storage.
+const testExecArgv = process.allowedNodeEnvironmentFlags.has('--webstorage') ? ['--no-webstorage'] : [];
 
 const createConfigAsync: UserConfigFnPromise = async ({ command }) => {
 	const vitePort = Number(process.env.BLF_VITE_PORT || process.env.PORT || 5173);
@@ -36,6 +38,7 @@ const createConfigAsync: UserConfigFnPromise = async ({ command }) => {
 			extends: true,
 			test: {
 				name: 'unit-shared',
+				execArgv: testExecArgv,
 				pool: 'vmThreads',
 				// These suites clean up their fixtures and can share modules and DOM when batched.
 				isolate: false,
@@ -48,6 +51,7 @@ const createConfigAsync: UserConfigFnPromise = async ({ command }) => {
 			extends: true,
 			test: {
 				name: 'unit-isolated',
+				execArgv: testExecArgv,
 				// VM pools ignore isolate and can batch module mocks into the same context.
 				pool: 'threads',
 				isolate: true,
