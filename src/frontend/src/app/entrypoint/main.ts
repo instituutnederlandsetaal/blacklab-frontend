@@ -20,8 +20,11 @@ import { createCorpusContext } from '@/features/corpus/corpus-context';
 import { installHooksGlobal, runHooks } from '@/interop/hooks';
 import { installCommonStoreGlobals, installCorpusGlobal, installCustomizationApiGlobals, installVueGlobals } from '@/interop/window-globals';
 
-import { createApi } from '@/shared/api';
-import { createLoginSystem, type LoginSystemConfig } from '@/shared/auth/loginsystem';
+import { createApiPlugin } from '@/shared/api';
+import { createBlackLabApi, discoverBlackLab } from '@/shared/api/blacklabApi';
+import { createFrontendApi } from '@/shared/api/frontendApi';
+import { createLoginSystem, restoreOidc } from '@/shared/auth/loginsystem';
+import { appUser } from '@/shared/auth/user';
 import { createDebugSystem } from '@/shared/debug/debug';
 import { createI18n } from '@/shared/i18n';
 
@@ -29,31 +32,21 @@ import AppRoot from '@/app/shell/App.vue';
 import DebugComponent from '@/shared/debug/Debug.vue';
 import AudioPlayer from '@/shared/ui/AudioPlayer.vue';
 
-function getLoginSystemConfig(): LoginSystemConfig {
-	if (OIDC_AUTHORITY && OIDC_CLIENT_ID && OIDC_METADATA_URL) {
-		return {
-			mode: 'oidc',
-			authority: OIDC_AUTHORITY,
-			clientId: OIDC_CLIENT_ID,
-			metadataUrl: OIDC_METADATA_URL,
-			contextUrl: CONTEXT_URL,
-		};
-	}
-	return { mode: 'blacklab', blacklabBaseUrl: BLS_URL, knownVersion: BLACKLAB_VERSION };
-}
-
 async function start() {
-	const loginSystem = await createLoginSystem(getLoginSystemConfig());
-	const debugSystem = createDebugSystem({ enabledByDefault: import.meta.env.DEV, visible: DEBUG_INFO_VISIBLE });
-	const api = await createApi({
-		blacklab: { baseUrl: BLS_URL, user: loginSystem.user, blacklabVersion: BLACKLAB_VERSION ?? loginSystem.blacklabVersion },
-		frontend: { baseUrl: CONTEXT_URL, user: loginSystem.user },
+	const oidc = await restoreOidc(OIDC_AUTHORITY, OIDC_CLIENT_ID, OIDC_METADATA_URL, CONTEXT_URL);
+	const blacklab = { baseUrl: BLS_URL };
+	const discovery = await discoverBlackLab(blacklab, BLACKLAB_VERSION, oidc.user);
+	const user = appUser(oidc.user, discovery.user);
+	const api = createApiPlugin({
+		blacklabApi: createBlackLabApi({ ...blacklab, blacklabVersion: discovery.blacklabVersion, user }),
+		frontendApi: createFrontendApi({ baseUrl: CONTEXT_URL, user: user.oidc }),
 	});
+	const debugSystem = createDebugSystem({ enabledByDefault: import.meta.env.DEV, visible: DEBUG_INFO_VISIBLE });
 	installHooksGlobal();
 
 	const app = createApp(AppRoot);
 	const pageBootstrap = createPageBootstrapContext();
-	const router = createBlfRouter(pageBootstrap);
+	const router = createBlfRouter(pageBootstrap, discovery.initialData);
 	// Resolve the corpus ID first so a corpus URL cannot briefly load the global configuration.
 	app.use(router);
 	await router.router.isReady();
@@ -74,7 +67,7 @@ async function start() {
 	const i18n = createI18n(router.corpusId);
 
 	app.use(createLayout());
-	app.use(loginSystem);
+	app.use(createLoginSystem(user, oidc.manager));
 	app.use(debugSystem);
 	app.use(pageBootstrap);
 	app.use(api);

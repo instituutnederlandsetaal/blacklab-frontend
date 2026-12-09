@@ -39,6 +39,8 @@ test.each([
 	['5.2.1', '5.2.1'],
 	['5.2.1-SNAPSHOT', '5.2.1'],
 	['5.2.1-20260902.123456-1', '5.2.1'],
+	['v5.1.0', '5.1.0'],
+	['v4.3.2-rc1', '4.3.2'],
 	['dev', 'dev'],
 ])('normalizes BlackLab version %s to %s', (input, expected) => {
 	expect(normalizeBlackLabVersion(input)).toBe(expected);

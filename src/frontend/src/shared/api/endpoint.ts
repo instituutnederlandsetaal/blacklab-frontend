@@ -1,5 +1,4 @@
 import axios, { type AxiosRequestConfig } from 'axios';
-import type { User } from 'oidc-client-ts';
 import { toValue, type MaybeRef } from 'vue';
 
 import { handleError } from './response-error';
@@ -27,7 +26,7 @@ export type QueryParamsMapper<T extends QueryParamsMapperReturn = QueryParamsMap
 
 export type EndpointSettings = {
 	baseUrl: string;
-	user: MaybeRef<User | null>;
+	user: MaybeRef<{ accessToken: string } | null>;
 	axiosOptions?: Omit<AxiosRequestConfig, 'baseURL'>;
 	mapQueryParams?: QueryParamsMapper<any>;
 };
@@ -48,7 +47,7 @@ export function createEndpoint(p: EndpointSettings): Endpoint {
 
 	endpoint.interceptors.request.use(config => {
 		const user = toValue(p.user);
-		if (user?.access_token) config.headers.set('Authorization', `Bearer ${user.access_token}`, false);
+		if (user?.accessToken) config.headers.set('Authorization', `Bearer ${user.accessToken}`, false);
 		return config;
 	});
 

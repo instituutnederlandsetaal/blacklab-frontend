@@ -1,24 +1,26 @@
-import type { User } from 'oidc-client-ts';
-import type { MaybeRef } from 'vue';
+import type { ObjectPlugin } from 'vue';
 
-import { createBlackLabApi } from '@/shared/api/blacklabApi';
-import { createFrontendApi } from '@/shared/api/frontendApi';
-import { createApiPlugin, type ApiPlugin, useBlackLabApi, useFrontendApi } from '@/shared/api/plugin';
+import type { BlackLabApi, FrontendApi } from '@/shared/api/types';
+import createAppInjection from '@/shared/vue/injection';
 
-/**
- * Create the BlackLab and Frontend api instances, return a plugin that can be installed on the vue app
- * to enable useBlackLabApi() and useFrontendApi() injectables.
- */
-const createApi = async (options: {
-	frontend: { baseUrl: string; user: MaybeRef<User | null> };
-	blacklab: { baseUrl: string; user: MaybeRef<User | null>; blacklabVersion?: string | null };
-}): Promise<ApiPlugin> => {
-	const frontendApi = createFrontendApi(options.frontend);
-
-	const blacklabApi = await createBlackLabApi({ ...options.blacklab });
-	return createApiPlugin({
-		frontendApi,
-		blacklabApi,
-	});
+export type ApiPluginParts = {
+	blacklabApi: BlackLabApi;
+	frontendApi: FrontendApi;
 };
-export { createApi, useBlackLabApi, useFrontendApi };
+
+export type ApiPlugin = ObjectPlugin & ApiPluginParts;
+
+const [, provideFrontendApi, useFrontendApi] = createAppInjection<FrontendApi>('frontendApi');
+const [, provideBlackLabApi, useBlackLabApi] = createAppInjection<BlackLabApi>('blacklabApi');
+
+export function createApiPlugin(parts: ApiPluginParts): ApiPlugin {
+	return {
+		install(app) {
+			provideFrontendApi(app, parts.frontendApi);
+			provideBlackLabApi(app, parts.blacklabApi);
+		},
+		...parts,
+	};
+}
+
+export { useBlackLabApi, useFrontendApi };

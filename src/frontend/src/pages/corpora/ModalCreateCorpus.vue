@@ -34,7 +34,6 @@
 import { computed, ref } from 'vue';
 
 import type { NormalizedFormat } from '@/types/apptypes';
-import type { BLUser } from '@/types/blacklabtypes';
 
 import { useBlackLabApi } from '@/shared/api';
 import type { ApiError } from '@/shared/http/error';
@@ -47,7 +46,7 @@ const props = defineProps<{
 	publicFormats: NormalizedFormat[];
 	privateFormats: NormalizedFormat[];
 	loading: boolean;
-	user: BLUser;
+	ownerId: string;
 }>();
 const emit = defineEmits<{
 	close: [];
@@ -69,13 +68,8 @@ const formatOptions = computed<Options>(() => [
 function createCorpus() {
 	if (!corpusName.value) return (errorMessage.value = 'Please enter a name for the corpus.');
 	if (!documentType.value) return (errorMessage.value = 'Please select a document format.');
-	if (!props.user.loggedIn || !props.user.id) {
-		console.error('user not logged in - cannot create corpus (!?)');
-		return;
-	}
-
 	// Prefix the user name because it's a private index
-	const indexName = props.user.id + ':' + corpusName.value.replace(/[\s\\/:]+/g, '_');
+	const indexName = props.ownerId + ':' + corpusName.value.replace(/[\s\\/:]+/g, '_');
 	const displayName = corpusName.value;
 
 	blacklab

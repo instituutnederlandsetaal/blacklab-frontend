@@ -3,11 +3,15 @@
 import { createMockApi } from '@test/mocks/api';
 import { flushPromises, shallowMount } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { shallowRef } from 'vue';
 
 import { createPageBootstrapContext } from '@/app/router/page-bootstrap';
-import type { NormalizedBlacklabServer, NormalizedFormat, NormalizedIndexBase } from '@/types/apptypes';
+import type { NormalizedFormat, NormalizedIndexBase } from '@/types/apptypes';
 import type { BLResponse } from '@/types/blacklabtypes';
 
+import type { InitialCorporaData } from '@/shared/api/blacklabApi';
+import { createLoginSystem } from '@/shared/auth/loginsystem';
+import { appUser } from '@/shared/auth/user';
 import { ApiError } from '@/shared/http/error';
 import { CancelableRequest, resolvedRequest } from '@/shared/http/request';
 
@@ -39,9 +43,7 @@ function corpus(overrides: Partial<NormalizedIndexBase> = {}): NormalizedIndexBa
 	};
 }
 
-function server(corpora: NormalizedIndexBase[]): NormalizedBlacklabServer {
-	return { corpora: Object.fromEntries(corpora.map(value => [value.id, value])), user: { canCreateIndex: true, id: 'alice', loggedIn: true } } as unknown as NormalizedBlacklabServer;
-}
+let login: ReturnType<typeof createLoginSystem>;
 
 function deferredRequest<T>(cancelRejects = true) {
 	let resolve!: (value: T) => void;
@@ -58,13 +60,13 @@ function deferredRequest<T>(cancelRejects = true) {
 
 const deleteResponse = { status: { message: 'Deleted' } } as BLResponse;
 
-function mountCorporaPage(pageBootstrap = createPageBootstrapContext()) {
+function mountCorporaPage(pageBootstrap = createPageBootstrapContext(), initialData?: InitialCorporaData) {
 	pageBootstrap.changePage({ name: 'corpora' }, false);
-	return shallowMount(CorporaPage, { global: { plugins: [pageBootstrap, api] } });
+	return shallowMount(CorporaPage, { props: { initialData }, global: { plugins: [pageBootstrap, api, login] } });
 }
 
 async function mountPage(initialCorpora = [corpus()]) {
-	api.blacklabApi.getServerInfo.mockReturnValue(resolvedRequest(server(initialCorpora)));
+	api.blacklabApi.getCorpora.mockReturnValue(resolvedRequest(initialCorpora));
 	api.blacklabApi.getFormats.mockReturnValue(resolvedRequest([format('alice:tei', 'TEI')]));
 	const wrapper = mountCorporaPage();
 	await flushPromises();
@@ -91,9 +93,9 @@ async function confirmCorpusDeletion(wrapper: ReturnType<typeof shallowMount<typ
 }
 
 beforeEach(() => {
+	login = createLoginSystem(appUser(shallowRef(null), { id: 'alice', canCreateCorpus: true }), null);
 	vi.useFakeTimers();
 	api = createMockApi();
-	api.blacklabApi.getCorpora.mockReturnValue(resolvedRequest([]));
 	api.blacklabApi.deleteCorpus.mockReturnValue(resolvedRequest(deleteResponse));
 	api.blacklabApi.deleteFormat.mockReturnValue(resolvedRequest(deleteResponse));
 });
@@ -219,21 +221,19 @@ test('unmount clears a scheduled poll', async () => {
 });
 
 test('settles sorted corpus partitions before independently loading sorted formats', async () => {
-	const serverRequest = deferredRequest<NormalizedBlacklabServer>();
+	const serverRequest = deferredRequest<NormalizedIndexBase[]>();
 	const formatsRequest = deferredRequest<NormalizedFormat[]>();
-	api.blacklabApi.getServerInfo.mockReturnValue(serverRequest.request);
+	api.blacklabApi.getCorpora.mockReturnValue(serverRequest.request);
 	api.blacklabApi.getFormats.mockReturnValue(formatsRequest.request);
 	const wrapper = mountCorporaPage();
 
 	expect(api.blacklabApi.getFormats).not.toHaveBeenCalled();
-	serverRequest.resolve(
-		server([
-			corpus({ id: 'alice:z', displayName: 'Zulu' }),
-			corpus({ id: 'public:z', displayName: 'Public Z', owner: null }),
-			corpus({ id: 'alice:a', displayName: 'Alpha' }),
-			corpus({ id: 'public:a', displayName: 'Public A', owner: null }),
-		]),
-	);
+	serverRequest.resolve([
+		corpus({ id: 'alice:z', displayName: 'Zulu' }),
+		corpus({ id: 'public:z', displayName: 'Public Z', owner: null }),
+		corpus({ id: 'alice:a', displayName: 'Alpha' }),
+		corpus({ id: 'public:a', displayName: 'Public A', owner: null }),
+	]);
 	await flushPromises();
 
 	expect(api.blacklabApi.getFormats).toHaveBeenCalledOnce();
@@ -255,16 +255,45 @@ test('settles sorted corpus partitions before independently loading sorted forma
 	wrapper.unmount();
 });
 
+test('renders discovered corpora while fetching only the missing formats', async () => {
+	const formats = deferredRequest<NormalizedFormat[]>();
+	api.blacklabApi.getFormats.mockReturnValue(formats.request);
+	const wrapper = mountCorporaPage(undefined, { corpora: [corpus()] });
+
+	expect(privateTable(wrapper).props('corpora')).toEqual([corpus()]);
+	expect(api.blacklabApi.getCorpora).not.toHaveBeenCalled();
+	expect(wrapper.getComponent(FormatsTable).props('loading')).toBe(true);
+	formats.resolve([]);
+	await flushPromises();
+	wrapper.unmount();
+});
+
+test('renders discovered formats while fetching only the missing corpora', async () => {
+	const info = deferredRequest<NormalizedIndexBase[]>();
+	api.blacklabApi.getCorpora.mockReturnValue(info.request);
+	const formats = [format('alice:tei', 'TEI')];
+	const wrapper = mountCorporaPage(undefined, { formats });
+
+	expect(wrapper.getComponent(FormatsTable).props('formats')).toEqual(formats);
+	expect(wrapper.getComponent(FormatsTable).props('loading')).toBe(false);
+	expect(privateTable(wrapper).props('loading')).toBe(true);
+	info.resolve([corpus()]);
+	await flushPromises();
+	expect(privateTable(wrapper).props('corpora')).toEqual([corpus()]);
+	expect(api.blacklabApi.getFormats).not.toHaveBeenCalled();
+	wrapper.unmount();
+});
+
 test('shows a loading status during an in-app visit to the corpora page', async () => {
-	const serverRequest = deferredRequest<NormalizedBlacklabServer>();
-	api.blacklabApi.getServerInfo.mockReturnValue(serverRequest.request);
+	const serverRequest = deferredRequest<NormalizedIndexBase[]>();
+	api.blacklabApi.getCorpora.mockReturnValue(serverRequest.request);
 	api.blacklabApi.getFormats.mockReturnValue(resolvedRequest([]));
 	const pageBootstrap = createPageBootstrapContext();
 	const wrapper = mountCorporaPage(pageBootstrap);
 
 	expect(wrapper.get('[role="status"]').text()).toContain('corpora.loading');
 	expect(pageBootstrap.contentReady.value).toBe(false);
-	serverRequest.resolve(server([corpus()]));
+	serverRequest.resolve([corpus()]);
 	await flushPromises();
 
 	expect(wrapper.find('[role="status"]').exists()).toBe(false);
@@ -274,8 +303,8 @@ test('shows a loading status during an in-app visit to the corpora page', async 
 });
 
 test('shows a server error after its initial request finishes', async () => {
-	const serverRequest = deferredRequest<NormalizedBlacklabServer>();
-	api.blacklabApi.getServerInfo.mockReturnValue(serverRequest.request);
+	const serverRequest = deferredRequest<NormalizedIndexBase[]>();
+	api.blacklabApi.getCorpora.mockReturnValue(serverRequest.request);
 	const pageBootstrap = createPageBootstrapContext();
 	const wrapper = mountCorporaPage(pageBootstrap);
 

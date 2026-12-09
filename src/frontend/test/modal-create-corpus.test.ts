@@ -5,7 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { NormalizedFormat } from '@/types/apptypes';
-import type { BLResponse, BLUser } from '@/types/blacklabtypes';
+import type { BLResponse } from '@/types/blacklabtypes';
 
 import { ApiError } from '@/shared/http/error';
 import { CancelableRequest } from '@/shared/http/request';
@@ -36,11 +36,11 @@ function format(id: string, displayName: string, description: string, helpUrl: s
 
 const publicFormats = [format('tei', 'Public TEI', 'Public description', 'https://example.com/public')];
 const privateFormats = [format('alice:tei', 'Custom TEI', 'Custom description')];
-const user: BLUser = { canCreateIndex: true, id: 'alice', loggedIn: true };
+const ownerId = 'alice';
 const response = { status: { code: 'SUCCESS', message: 'Created' } } as BLResponse;
 
-function mountModal(overrides: Partial<{ publicFormats: NormalizedFormat[]; privateFormats: NormalizedFormat[]; loading: boolean; user: BLUser }> = {}) {
-	return mount(ModalCreateCorpus, { props: { publicFormats, privateFormats, loading: false, user, ...overrides }, global: { plugins: [api] } });
+function mountModal(overrides: Partial<{ publicFormats: NormalizedFormat[]; privateFormats: NormalizedFormat[]; loading: boolean; ownerId: string }> = {}) {
+	return mount(ModalCreateCorpus, { props: { publicFormats, privateFormats, loading: false, ownerId, ...overrides }, global: { plugins: [api] } });
 }
 
 async function enterCorpus(wrapper: ReturnType<typeof mountModal>, name = ' Raw / Corpus ', documentType = 'alice:tei') {
@@ -102,7 +102,7 @@ test('sanitizes only the corpus id and emits create, success, then close', async
 			publicFormats,
 			privateFormats,
 			loading: false,
-			user,
+			ownerId,
 			onClose: () => events.push('close'),
 			onCreate: () => events.push('create'),
 			onSuccess: (message: string) => events.push(`success:${message}`),
@@ -127,7 +127,7 @@ test('emits error then close and does not own the request lifetime', async () =>
 			publicFormats,
 			privateFormats,
 			loading: false,
-			user,
+			ownerId,
 			onClose: () => events.push('close'),
 			onError: (message: string) => events.push(`error:${message}`),
 		},

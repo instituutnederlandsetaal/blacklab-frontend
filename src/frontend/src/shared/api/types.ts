@@ -1,6 +1,6 @@
 import type { AxiosRequestConfig } from 'axios';
 
-import type { CFPageConfig, NormalizedBlacklabServer, NormalizedFormat, NormalizedIndex, NormalizedIndexBase, Tagset } from '@/types/apptypes';
+import type { CFPageConfig, NormalizedFormat, NormalizedIndex, NormalizedIndexBase, Tagset } from '@/types/apptypes';
 import type {
 	BLAnnotatedField,
 	BLCollocationsParameters,
@@ -17,7 +17,6 @@ import type {
 	BLSearchParameters,
 	BLShareInfo,
 	BLTermOccurances,
-	BLUser,
 } from '@/types/blacklabtypes';
 
 import type { CancelableRequest } from '@/shared/http/request';
@@ -48,8 +47,6 @@ export interface FrontendApi {
 }
 
 export interface BlackLabApi {
-	getServerInfo: ApiEndpoint<NormalizedBlacklabServer>;
-	getUser: ApiEndpoint<BLUser>;
 	getCorpora: ApiEndpoint<NormalizedIndexBase[]>;
 	getCorpusStatus: ApiEndpoint<NormalizedIndexBase, [id: string]>;
 	getCorpus: ApiEndpoint<NormalizedIndex, [id: string]>;

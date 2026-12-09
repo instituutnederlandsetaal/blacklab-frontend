@@ -1,13 +1,60 @@
 import { createMockHttp } from '@test/mocks/http';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { shallowRef } from 'vue';
 
-import { createBlackLabApi } from '@/shared/api/blacklabApi';
+import { createBlackLabApi, discoverBlackLab } from '@/shared/api/blacklabApi';
 import type { BlackLabApi } from '@/shared/api/types';
+import { appUser, type OidcUser } from '@/shared/auth/user';
 import { ApiError } from '@/shared/http/error';
 import type { CancelableRequest } from '@/shared/http/request';
 
 beforeEach(() => vi.stubGlobal('WITH_CREDENTIALS', false));
 afterEach(() => vi.unstubAllGlobals());
+
+const user = { id: 'alice', loggedIn: true, canCreateIndex: true };
+
+test('discovery with a known version returns formats and keeps the configured version', async () => {
+	const http = createMockHttp();
+	const pending = discoverBlackLab({ baseUrl: '/blacklab', axiosOptions: { adapter: http.adapter } }, '4.2.0', shallowRef(null));
+	const request = await http.nextRequest();
+	expect(request.config.url).toBe('input-formats/');
+	expect(Object.fromEntries(request.query)).toEqual({ api: '4', outputformat: 'json' });
+	request.respond({ user, supportedInputFormats: { 'alice:tei': { displayName: 'TEI' } } });
+	const discovery = await pending;
+	expect(discovery.user).toEqual({ id: 'alice', canCreateCorpus: true });
+	expect(discovery.blacklabVersion).toBe('4.2.0');
+	expect(discovery.initialData).toMatchObject({ formats: [{ id: 'alice:tei', owner: 'alice', displayName: 'TEI' }] });
+});
+
+test.each([
+	{ blacklabVersion: '4.2.0', indices: { 'alice:news': { tokenCount: 7 } } },
+	{ blacklabVersion: '5.0.0-SNAPSHOT', corpora: { 'alice:news': { count: { tokens: 7 } } } },
+])('discovery reads the corpus list and version from a $blacklabVersion root response', async response => {
+	const http = createMockHttp();
+	const pending = discoverBlackLab({ baseUrl: '/blacklab', axiosOptions: { adapter: http.adapter } }, null, shallowRef(null));
+	const request = await http.nextRequest();
+	expect(request.config.url).toBe('./');
+	expect(Object.fromEntries(request.query)).toEqual({ outputformat: 'json' });
+	request.respond({ ...response, user });
+	const discovery = await pending;
+	expect(discovery.blacklabVersion).toBe(response.blacklabVersion);
+	expect(discovery.initialData).toMatchObject({ corpora: [{ id: 'alice:news', tokenCount: 7 }] });
+});
+
+test('a sign-out during discovery discards the previous account and its private formats', async () => {
+	const http = createMockHttp();
+	const session = shallowRef<OidcUser | null>({ subject: 'alice', displayName: 'Alice', accessToken: 'token' });
+	const pending = discoverBlackLab({ baseUrl: '/blacklab', axiosOptions: { adapter: http.adapter } }, '5', session);
+	const first = await http.nextRequest();
+	session.value = null;
+	first.respond({ user, supportedInputFormats: { 'alice:private': {} } });
+
+	const next = await http.nextRequest();
+	expect(next.config.headers?.Authorization).toBeUndefined();
+	const guest = { loggedIn: false, canCreateIndex: false };
+	next.respond({ user: guest, supportedInputFormats: {} });
+	await expect(pending).resolves.toEqual({ blacklabVersion: '5', user: null, initialData: { formats: [] } });
+});
 
 const corpusId = 'owner:corpus';
 const routes: Array<{ name: string; invoke: (api: BlackLabApi) => CancelableRequest<unknown>; path: (prefix: string) => string; method: string }> = [
@@ -64,11 +111,11 @@ describe.each([
 		const http = createMockHttp();
 		const api = await createBlackLabApi({
 			baseUrl: '/blacklab',
-			user: null,
+			user: appUser(),
 			blacklabVersion,
 			axiosOptions: { adapter: http.adapter, params: { existing: 'value' } },
 		});
-		const request = api.getServerInfo();
+		const request = api.getCorpora();
 		const sent = await http.nextRequest();
 		request.cancel();
 		await expect(request).rejects.toBe(ApiError.CANCELLED);
@@ -79,7 +126,7 @@ describe.each([
 
 	test.each(routes)('$name', async ({ invoke, method, path }) => {
 		const http = createMockHttp();
-		const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion, axiosOptions: { adapter: http.adapter } });
+		const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion, axiosOptions: { adapter: http.adapter } });
 		const request = invoke(api);
 		const sent = await http.nextRequest();
 		request.cancel();
@@ -93,8 +140,8 @@ test('regression: concurrent clients keep their transports, cancellations, and r
 	const firstHttp = createMockHttp();
 	const secondHttp = createMockHttp();
 	const [firstApi, secondApi] = await Promise.all([
-		createBlackLabApi({ baseUrl: '/first', user: null, blacklabVersion: '4.2.0', axiosOptions: { adapter: firstHttp.adapter } }),
-		createBlackLabApi({ baseUrl: '/second', user: null, blacklabVersion: '5.0.0', axiosOptions: { adapter: secondHttp.adapter } }),
+		createBlackLabApi({ baseUrl: '/first', user: appUser(), blacklabVersion: '4.2.0', axiosOptions: { adapter: firstHttp.adapter } }),
+		createBlackLabApi({ baseUrl: '/second', user: appUser(), blacklabVersion: '5.0.0', axiosOptions: { adapter: secondHttp.adapter } }),
 	]);
 	const firstRequest = firstApi.getTermAutocomplete('first-corpus', 'contents', 'word', 'wat');
 	const secondRequest = secondApi.getTermAutocomplete('second-corpus', 'contents', 'lemma', 'shi');

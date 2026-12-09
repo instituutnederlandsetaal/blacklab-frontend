@@ -1,30 +1,33 @@
 import { AxiosHeaders, type AxiosRequestConfig } from 'axios';
 import cloneDeep from 'clone-deep';
+import type { Ref } from 'vue';
 
+import type { NormalizedFormat, NormalizedIndexBase } from '@/types/apptypes';
 import {
 	isHitParams,
+	normalizeBlackLabVersion,
 	type BLAnnotatedField,
 	type BLCollocationsParameters,
-	type BLDocGroupResultsV4,
 	type BLDocGroupResults,
-	type BLDocResultsV4,
+	type BLDocGroupResultsV4,
 	type BLDocResults,
+	type BLDocResultsV4,
 	type BLDocResultsV5,
 	type BLDocument,
 	type BLDocumentV4,
 	type BLFormatContent,
 	type BLFormats,
+	type BLHitGroupResults,
+	type BLHitGroupResultsV4,
+	type BLHitResults,
+	type BLHitResultsV4,
+	type BLHitResultsV5,
 	type BLHitV4,
 	type BLHitV5,
-	type BLHitGroupResultsV4,
-	type BLHitGroupResults,
-	type BLHitResultsV4,
-	type BLHitResults,
-	type BLHitResultsV5,
 	type BLIndex,
-	type BLIndexV4,
 	type BLIndexMetadata,
 	type BLIndexMetadataV4,
+	type BLIndexV4,
 	type BLParsePatternResponse,
 	type BLRelationInfo,
 	type BLResponse,
@@ -33,11 +36,12 @@ import {
 	type BLServerV4,
 	type BLShareInfo,
 	type BLTermOccurances,
-	normalizeBlackLabVersion,
+	type BLUser,
 } from '@/types/blacklabtypes';
 
-import { type EndpointSettings, type QueryParamsMapper, type QueryParamsMapperReturn, createEndpoint } from '@/shared/api/endpoint';
+import { createEndpoint, type EndpointSettings, type QueryParamsMapper, type QueryParamsMapperReturn } from '@/shared/api/endpoint';
 import type { BlackLabApi } from '@/shared/api/types';
+import type { AppUser, BlackLabUser, OidcUser } from '@/shared/auth/user';
 import { normalizeFormat, normalizeIndex, normalizeIndexBase, normalizeServerInfo } from '@/shared/blacklab-helpers/normalize/normalize-corpus';
 import { normalizeDoc, normalizeDocResponse, normalizeHit, normalizeHitResponse } from '@/shared/blacklab-helpers/normalize/normalize-results';
 import { ApiError } from '@/shared/http/error';
@@ -81,11 +85,6 @@ function createBlackLabPaths(version: '4' | '5') {
 	};
 }
 
-type BlackLabApiSettings = EndpointSettings & {
-	/** BlackLab implementation version, if it has already been fetched during login. */
-	blacklabVersion?: string | null;
-};
-
 type RawHitResults = BLHitResultsV4 | BLHitResultsV5 | BLHitGroupResultsV4 | BLHitGroupResults;
 type RawDocResults = BLDocResultsV4 | BLDocResultsV5 | BLDocGroupResultsV4 | BLDocGroupResults;
 
@@ -98,15 +97,36 @@ function getMajorBlackLabVersion(version: string): '4' | '5' {
 	return '5';
 }
 
-async function getBlackLabRuntimeVersion(settings: BlackLabApiSettings): Promise<string> {
-	if (settings.blacklabVersion) return normalizeBlackLabVersion(settings.blacklabVersion);
+function normalizeFormats(response: BLFormats) {
+	return Object.entries(response.supportedInputFormats).map(([id, format]) => normalizeFormat(id, format));
+}
 
-	const response = await createEndpoint(settings).get<BLServer | BLServerV4>('./', { outputformat: 'json' });
+export type InitialCorporaData = {
+	corpora?: NormalizedIndexBase[];
+	formats?: NormalizedFormat[];
+};
 
-	if (!response.blacklabVersion) {
-		throw new Error('Invalid response from BlackLab server: missing blacklabVersion');
+function blackLabUser(user: BLUser | null | undefined): BlackLabUser | null {
+	return user?.loggedIn && user.id ? { id: user.id, canCreateCorpus: user.canCreateIndex } : null;
+}
+
+type Discovery = { blacklabVersion: string; user: BlackLabUser | null; initialData: InitialCorporaData };
+
+export async function discoverBlackLab(settings: Omit<EndpointSettings, 'user'>, knownVersion: string | null, session: Ref<OidcUser | null>): Promise<Discovery> {
+	const identity = session.value;
+	const endpoint = createEndpoint({ ...settings, user: identity });
+	let result: Discovery;
+	if (knownVersion) {
+		const api = getMajorBlackLabVersion(normalizeBlackLabVersion(knownVersion));
+		const response = await endpoint.get<BLFormats>('input-formats/', { outputformat: 'json', api });
+		result = { blacklabVersion: knownVersion, user: blackLabUser(response.user), initialData: { formats: normalizeFormats(response) } };
+	} else {
+		const response = await endpoint.get<BLServer | BLServerV4>('./', { outputformat: 'json' });
+		if (!response.blacklabVersion) throw new Error('Invalid response from BlackLab server: missing blacklabVersion');
+		result = { blacklabVersion: response.blacklabVersion, user: blackLabUser(response.user), initialData: { corpora: Object.values(normalizeServerInfo(response).corpora) } };
 	}
-	return normalizeBlackLabVersion(response.blacklabVersion);
+	if (identity?.subject !== session.value?.subject) return discoverBlackLab(settings, result.blacklabVersion, session);
+	return result;
 }
 
 /** Map some renamed query params from V5 to V4 */
@@ -120,13 +140,14 @@ const mapV5ParamsToV4: QueryParamsMapper<BLSearchParameters> = v => {
 /**
  * Blacklab api
  */
-export const createBlackLabApi = async (settings: Omit<BlackLabApiSettings, 'mapQueryParams'>): Promise<BlackLabApi> => {
-	const runtimeVersion = await getBlackLabRuntimeVersion(settings);
+export const createBlackLabApi = (settings: Omit<EndpointSettings, 'user'> & { user: AppUser; blacklabVersion: string }): BlackLabApi => {
+	const runtimeVersion = normalizeBlackLabVersion(settings.blacklabVersion);
 	const version = getMajorBlackLabVersion(runtimeVersion);
 	const paths = createBlackLabPaths(version);
 
 	const endpoint = createEndpoint({
 		...settings,
+		user: settings.user.oidc,
 		axiosOptions: {
 			...settings.axiosOptions,
 			// BlackLab's default response API is transitional; always request the detected version explicitly.
@@ -150,19 +171,15 @@ export const createBlackLabApi = async (settings: Omit<BlackLabApiSettings, 'map
 		);
 	};
 	return {
-		getServerInfo: (requestParameters?: AxiosRequestConfig) => endpoint.getCancelable<BLServer | BLServerV4>(paths.root(), undefined, requestParameters).then(normalizeServerInfo),
-
-		getUser: (requestParameters?: AxiosRequestConfig) =>
-			endpoint
-				.getCancelable<BLServer | BLServerV4>(paths.root(), undefined, requestParameters)
-				.then(normalizeServerInfo)
-				.then(r => r.user),
-
-		getCorpora: (requestParameters?: AxiosRequestConfig) =>
-			endpoint
-				.getCancelable<BLServer | BLServerV4>(paths.root(), undefined, requestParameters)
-				.then(normalizeServerInfo)
-				.then(r => Object.values(r.corpora)),
+		getCorpora: (requestParameters?: AxiosRequestConfig) => {
+			const subject = settings.user.oidc.value?.subject;
+			return endpoint.getCancelable<BLServer | BLServerV4>(paths.root(), undefined, requestParameters).then(response => {
+				if (settings.user.oidc.value?.subject !== subject) throw ApiError.CANCELLED;
+				const info = normalizeServerInfo(response);
+				settings.user.blacklab.value = blackLabUser(info.user);
+				return Object.values(info.corpora);
+			});
+		},
 
 		getCorpusStatus: (id: string, requestParamers?: AxiosRequestConfig) =>
 			endpoint.getCancelable<BLIndex | BLIndexV4>(paths.indexStatus(id), undefined, requestParamers).then(r => normalizeIndexBase(r, id)),
@@ -200,11 +217,7 @@ export const createBlackLabApi = async (settings: Omit<BlackLabApiSettings, 'map
 
 		getShares: (id: string, requestParameters?: AxiosRequestConfig) => endpoint.getCancelable<{ 'users[]': BLShareInfo }>(paths.shares(id), undefined, requestParameters).then(r => r['users[]']),
 
-		getFormats: (requestParameters?: AxiosRequestConfig) =>
-			endpoint
-				.getCancelable<BLFormats>(paths.formats(), undefined, requestParameters)
-				.then(r => Object.entries(r.supportedInputFormats))
-				.then(r => r.map(([id, format]) => normalizeFormat(id, format))),
+		getFormats: (requestParameters?: AxiosRequestConfig) => endpoint.getCancelable<BLFormats>(paths.formats(), undefined, requestParameters).then(normalizeFormats),
 
 		getFormatContent: (id: string, requestParameters?: AxiosRequestConfig) => endpoint.getCancelable<BLFormatContent>(paths.formatContent(id), undefined, requestParameters),
 

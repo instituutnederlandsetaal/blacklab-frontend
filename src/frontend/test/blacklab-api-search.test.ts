@@ -6,6 +6,7 @@ import type { BLCollocationsParameters, BLSearchParameters } from '@/types/black
 
 import { createBlackLabApi } from '@/shared/api/blacklabApi';
 import type { BlackLabApi } from '@/shared/api/types';
+import { appUser } from '@/shared/auth/user';
 import { ApiError } from '@/shared/http/error';
 import type { CancelableRequest } from '@/shared/http/request';
 
@@ -37,7 +38,7 @@ const searches: Array<{
 
 test.each(searches)('$name preserves caller inputs, requests subcorpus totals, and supports cancellation', async ({ blacklabVersion, path, invoke, params: createParams }) => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion, axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion, axiosOptions: { adapter: http.adapter } });
 	const params = createParams();
 	const originalParams = { ...params };
 	const config: AxiosRequestConfig = { headers: { 'X-Test': 'exact-config' }, timeout: 321 };
@@ -63,7 +64,7 @@ test.each(searches)('$name preserves caller inputs, requests subcorpus totals, a
 
 test.each(['4.2.0', '5.0.0'])('getCollocations preserves caller inputs, omits client grouping, and supports cancellation on BlackLab %s', async blacklabVersion => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion, axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion, axiosOptions: { adapter: http.adapter } });
 	const params: BLCollocationsParameters = {
 		patt: '[word="water"]',
 		collpatt: '[lemma="ship"]',
@@ -99,14 +100,14 @@ test.each(['4.2.0', '5.0.0'])('getCollocations preserves caller inputs, omits cl
 
 test('getCollocations rejects a missing pattern before sending a request', async () => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
 	await expect(api.getCollocations('owner:corpus', {} as BLCollocationsParameters)).rejects.toEqual(new ApiError('Info', 'Cannot get collocations without a pattern.', 'No results', undefined));
 	expect(http.requests).toHaveLength(0);
 });
 
 test('getCollocations returns grouped results', async () => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
 	const raw = {
 		hitGroups: [{ identity: 'ship', identityDisplay: 'ship', properties: [{ name: 'hit:lemma', value: 'ship' }], size: 2, numberOfDocs: 1 }],
 		summary: { params: { patt: '[]', number: 20 }, results: {} },
@@ -118,7 +119,7 @@ test('getCollocations returns grouped results', async () => {
 
 test('getCollocations returns hits when a group is selected', async () => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
 	const raw = { hits: [], docInfos: {}, summary: { params: { patt: '[]', number: 20, viewgroup: 'lemma:ship' }, results: {} } };
 	const request = api.getCollocations('owner:corpus', { patt: '[]', viewgroup: 'lemma:ship' });
 	const sent = await http.nextRequest();
@@ -130,7 +131,7 @@ test('getCollocations returns hits when a group is selected', async () => {
 
 test('getDocs uses the 5.0.0 path', async () => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
 	const request = api.getDocs('owner:corpus', { number: 10 });
 	const sent = await http.nextRequest();
 	expect(sent.config.url).toBe('corpora/owner:corpus/docs/');
@@ -141,14 +142,14 @@ test('getDocs uses the 5.0.0 path', async () => {
 
 test('getHits rejects a missing pattern before sending a request', async () => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
 	await expect(api.getHits('owner:corpus', { number: 10 })).rejects.toEqual(new ApiError('Info', 'Cannot get hits without pattern.', 'No results', undefined));
 	expect(http.requests).toHaveLength(0);
 });
 
 test('V4 endpoint serialization maps the forced subcorpus flag to includetokencount', async () => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion: '4.2.0', axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion: '4.2.0', axiosOptions: { adapter: http.adapter } });
 	const request = api.getHits('owner:corpus', { number: 10, patt: '[word="fox"]', subcorpussize: false });
 	const sent = await http.nextRequest();
 	expect(Object.fromEntries(sent.query)).toEqual({ api: '4', includetokencount: 'true', number: '10', patt: '[word="fox"]' });

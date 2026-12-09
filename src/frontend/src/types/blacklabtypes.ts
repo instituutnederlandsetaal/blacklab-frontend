@@ -154,7 +154,7 @@ export const isServerV5 = (v: BLServer | BLServerV4): v is BLServer => (v as BLS
 /** Normalize released and Maven snapshot versions to x.y.z. Keep nonnumeric development versions unchanged. */
 export const normalizeBlackLabVersion = (version: string): string => {
 	const trimmed = version.trim();
-	const match = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(trimmed);
+	const match = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(trimmed);
 	return match ? `${match[1]}.${match[2] ?? '0'}.${match[3] ?? '0'}` : trimmed;
 };
 

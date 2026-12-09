@@ -5,6 +5,7 @@ import type { BLIndexMetadata, BLIndexMetadataV4 } from '@/types/blacklabtypes';
 import { createMockHttp } from './mocks/http';
 
 import { createBlackLabApi } from '@/shared/api/blacklabApi';
+import { appUser } from '@/shared/auth/user';
 import { ApiError } from '@/shared/http/error';
 
 const relations = {
@@ -83,7 +84,7 @@ function v5Metadata(): BLIndexMetadata {
 
 async function createApi(blacklabVersion: string) {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion, axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion, axiosOptions: { adapter: http.adapter } });
 	return { api, http };
 }
 

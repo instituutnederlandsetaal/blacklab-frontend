@@ -1,6 +1,6 @@
 <template>
 	<SelectPicker
-		v-if="loginSystem.userManager || loginSystem.username"
+		v-if="canLogin || displayName"
 		class="username"
 		data-class="btn-navbar"
 		data-width="auto"
@@ -9,25 +9,29 @@
 		hideEmpty
 		placeholder="Not logged in"
 		allowUnknownValues
-		:disabled="!loginSystem.userManager"
-		:modelValue="loginSystem.username"
-		:options="loginSystem.userManager ? [{ label: loginSystem.username ? 'Log out' : 'Log in', value: loginSystem.username ? 'logout' : 'login' }] : []"
+		:disabled="!canLogin"
+		:modelValue="displayName"
+		:options="canLogin ? [{ label: oidc ? 'Log out' : 'Log in', value: oidc ? 'logout' : 'login' }] : []"
 		@update:modelValue="handle"
 	/>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
+
 import { useLoginSystem } from '@/shared/auth/loginsystem';
 
 import SelectPicker from '@/shared/options/SelectPicker.vue';
 
-const loginSystem = useLoginSystem();
+const { user, canLogin, login, logout } = useLoginSystem();
+const { oidc, blacklab } = user;
+const displayName = computed(() => (canLogin ? oidc.value?.displayName : blacklab.value?.id));
 
 function handle(value: string) {
 	if (value === 'login') {
-		loginSystem.login();
+		login();
 	} else if (value === 'logout') {
-		loginSystem.logout();
+		logout();
 	}
 }
 </script>

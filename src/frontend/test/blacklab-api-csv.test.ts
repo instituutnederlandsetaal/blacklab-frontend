@@ -6,6 +6,7 @@ import type { BLSearchParameters } from '@/types/blacklabtypes';
 
 import { createBlackLabApi } from '@/shared/api/blacklabApi';
 import type { BlackLabApi } from '@/shared/api/types';
+import { appUser } from '@/shared/auth/user';
 import { ApiError } from '@/shared/http/error';
 import type { CancelableRequest } from '@/shared/http/request';
 
@@ -38,7 +39,7 @@ describe.each([
 ])('BlackLab $apiVersion CSV requests', ({ apiVersion, blacklabVersion, prefix }) => {
 	test.each(csvCalls)('$name downloads all results as a blob without mutating its inputs', async ({ endpoint, invoke, params: createParams }) => {
 		const http = createMockHttp();
-		const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion, axiosOptions: { adapter: http.adapter } });
+		const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion, axiosOptions: { adapter: http.adapter } });
 		const params = createParams();
 		const originalParams = { ...params };
 		const headers = { Accept: 'application/json', Authorization: 'Bearer token' };
@@ -69,7 +70,7 @@ describe.each([
 
 test.each(csvCalls)('$name CSV download can be cancelled', async ({ invoke, params }) => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
 	const request = invoke(api, params(), {});
 	const sent = await http.nextRequest();
 	request.cancel();
@@ -79,14 +80,14 @@ test.each(csvCalls)('$name CSV download can be cancelled', async ({ invoke, para
 
 test.each([undefined, ''])('hit CSV rejects patt %s without sending a request', async patt => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
 	await expect(api.getHitsCsv('owner:corpus', { patt, number: 25 })).rejects.toEqual(new ApiError('Info', 'Cannot get hits without pattern.', 'No results', undefined));
 	expect(http.requests).toHaveLength(0);
 });
 
 test('long CSV POST leaves caller params and headers unchanged', async () => {
 	const http = createMockHttp();
-	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: null, blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
+	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
 	const headers = { Accept: 'application/json', Authorization: 'Bearer token' };
 	const configParams = new URLSearchParams([
 		['existing', 'value'],

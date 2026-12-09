@@ -1,11 +1,11 @@
 <template>
 	<div :class="containerClass">
-		<div v-if="loadingServerInfo" role="status" aria-live="polite" class="corpora-loading">
+		<div v-if="showLoading" role="status" aria-live="polite" class="corpora-loading">
 			<Spinner size="40" center />
 			<p>{{ $t('corpora.loading') }}</p>
 		</div>
 
-		<div v-if="!loadingFormats && !loadingCorpora && !loadingServerInfo && !serverInfo && errorMessage" class="alert alert-danger">
+		<div v-if="!hasServerInfo && errorMessage" class="alert alert-danger">
 			Error loading BlackLab info, try refreshing the page.
 			<p>{{ errorMessage }}</p>
 		</div>
@@ -18,8 +18,8 @@
 			{{ errorMessage }}
 		</div>
 
-		<template v-if="serverInfo">
-			<div v-if="!publicCorpora.length && !loadingCorpora && !serverInfo.user.canCreateIndex" class="cf-panel cf-panel-lg">
+		<template v-if="hasServerInfo">
+			<div v-if="!publicCorpora.length && !loadingCorpora && !corporaRefresh.current.value.isError() && !user?.canCreateCorpus" class="cf-panel cf-panel-lg">
 				<h2>No corpora available</h2>
 				<p>No corpora have been added to BlackLab. Corpora will appear here when when they become available.</p>
 			</div>
@@ -27,29 +27,29 @@
 
 			<!-- always shown if logged in -->
 			<CorpusTable
-				v-if="serverInfo.user.loggedIn"
+				v-if="user"
 				title="Your corpora"
 				isPrivate
 				:loading="loadingCorpora"
 				:corpora="corpora.filter(c => c.owner)"
 				:formats="formats"
-				:canCreateCorpus="serverInfo.user.canCreateIndex"
+				:canCreateCorpus="user.canCreateCorpus"
 				@share="doShareCorpus"
 				@upload="doUploadCorpus"
 				@delete="doDeleteCorpus"
 				@create="doCreateCorpus"
 			/>
 
-			<FormatsTable v-if="serverInfo.user.loggedIn" :formats="privateFormats" :loading="loadingFormats" @create="doCreateFormat" @edit="doEditFormat" @delete="doDeleteFormat" />
+			<FormatsTable v-if="user" :formats="privateFormats" :loading="loadingFormats" @create="doCreateFormat" @edit="doEditFormat" @delete="doDeleteFormat" />
 
 			<!-- Modals -->
 			<ModalCreateFormat v-if="modal === 'create-format'" :publicFormats="publicFormats" :privateFormats="privateFormats" :format="format" @create="refreshFormats" @success="success" @close="close" />
 			<ModalCreateCorpus
-				v-if="modal === 'create-corpus'"
+				v-if="modal === 'create-corpus' && user"
 				:publicFormats="publicFormats"
 				:privateFormats="privateFormats"
 				:loading="loadingFormats"
-				:user="serverInfo.user"
+				:ownerId="user.id"
 				@create="refreshCorpora"
 				@success="success"
 				@error="error"
@@ -69,22 +69,25 @@ import { computed, onUnmounted, ref, shallowRef, watch, watchPostEffect } from '
 
 import { usePageBootstrap } from '@/app/router/page-bootstrap';
 import { useLayout } from '@/app/shell/layout';
-import type { NormalizedBlacklabServer, NormalizedFormat, NormalizedIndexBase } from '@/types/apptypes';
+import type { NormalizedFormat, NormalizedIndexBase } from '@/types/apptypes';
 
+import type { InitialCorporaData } from '@/shared/api/blacklabApi';
 import { useBlackLabApi } from '@/shared/api/index.ts';
+import { useLoginSystem } from '@/shared/auth/loginsystem';
 import { ApiError } from '@/shared/http/error';
 import type { CancelableRequest } from '@/shared/http/request';
 import { useRequestResource } from '@/shared/loadable/request-resource';
 
-import CorpusTable from './CorpusTable.vue';
-import FormatsTable from './FormatsTable.vue';
 import ModalCreateCorpus from '@/pages/corpora/ModalCreateCorpus.vue';
 import ModalCreateFormat from '@/pages/corpora/ModalCreateFormat.vue';
 import ModalShareCorpus from '@/pages/corpora/ModalShare.vue';
 import ModalUpload from '@/pages/corpora/ModalUpload.vue';
 import Modal from '@/shared/ui/Modal.vue';
 import Spinner from '@/shared/ui/Spinner.vue';
+import CorpusTable from './CorpusTable.vue';
+import FormatsTable from './FormatsTable.vue';
 
+const { initialData } = defineProps<{ initialData?: InitialCorporaData }>();
 const { containerClass } = useLayout();
 
 type CorpusPoll = {
@@ -95,30 +98,35 @@ type CorpusPoll = {
 
 const blacklab = useBlackLabApi();
 const pageBootstrap = usePageBootstrap();
-const corpora = ref<NormalizedIndexBase[]>([]),
-	formats = ref<NormalizedFormat[]>([]);
-const serverInfo = shallowRef<NormalizedBlacklabServer>();
-const errorMessage = ref(''),
-	successMessage = ref(''),
-	confirmMessage = ref(''),
-	confirmTitle = ref('');
+function byDisplayName(a: { displayName: string }, b: { displayName: string }) {
+	return a.displayName.localeCompare(b.displayName);
+}
+
+const corpora = ref<NormalizedIndexBase[]>(initialData?.corpora?.slice().sort(byDisplayName) ?? []);
+const formats = ref<NormalizedFormat[]>(initialData?.formats?.slice().sort(byDisplayName) ?? []);
+const { blacklab: user } = useLoginSystem().user;
+const hasServerInfo = ref(!!initialData);
+const errorMessage = ref('');
+const successMessage = ref('');
+const confirmMessage = ref('');
+const confirmTitle = ref('');
 const confirmAction = shallowRef<(() => void) | undefined>();
-const loadingCorpusMutation = ref(false),
-	loadingFormatMutation = ref(false),
-	loadingServerInfo = ref(false);
-const modal = ref(''),
-	indexId = ref<string | null>(null),
-	formatId = ref<string | null>(null);
+const loadingCorpusMutation = ref(false);
+const loadingFormatMutation = ref(false);
+const modal = ref('');
+const indexId = ref<string | null>(null);
+const formatId = ref<string | null>(null);
 const corpusPolls = new Map<string, CorpusPoll>();
 
 const corporaRefresh = useRequestResource(() => blacklab.getCorpora());
 const formatsRefresh = useRequestResource(() => blacklab.getFormats());
-const loadingCorpora = computed(() => loadingServerInfo.value || loadingCorpusMutation.value || corporaRefresh.state.value.loading);
-const loadingFormats = computed(() => loadingServerInfo.value || loadingFormatMutation.value || formatsRefresh.state.value.loading);
+const loadingCorpora = computed(() => loadingCorpusMutation.value || corporaRefresh.state.value.loading);
+const loadingFormats = computed(() => loadingFormatMutation.value || formatsRefresh.state.value.loading);
 
+const showLoading = computed(() => loadingCorpora.value && (!hasServerInfo.value || !user.value));
 const publicCorpora = computed(() => corpora.value.filter(c => !c.owner));
-const publicFormats = computed(() => formats.value.filter(f => !f.owner)),
-	privateFormats = computed(() => formats.value.filter(f => f.owner));
+const publicFormats = computed(() => formats.value.filter(f => !f.owner));
+const privateFormats = computed(() => formats.value.filter(f => f.owner));
 const corpus = computed(() => (indexId.value ? corpora.value.find(c => c.id === indexId.value) || null : null));
 const format = computed(() => (formatId.value ? formats.value.find(f => f.id === formatId.value) || null : null));
 
@@ -269,40 +277,25 @@ watch(
 );
 
 watch(corporaRefresh.current, state => {
-	if (state.isLoaded()) corpora.value = state.value.sort((a, b) => a.displayName.localeCompare(b.displayName));
-	else if (state.isError()) errorMessage.value = state.error.message;
+	if (state.isLoaded()) {
+		if (!hasServerInfo.value) refreshFormats();
+		hasServerInfo.value = true;
+		corpora.value = state.value.sort(byDisplayName);
+	} else if (state.isError()) errorMessage.value = state.error.message;
 });
 
 watch(formatsRefresh.current, state => {
-	if (state.isLoaded()) formats.value = state.value.sort((a, b) => a.displayName.localeCompare(b.displayName));
+	if (state.isLoaded()) formats.value = state.value.sort(byDisplayName);
 	else if (state.isError()) errorMessage.value = state.error.message;
 });
 
 onUnmounted(() => [...corpusPolls.keys()].forEach(stopCorpusPoll));
 
-async function bootstrap() {
-	try {
-		loadingServerInfo.value = true;
-		try {
-			serverInfo.value = await blacklab.getServerInfo();
-		} catch (cause) {
-			errorMessage.value = `Error loading BlackLab info: ${(cause as { message?: string }).message}`;
-			loadingServerInfo.value = false;
-			return;
-		}
+if (!initialData?.corpora) refreshCorpora();
+if (initialData && !initialData.formats) refreshFormats();
 
-		loadingServerInfo.value = false;
-		corpora.value = Object.values(serverInfo.value.corpora).sort((a, b) => a.displayName.localeCompare(b.displayName));
-		refreshFormats();
-	} catch (cause) {
-		errorMessage.value = cause instanceof ApiError ? cause.message : 'An unknown error occurred: ' + JSON.stringify(cause);
-		loadingServerInfo.value = false;
-	}
-}
-
-void bootstrap();
 watchPostEffect(() => {
-	if (!loadingServerInfo.value) pageBootstrap.markContentReady();
+	if (!showLoading.value) pageBootstrap.markContentReady();
 });
 </script>
 

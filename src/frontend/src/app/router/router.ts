@@ -5,6 +5,8 @@ import { provideCorpusId } from '@/app/router/corpus-id-injection';
 import type { PageBootstrap } from '@/app/router/page-bootstrap';
 import type { PageMeta } from '@/app/router/page-meta';
 
+import type { InitialCorporaData } from '@/shared/api/blacklabApi';
+
 import CorpusRouteLayout from '@/pages/corpus/CorpusRouteLayout.vue';
 
 // make sure we always have a route meta object
@@ -14,7 +16,7 @@ declare module 'vue-router' {
 
 const infoPage = () => import('@/pages/info/InfoPage.vue');
 
-function createBlfRouter(pageBootstrap: PageBootstrap) {
+function createBlfRouter(pageBootstrap: PageBootstrap, initialData?: InitialCorporaData) {
 	const router = createRouter({
 		history: createWebHistory(CONTEXT_URL),
 		routes: [
@@ -23,6 +25,7 @@ function createBlfRouter(pageBootstrap: PageBootstrap) {
 				path: '/',
 				meta: { name: 'corpora', getTitle: () => 'Corpora' },
 				component: () => import('@/pages/corpora/CorporaPage.vue'),
+				props: () => ({ initialData }),
 			},
 			{
 				name: 'global-page',
@@ -127,6 +130,7 @@ function createBlfRouter(pageBootstrap: PageBootstrap) {
 
 	router.afterEach((to, from, failure) => {
 		if (failure) return;
+		if (to.name !== 'corpora') initialData = undefined;
 		const samePage = to.name === from.name && to.params.pageName === from.params.pageName && to.params.corpus === from.params.corpus;
 		pageBootstrap.changePage(to.meta, samePage);
 	});

@@ -1,6 +1,6 @@
 import { vi, type Mock } from 'vitest';
 
-import { createApiPlugin } from '@/shared/api/plugin';
+import { createApiPlugin } from '@/shared/api';
 import type { BlackLabApi, FrontendApi } from '@/shared/api/types';
 import { ApiError } from '@/shared/http/error';
 import { rejectedRequest as rejectedApiRequest, resolvedRequest, type CancelableRequest } from '@/shared/http/request';
@@ -50,8 +50,6 @@ function mockMethods<TApi extends object>(apiName: string, returnValues: MockApi
 export function createMockBlackLabApi(returnValues: MockApiReturnValues<BlackLabApi> = {}): MockApi<BlackLabApi> {
 	const method = mockMethods<BlackLabApi>('blacklab', returnValues);
 	return {
-		getServerInfo: method('getServerInfo'),
-		getUser: method('getUser'),
 		getCorpora: method('getCorpora'),
 		getCorpusStatus: method('getCorpusStatus'),
 		getCorpus: method('getCorpus'),
