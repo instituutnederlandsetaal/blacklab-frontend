@@ -39,7 +39,7 @@
 								<xsl:variable name="fieldValue" select="string-join(/blacklabResponse/docInfo/*[name()=$fieldName]/value/text(), ', ')"/>
 								<xsl:variable name="fieldDisplayName" select="/blacklabResponse/metadataFieldDisplayNames/*[name()=$fieldName]" />
 
-								<tr><td style="padding-left: 0.5em"><xsl:value-of select="$fieldDisplayName" /></td><td><xsl:value-of select="$fieldValue" /></td></tr>
+								<tr><td style="padding-left: 0.5em"><xsl:value-of select="if (normalize-space($fieldDisplayName)) then $fieldDisplayName else $fieldName" /></td><td><xsl:value-of select="$fieldValue" /></td></tr>
 							</xsl:for-each>
 						</xsl:for-each>
 					</xsl:when>
@@ -47,7 +47,7 @@
 						<xsl:for-each select="*[name()!='mayView' and name() != 'lengthInTokens']">
 							<xsl:variable name="fieldName" select="name()"/>
 							<xsl:variable name="fieldDisplayName" select="/blacklabResponse/metadataFieldDisplayNames/*[name()=$fieldName]" />
-							<tr><td><xsl:value-of select="$fieldDisplayName" /></td><td><xsl:value-of select="." /></td></tr>
+							<tr><td><xsl:value-of select="if (normalize-space($fieldDisplayName)) then $fieldDisplayName else $fieldName" /></td><td><xsl:value-of select="." /></td></tr>
 						</xsl:for-each>
 					</xsl:otherwise>
 				</xsl:choose>
