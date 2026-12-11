@@ -14,7 +14,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn --no-transfer-progress package
 
 # Tomcat container with the WAR file
 #--------------------------------------
-FROM instituutnederlandsetaal/blacklab:latest
+FROM instituutnederlandsetaal/blacklab:4
 
 # Where corpus-frontend.properties can be found. Can be overridden.
 ARG CONFIG_ROOT=docker/config

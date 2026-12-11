@@ -3,7 +3,7 @@
 
     <groupId>nl.inl.blacklab</groupId>
     <artifactId>corpus-frontend</artifactId>
-    <version>3.1.2-SNAPSHOT</version>
+    <version>3.1.2</version>
     <packaging>war</packaging>
 
     <name>INT Corpus Frontend</name>
@@ -28,7 +28,7 @@
         <url>https://github.com/inl/corpus-frontend</url>
         <connection>scm:git:https://github.com/inl/corpus-frontend.git</connection>
         <developerConnection>scm:git:https://github.com/inl/corpus-frontend.git</developerConnection>
-      <tag>v3.1.0</tag>
+      <tag>v3.1.2</tag>
   </scm>
 
     <issueManagement>
