@@ -62,6 +62,7 @@ function normalizeAnnotation(annotatedField: BLTypes.BLAnnotatedField, annotatio
 	return {
 		annotatedFieldId,
 		caseSensitive: annotation.sensitivity === 'SENSITIVE_AND_INSENSITIVE',
+		sensitivity: annotation.sensitivity,
 		description: annotation.description,
 		displayName: annotation.displayName || annotationId,
 		hasForwardIndex: annotation.hasForwardIndex,

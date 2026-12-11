@@ -22,6 +22,7 @@ type ModuleRootState = Tagset&{
 };
 
 const namespace = 'tagset';
+const preservesCase = (annotation: NormalizedAnnotation) => annotation.caseSensitive || annotation.sensitivity === 'ONLY_SENSITIVE' || annotation.sensitivity === 'CASE_AND_DIACRITICS_SEPARATE';
 const b = getStoreBuilder<RootState>().module<ModuleRootState>(namespace, {
 	state: 'uninitialized',
 	message: '',
@@ -77,7 +78,7 @@ const actions = {
 			}
 			validateTagset(mainAnnot, tagset);
 
-			const mainAnnotationCS = mainAnnot.caseSensitive;
+			const mainAnnotationCS = preservesCase(mainAnnot);
 			if (!mainAnnotationCS) {
 				tagset.values = mapReduce(Object.values(tagset.values).map<Tagset['values'][string]>(v => ({
 					value: v.value.toLowerCase(),
@@ -88,16 +89,14 @@ const actions = {
 
 			Object.values(tagset.subAnnotations).forEach(subAnnotInTagset => {
 				const subAnnot = annots[subAnnotInTagset.id];
-				const subAnnotCS = subAnnot.caseSensitive;
+				const subAnnotCS = preservesCase(subAnnot);
 
-				if (!subAnnotCS) {
-					subAnnotInTagset.values = subAnnotInTagset.values.map(v => ({
-						value: v.value.toLowerCase(),
-						displayName: v.displayName,
-						// if the main annotation is not case-sensitive, lowercase all its values here too
-						pos: v.pos ? mainAnnotationCS ? v.pos : v.pos.map(vv => vv.toLowerCase()) : undefined
-					}));
-				}
+				subAnnotInTagset.values = subAnnotInTagset.values.map(v => ({
+					value: subAnnotCS ? v.value : v.value.toLowerCase(),
+					displayName: v.displayName,
+					// if the main annotation is not case-sensitive, lowercase all its values here too
+					pos: v.pos ? mainAnnotationCS ? v.pos : v.pos.map(vv => vv.toLowerCase()) : undefined
+				}));
 			});
 
 			CorpusStore.actions.loadTagsetValues(state => {
@@ -208,11 +207,9 @@ function validateTagset(annotation: NormalizedAnnotation, t: Tagset) {
 			throw new Error(`Annotation "${id}" does not have any known values.`);
 		}
 
-		// part-of-speech is almost always indexed case-insensitive
-		// so we always want to compare values in the tagset and values in the corpus in lowercase
-		const annotationValuesInCorpus = mapReduce(mainAnnotation.values, 'value');
+		const annotationValuesInCorpus = new Set(mainAnnotation.values.map(v => preservesCase(mainAnnotation) ? v.value : v.value.toLowerCase()));
 		values.forEach(v => {
-			if (!annotationValuesInCorpus[mainAnnotation.caseSensitive ? v.value : v.value.toLowerCase()]) {
+			if (!annotationValuesInCorpus.has(preservesCase(mainAnnotation) ? v.value : v.value.toLowerCase())) {
 				console.warn(`Annotation "${id}" may have value "${v.value}" which does not exist in the corpus.`);
 			}
 

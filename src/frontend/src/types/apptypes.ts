@@ -9,6 +9,7 @@ export type NormalizedAnnotation = {
 	/** id of the field this annotation resides in, usually 'contents' */
 	annotatedFieldId: string;
 	caseSensitive: boolean;
+	sensitivity: BLTypes.BLAnnotation['sensitivity'];
 	description: string;
 	displayName: string;
 	hasForwardIndex: boolean;
