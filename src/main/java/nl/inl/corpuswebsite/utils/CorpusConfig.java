@@ -129,6 +129,12 @@ public class CorpusConfig {
                     continue;
 
                 Element propertyElement = (Element) propertyNode;
+                String annotationName = propertyElement.getAttribute("name");
+                // BlackLab 3 exposes starttag here. BlackLab 4 exposes spans via /relations.
+                if ("starttag".equals(annotationName)) {
+                    annotations.add(annotationName);
+                    continue;
+                }
                 if (propertyElement.getElementsByTagName("isInternal").item(0).getTextContent().equalsIgnoreCase("true"))
                     continue;
 
@@ -136,9 +142,9 @@ public class CorpusConfig {
                     ? propertyElement.getElementsByTagName("uiType").item(0).getTextContent()
                     : "";
                 if ("select".equals(configType)) {
-                    annotations.add(propertyElement.getAttribute("name"));
+                    annotations.add(annotationName);
                 } else if ("pos".equals(configType)) {
-                    annotations.add(propertyElement.getAttribute("name"));
+                    annotations.add(annotationName);
                     NodeList subAnnotations = propertyElement.getElementsByTagName("subannotation");
                     for (int i = 0; i < subAnnotations.getLength(); ++i) {
                         Element e = (Element) subAnnotations.item(i);
@@ -148,8 +154,6 @@ public class CorpusConfig {
             }
         }
 
-        // this is always required.
-        annotations.add("starttag");
         return annotations.stream().collect(Collectors.joining(","));
     }
 }
