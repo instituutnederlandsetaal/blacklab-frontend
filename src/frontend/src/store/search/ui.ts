@@ -19,6 +19,12 @@ import Vue from 'vue';
 
 declare const PROPS_IN_COLUMNS: string[];
 declare const PAGESIZE: number|undefined;
+declare const SINGLEPAGE: { SPANS?: string[] };
+
+function withinValues() {
+	return CorpusStore.get.allAnnotationsMap().starttag?.values ??
+		(SINGLEPAGE.SPANS ?? []).map(value => ({ value, label: value, title: null }));
+}
 
 type ModuleRootState = {
 	search: {
@@ -349,7 +355,6 @@ const actions = {
 			within: {
 				enable: b.commit((state, payload: boolean) => state.search.extended.within.enabled = payload, 'search_extended_within_enable'),
 				elements: b.commit((state, payload: ModuleRootState['search']['extended']['within']['elements']) => {
-					// explicitly retrieve this annotations as it's supposed to be internal and thus not included in any getters.
 					if (payload.findIndex(v => v.value === '') === -1) {
 						payload.unshift({
 							value: '',
@@ -357,8 +362,7 @@ const actions = {
 							title: null
 						});
 					}
-					const annot = CorpusStore.get.allAnnotationsMap().starttag;
-					const validValuesMap = mapReduce(annot ? annot.values : undefined, 'value');
+					const validValuesMap = mapReduce(withinValues(), 'value');
 					validValuesMap[''] = validValuesMap[''] || {
 						value: '',
 						label: 'Document',
@@ -700,9 +704,7 @@ const init = () => {
 
 	// "within"
 	if (!initialState.search.extended.within.elements.length) {
-		// explicitly retrieve this annotations as it's supposed to be internal and thus not included in any getters.
-		const annot = allAnnotationsMap.starttag;
-		const validValues = cloneDeep(annot && annot.values ? annot.values : []);
+		const validValues = cloneDeep(withinValues());
 		validValues.forEach(v => {
 			if (!v.label.trim() || v.label === v.value) {
 				if (v.value === 'p') { v.label = 'paragraph'; }
@@ -719,7 +721,7 @@ const init = () => {
 				console.warn(`Within clause can contain ${validValues.length} different values, ignoring...`);
 			}
 		} else {
-			console.warn('Within clause not supported in this corpus, no starttags indexed');
+			console.warn('Within clause not supported in this corpus, no spans available');
 			actions.search.extended.within.enable(false);
 		}
 	}

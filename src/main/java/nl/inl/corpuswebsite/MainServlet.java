@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
@@ -33,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.jar.Manifest;
 import java.util.stream.Collectors;
@@ -54,7 +56,13 @@ import org.apache.velocity.Template;
 import org.apache.velocity.app.Velocity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.w3c.dom.Document;
 import org.xml.sax.SAXException;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 
 import nl.inl.corpuswebsite.response.AboutResponse;
 import nl.inl.corpuswebsite.response.ArticleResponse;
@@ -356,6 +364,7 @@ public class MainServlet extends HttpServlet {
                 Pair<CorpusConfig, Exception> cached = corpusConfigs.get(c);
                 if (cached != null) return cached;
                 Pair<CorpusConfig, Exception> result;
+                boolean cacheable = true;
                 // Contact blacklab-server for the config xml file
                 QueryServiceHandler handler = new QueryServiceHandler(getWebserviceUrl(c));
 
@@ -364,19 +373,33 @@ public class MainServlet extends HttpServlet {
                     getCorpusOwner(corpus).ifPresent(owner -> params.put("userid", new String[] {owner}));
 
                     params.put("outputformat", new String[] {"xml"});
-                    String xmlConfig = handler.makeRequest(params, false); // get initial index data
-                    String listValuesFor = CorpusConfig.getAnnotationsWithRequiredValues(xmlConfig); // extract annotations that we need all values for
+                    Document xmlConfig = CorpusConfig.fromXml(handler.makeRequest(params, false));
+                    Set<String> listValuesFor = CorpusConfig.getAnnotationsWithRequiredValues(xmlConfig);
 
                     params.put("outputformat", new String[] { "json" });
-                    params.put("listvalues", new String[] { listValuesFor });
+                    params.put("listvalues", new String[] { String.join(",", listValuesFor) });
                     String jsonResult = handler.makeRequest(params, false); // again get index data, this time with those values included, in json format (used by the frontend code)
 
-                    // and store the config
-                    result = Pair.of(new CorpusConfig(c, xmlConfig, jsonResult), null);
+                    List<String> spanNames = Collections.emptyList();
+                    if (!listValuesFor.contains("starttag") && CorpusConfig.hasXmlTags(xmlConfig)) {
+                        params.remove("listvalues");
+                        params.put("onlyspans", new String[] { "true" });
+                        try {
+                            QueryServiceHandler relations = new QueryServiceHandler(getWebserviceUrl(c) + "relations");
+                            JsonObject response = new Gson().fromJson(relations.makeRequest(params, false), JsonObject.class);
+                            JsonElement spans = response == null ? null : response.get("spans");
+                            if (spans != null && spans.isJsonObject())
+                                spanNames = new ArrayList<>(spans.getAsJsonObject().keySet());
+                        } catch (QueryException | IOException | JsonParseException e) {
+                            cacheable = false;
+                            logger.warn("Could not retrieve span names for corpus {}: {}", c, e.getMessage());
+                        }
+                    }
+                    result = Pair.of(new CorpusConfig(c, xmlConfig, jsonResult, spanNames), null);
                 } catch (QueryException | IOException | SAXException | ParserConfigurationException e) {
                     result = Pair.of(null, e);
                 }
-                if (result.getRight() == null) {
+                if (cacheable && result.getRight() == null) {
                     corpusConfigs.put(c, result);
                 }
                 return result;

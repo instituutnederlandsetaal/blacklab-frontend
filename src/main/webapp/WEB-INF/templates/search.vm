@@ -1,10 +1,12 @@
 #parse("header.vm")
 
 #set($unescapedIndexStructureJson = $indexStructureJson) ## variables with 'unescaped' in the name are not html-escaped, see BaseResponse.java
+#set($unescapedSpanNamesJson = $spanNamesJson)
 
 <script>
     var SINGLEPAGE = SINGLEPAGE || {};
     SINGLEPAGE.INDEX = JSON.parse("$esc.javascript($unescapedIndexStructureJson)");
+    SINGLEPAGE.SPANS = JSON.parse("$esc.javascript($unescapedSpanNamesJson)");
     var PROPS_IN_COLUMNS = "$websiteConfig.getPropColumns().orElse("")".split(',');
     var PAGESIZE = $pageSize;
     var DEBUG_INFO_VISIBLE = $debugInfo;

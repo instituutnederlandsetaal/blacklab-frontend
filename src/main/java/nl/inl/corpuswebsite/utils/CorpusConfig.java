@@ -4,13 +4,12 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-import javax.xml.xpath.XPathExpressionException;
 
 import org.apache.commons.lang3.StringUtils;
 import org.w3c.dom.Document;
@@ -30,11 +29,13 @@ public class CorpusConfig {
     private final Optional<String> displayName;
 
     private final Optional<String> corpusDataFormat;
+    private final List<String> spanNames;
     
-    public CorpusConfig(String corpusId, String configAsXml, String configAsJson) throws SAXException, IOException, ParserConfigurationException {
-        config = fromXml(configAsXml);
+    public CorpusConfig(String corpusId, Document config, String configAsJson, List<String> spanNames) {
+        this.config = config;
         this.corpusId = corpusId;
         this.jsonUnescaped = configAsJson;
+        this.spanNames = spanNames;
         this.displayName = parseDisplayName();
         this.corpusDataFormat = parseCorpusDataFormat();
     }
@@ -65,6 +66,19 @@ public class CorpusConfig {
         return corpusDataFormat;
     }
 
+    public List<String> getSpanNames() {
+        return spanNames;
+    }
+
+    public static boolean hasXmlTags(Document config) {
+        NodeList fieldsWithTags = config.getElementsByTagName("hasXmlTags");
+        for (int i = 0; i < fieldsWithTags.getLength(); i++) {
+            if (Boolean.parseBoolean(fieldsWithTags.item(i).getTextContent()))
+                return true;
+        }
+        return false;
+    }
+
 
     private Optional<String> parseDisplayName() {
         Element root = (Element) config.getElementsByTagName("blacklabResponse").item(0);
@@ -89,21 +103,9 @@ public class CorpusConfig {
      * Word properties can have a "uiType" property that determines if the input field should have
      * autocompletion enabled, use a dropdown list, be a number range, etc.
      * For the "select" value (e.g. a dropdown list) we need to get the possible values for that field from blacklab.
-     * Since they aren't contained in the initial json payload unless we specifically request them.
-     * This is also required for
-     *
-     * This function parses the config, finds the fields marked with "select", and returns a comma-separated list of the field names.
-     * We can then use that list to request the config again, with the field values.
-     *
-     * @param xml the indexStructure/indexMetadata xml
-     * @return comma-separated list of fields with uitype "select"
-     * @throws ParserConfigurationException
-     * @throws SAXException
-     * @throws IOException
-     * @throws XPathExpressionException
+     * The same applies to POS subannotations and the legacy starttag annotation.
      */
-    public static String getAnnotationsWithRequiredValues(String xml) throws ParserConfigurationException, SAXException, IOException {
-        Document config = fromXml(xml);
+    public static Set<String> getAnnotationsWithRequiredValues(Document config) {
         Set<String> annotations = new HashSet<>();
 
         // We can't just retrieve the annotatedField/complexField entries directly, as there are two types of
@@ -154,6 +156,6 @@ public class CorpusConfig {
             }
         }
 
-        return annotations.stream().collect(Collectors.joining(","));
+        return annotations;
     }
 }

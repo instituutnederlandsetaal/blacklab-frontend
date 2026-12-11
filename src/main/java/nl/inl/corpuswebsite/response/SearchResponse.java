@@ -6,6 +6,8 @@ import javax.servlet.http.HttpServletResponse;
 
 import org.apache.commons.lang3.tuple.Pair;
 
+import com.google.gson.Gson;
+
 import nl.inl.corpuswebsite.BaseResponse;
 import nl.inl.corpuswebsite.utils.CorpusConfig;
 import nl.inl.corpuswebsite.utils.QueryServiceHandler.QueryException;
@@ -45,6 +47,7 @@ public class SearchResponse extends BaseResponse {
         CorpusConfig cfg = blackLabInfo.getLeft();
         
         context.put("indexStructureJson", cfg.getJsonUnescaped());
+        context.put("spanNamesJson", new Gson().toJson(cfg.getSpanNames()));
         context.put("pageSize", servlet.getWebsiteConfig(corpus).usePagination() ? servlet.getWebsiteConfig(corpus).getPageSize() : "undefined");
         context.put("debugInfo", servlet.debugInfo());
         
