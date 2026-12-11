@@ -157,7 +157,7 @@ export default function(input: string, defaultAttribute = DEFAULT_ATTRIBUTE): Re
 		const operator = until('"').trim();
 		expect('"', true); // keep all whitespace after the opening quote
 		let value = '';
-		do {if (value) { value +='"'; ++pos; } value += until('"');} while (value.endsWith('\\')); // don't trim whitespace, ignore escaped quotes
+		do {if (value) { value +='"'; ++pos; } value += until('"');} while (/(?:^|[^\\])(?:\\\\)*\\$/.test(value)); // don't trim whitespace, ignore escaped quotes
 		expect('"', true); // also keep all whitespace before and after the quote
 		while (test(...WHITESPACE)) { nextSym(); } // skip whitespace after quote.
 
@@ -216,7 +216,7 @@ export default function(input: string, defaultAttribute = DEFAULT_ATTRIBUTE): Re
 		} else { // shorthand is just a single word
 			expect('"');
 			let word = '';
-			do {if (word) { word +='"'; ++pos; } word += until('"');} while (word.endsWith('\\')); // don't trim whitespace, ignore escaped quotes
+			do {if (word) { word +='"'; ++pos; } word += until('"');} while (/(?:^|[^\\])(?:\\\\)*\\$/.test(word)); // don't trim whitespace, ignore escaped quotes
 			expect('"');
 
 			token.expression = {

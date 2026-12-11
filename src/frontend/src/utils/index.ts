@@ -3,29 +3,39 @@ import URI from 'urijs';
 import * as BLTypes from '@/types/blacklabtypes';
 import * as AppTypes from '@/types/apptypes';
 
-export function escapeRegex(original: string, wildcardSupport: boolean) {
-	original = original.replace(/([\^$#@\-\\.(){}[\]+])/g, '\\$1'); // add slashes for regex characters
-
-	if (wildcardSupport) {
-		return original
-			.replace(/\*/g, '.*') // * -> .*
-			.replace(/\?/g, '.'); // ? -> .
-	} else {
-		return original
-			.replace(/([\*\?])/g, '\\$1');
+export function escapeRegex(value: string, wildcardSupport: boolean) {
+	let result = '';
+	for (let i = 0; i < value.length; i++) {
+		const c = value[i], next = value[i + 1];
+		if (wildcardSupport && c === '\\' && (next === '*' || next === '?' || next === '|')) {
+			result += '\\' + next;
+			i++;
+		} else if (c === '*' || c === '?') {
+			result += wildcardSupport ? (c === '*' ? '.*' : '.') : '\\' + c;
+		} else if (/[\\^$#@\-.(){}[\]+]/.test(c)) {
+			result += '\\' + c;
+		} else {
+			result += c;
+		}
 	}
+	return result;
 }
 
-export function unescapeRegex(original: string, wildcardSupport: boolean) {
-	if (wildcardSupport) {
-		return original
-		.replace(/\\.|(\.\*)|(\.)/g, (match, many, one) =>
-			many ? '*' : one ? '?' : /[\^$#@\-\\.(){}[\]+]/.test(match[1]) ? match[1] : match);
-	} else {
-		return original
-		.replace(/\\([\^$#@\-\\(){}[\]+])/g, '$1')
-		.replace(/\\([\.\?\*])/g, '$1'); // restore . ? *
+export function unescapeRegex(value: string, wildcardSupport: boolean) {
+	let result = '';
+	for (let i = 0; i < value.length; i++) {
+		const c = value[i], next = value[i + 1];
+		if (c === '\\' && next) {
+			result += (wildcardSupport && (next === '*' || next === '?' || next === '|')) || !/[\\^$#@\-.(){}[\]+*?]/.test(next) ? '\\' + next : next;
+			i++;
+		} else if (wildcardSupport && c === '.' && next === '*') {
+			result += '*';
+			i++;
+		} else {
+			result += wildcardSupport && c === '.' ? '?' : c;
+		}
 	}
+	return result;
 }
 
 /**
@@ -102,8 +112,7 @@ export const decodeAnnotationValue = (value: string|string[], type: Required<App
 					caseSensitive = true;
 				}
 				v = unescapeRegex(v, true).replace(/\\"/g, '"');
-				// Only surround with quotes when we're joining multiple values into one string and this sub-value contains whitespace
-				return Array.isArray(value) && v.match(/\s+/) ? `"${v}"` : v;
+				return Array.isArray(value) ? quoteSearchTerm(v) : v;
 			}).join(' ');
 
 			return {
@@ -148,15 +157,23 @@ export const getAnnotationPatternString = (annotation: AppTypes.AnnotationValue)
 				resultParts = resultParts.map(v => `(?-i)${v}`);
 			}
 
-			return resultParts.map(word => `${id}="${word}"`);
+			return resultParts.map(word => `${id}="${word.replace(/"/g, '\\"')}"`);
 		}
 		default: throw new Error('Unimplemented cql serialization for annotation type ' + type);
 	}
 };
 
-/** Quote a literal suggestion for a metadata filter. */
+function quoteSearchTerm(value: string, quoted = /\s/.test(value)) {
+	const term = value.replace(/(\\*)"/g, '$1$1\\"');
+	return quoted ? '"' + term.replace(/(\\+)$/, '$1$1') + '"' : term;
+}
+
 export function escapeAutocompletionForFilter(value: string) {
-	return '"' + value.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1') + '"';
+	return quoteSearchTerm(value, true);
+}
+
+export function escapeAutocompletionForAnnotation(value: string) {
+	return quoteSearchTerm(value.replace(/[|*?]/g, '\\$&'));
 }
 
 type SplitString = {
