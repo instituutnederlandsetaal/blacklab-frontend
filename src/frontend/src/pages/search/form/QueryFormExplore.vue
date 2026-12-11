@@ -121,14 +121,13 @@
 							type="text"
 							class="form-control"
 
-							useQuoteAsWordBoundary
-
 							:placeholder="token.annotation.displayName"
 							:dir="token.annotation.isMainAnnotation ? mainTokenTextDirection : undefined"
 							:disabled="index >= ngramSize"
 
 							:autocomplete="token.annotation.uiType === 'combobox'"
 							:url="autocompleteUrl(token.annotation)"
+							:format-suggestion="escapeNgramSuggestion"
 
 							:value="token.value"
 							@change="updateTokenValue(index, $event)"
@@ -257,6 +256,9 @@ export default Vue.extend({
 		mainTokenTextDirection: CorpusStore.get.textDirection,
 	},
 	methods: {
+		escapeNgramSuggestion(value: string) {
+			return value.replace(/[|*?]/g, '\\$&');
+		},
 		updateTokenAnnotation(index: number, id: string) {
 			ExploreStore.actions.ngram.token({
 				index,

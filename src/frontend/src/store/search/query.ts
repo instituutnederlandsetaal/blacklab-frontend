@@ -95,8 +95,10 @@ const get = {
 						.map(token => {
 							const tokenType = annots[token.id].uiType;
 							const correctedType = getCorrectUiType(uiTypeSupport.explore.ngram, tokenType);
-
-							return token.value ? `[${token.id}="${escapeRegex(token.value, correctedType !== 'select').replace(/"/g, '\\"')}"]` : '[]';
+							if (!token.value) { return '[]'; }
+							let value = escapeRegex(token.value, correctedType !== 'select');
+							if (correctedType === 'select') { value = value.replace(/\|/g, '\\|'); }
+							return `[${token.id}="${value.replace(/"/g, '\\"')}"]`;
 						})
 						.join('');
 				}

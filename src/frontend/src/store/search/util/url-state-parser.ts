@@ -287,11 +287,12 @@ export default class UrlStateParser extends BaseUrlStateParser<HistoryModule.His
 			tokens: cql.tokens.map(t => {
 				const valueAnnotationId = t.expression ? (t.expression as Attribute).name : defaultNgramTokenAnnotation;
 				const type = QueryModule.getCorrectUiType(QueryModule.uiTypeSupport.explore.ngram, allAnnotations[valueAnnotationId].uiType);
+				const value = t.expression ? decodeAnnotationValue((t.expression as Attribute).value, type).value : '';
 
 				return {
 					// when expression is undefined, the token was just '[]' in the query, so set it to defaults.
 					id: valueAnnotationId,
-					value: t.expression ? decodeAnnotationValue((t.expression as Attribute).value, type).value : '',
+					value: type === 'select' ? value.replace(/\\\|/g, '|') : value,
 				};
 			}),
 		};
