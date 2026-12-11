@@ -386,15 +386,15 @@ export default Vue.extend({
 			maxShownPage: number
 		} {
 			const r: BLTypes.BLSearchResult|null = this.paginationResults || this.results;
-			if (r == null) {
+			if (r == null || this.results == null) {
 				return {
 					shownPage: 0,
 					maxShownPage: 0,
 				};
 			}
 
-			const pageSize = this.results!.summary.requestedWindowSize;
-			const shownPage = Math.floor(this.results!.summary.windowFirstResult / pageSize);
+			const pageSize = this.results.summary.requestedWindowSize;
+			const shownPage = Math.floor(this.results.summary.windowFirstResult / pageSize);
 			const totalResults =
 				BLTypes.isGroups(r) ? r.summary.numberOfGroups :
 				BLTypes.isHitResults(r) ? r.summary.numberOfHitsRetrieved :
