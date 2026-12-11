@@ -12,7 +12,7 @@ export function escapeRegex(value: string, wildcardSupport: boolean) {
 			i++;
 		} else if (c === '*' || c === '?') {
 			result += wildcardSupport ? (c === '*' ? '.*' : '.') : '\\' + c;
-		} else if (/[\\^$#@\-.(){}[\]+]/.test(c)) {
+		} else if (/[\\^$#@&~<>\-.(){}[\]+]/.test(c)) {
 			result += '\\' + c;
 		} else {
 			result += c;
@@ -26,7 +26,7 @@ export function unescapeRegex(value: string, wildcardSupport: boolean) {
 	for (let i = 0; i < value.length; i++) {
 		const c = value[i], next = value[i + 1];
 		if (c === '\\' && next) {
-			result += (wildcardSupport && (next === '*' || next === '?' || next === '|')) || !/[\\^$#@\-.(){}[\]+*?]/.test(next) ? '\\' + next : next;
+			result += (wildcardSupport && (next === '*' || next === '?' || next === '|')) || !/[\\^$#@&~<>\-.(){}[\]+*?]/.test(next) ? '\\' + next : next;
 			i++;
 		} else if (wildcardSupport && c === '.' && next === '*') {
 			result += '*';
