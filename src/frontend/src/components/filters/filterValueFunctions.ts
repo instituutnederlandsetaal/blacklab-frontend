@@ -1,4 +1,4 @@
-import { MapOf, unescapeLucene, escapeLucene, splitIntoTerms, mapReduce } from '@/utils';
+import { MapOf, unescapeLucene, escapeLucene, escapeAutocompletionForFilter, splitIntoTerms, mapReduce } from '@/utils';
 import { FilterValue, Option } from '@/types/apptypes';
 import { ASTNode, ASTRange } from 'lucene-query-parser';
 // @ts-ignore (framework limitation) typechecking does not work for imports from .vue files
@@ -203,7 +203,10 @@ export const DateUtils = {
 export const valueFunctions: MapOf<FilterValueFunctions<any, any>> = {
 	'filter-autocomplete': cast<FilterValueFunctions<never, string>>({
 		decodeInitialState(id, filterMetadata, filterValues) {
-			return (filterValues[id]?.values || []).map(unescapeLucene).map(val => val.match(/\s+/) ? `"${val}"` : val).join(' ') || null;
+			return (filterValues[id]?.values || []).map(term => {
+				const value = unescapeLucene(term);
+				return term.startsWith('"') || /\s/.test(value) ? escapeAutocompletionForFilter(value) : value;
+			}).join(' ') || null;
 		},
 		luceneQuery(id, filterMetadata, value) {
 			if (!value || !value.trim()) { return null; }

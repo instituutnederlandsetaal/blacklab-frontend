@@ -12,7 +12,7 @@
 </template>
 
 <script lang="ts">
-import Vue from 'vue';
+import Vue, { PropType } from 'vue';
 
 import $ from 'jquery';
 import 'jquery-ui';
@@ -56,6 +56,7 @@ export default Vue.extend({
 			default: true,
 			type: Boolean
 		},
+		formatSuggestion: Function as PropType<(value: string) => string>,
 		useQuoteAsWordBoundary: Boolean
 	},
 	computed: {
@@ -154,7 +155,8 @@ export default Vue.extend({
 			return { start, end, value: value.substring(start, end) };
 		},
 		_autocompleteSelected(v: string) {
-			if (this.useQuoteAsWordBoundary && v.match(/\s/)) v = `"${v}"`;
+			if (this.formatSuggestion) v = this.formatSuggestion(v);
+			else if (this.useQuoteAsWordBoundary && v.match(/\s/)) v = `"${v}"`;
 
 			const input = this.$el as HTMLInputElement;
 			const value = input.value;

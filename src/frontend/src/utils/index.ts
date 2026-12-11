@@ -38,15 +38,15 @@ export function unescapeRegex(original: string, wildcardSupport: boolean) {
  */
 export function escapeLucene(original: string, preserveWildcards: boolean) {
 	if (!preserveWildcards || original.match(/\s+/)) {
-		return `"${original.replace(/(")/g, '\\$1')}"`;
+		return `"${original.replace(/([\\"])/g, '\\$1')}"`;
 	}
 	return original.replace(/(\+|-|&&|\|\||!|\(|\)|{|}|\[|]|\^|"|~|:|\\|\/)/g, '\\$1');
 }
 
 /** Unescapes every lucene special character including double quotes, except wildcards */
 export function unescapeLucene(original: string) {
-	if (original.startsWith('"') && original.endsWith('"') && !original.endsWith('\\"')) {
-		return original.substr(1, original.length - 2).replace(/\\(")/g, '$1');
+	if (original.startsWith('"') && original.endsWith('"')) {
+		return original.slice(1, -1).replace(/\\([\\"])/g, '$1');
 	}
 
 	return original.replace(/\\(\+|-|&&|\|\||!|\(|\)|{|}|\[|]|\^|"|~|:|\\|\/|\*|\?)/g, '$1');
@@ -154,6 +154,11 @@ export const getAnnotationPatternString = (annotation: AppTypes.AnnotationValue)
 	}
 };
 
+/** Quote a literal suggestion for a metadata filter. */
+export function escapeAutocompletionForFilter(value: string) {
+	return '"' + value.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1') + '"';
+}
+
 type SplitString = {
 	start: number;
 	end: number;
@@ -168,7 +173,7 @@ type SplitString = {
  * Double quotes and whitespace that has been used as separator is stripped from the value field of the returned structs.
  * Stripped quotes (not whitespace!) are however still reflected in the start and end properties. (meaning for a string that isQuoted, (end-start) === (value.length + 2))
  * This is because this function is also used to split out (and replace) the currently selected word/sequence of words for autocompleted annotations.
- * Note: quote escaping is not taken into consideration. Backslashes are treated as any other character
+ * Backslashes escape quotes; pairs of backslashes before a quote represent literal backslashes.
  * Examples:
  * "split word" behind another few --> ["split word", "behind", "another", "few"]
  * "wild* in split words" and such --> ["wild.* in split words", "and", "such"]
@@ -184,6 +189,11 @@ export const splitIntoTerms = (value: string, useQuoteDelimiters: boolean): Spli
 		switch (c) {
 			case '"':
 				if (useQuoteDelimiters) {
+					const slashes = seg.match(/\\+$/)?.[0].length ?? 0;
+					if (slashes) {
+						seg = seg.slice(0, -Math.ceil(slashes / 2));
+						if (slashes % 2) { seg += c; break; }
+					}
 					// start or end of section (possibly both?)
 					if (seg) {
 						segs.push({start, end: i+1, value: seg, isQuoted: inQuotes})

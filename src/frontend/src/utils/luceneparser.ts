@@ -112,7 +112,8 @@ export default (luceneQuery?: string): FilterValue[] => {
 			return;
 		} // else have context and field is implicit, just add the term value to the list
 
-		context.values.push(val.term);
+		// Preserve phrase delimiters so restored literal wildcards stay literal.
+		context.values.push('proximity' in val ? '"' + val.term + '"' : val.term);
 		if (createdContext) {
 			parsedValues.push(context);
 			context = null;
