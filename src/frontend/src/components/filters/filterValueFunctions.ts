@@ -200,13 +200,17 @@ export const DateUtils = {
 }
 
 
+function decodeTextFilter(id: string, filterValues: MapOf<FilterValue|undefined>) {
+	return (filterValues[id]?.values || []).map(term => {
+		const value = unescapeLucene(term);
+		return term.startsWith('"') || /\s/.test(value) ? escapeAutocompletionForFilter(value) : value;
+	}).join(' ') || null;
+}
+
 export const valueFunctions: MapOf<FilterValueFunctions<any, any>> = {
 	'filter-autocomplete': cast<FilterValueFunctions<never, string>>({
 		decodeInitialState(id, filterMetadata, filterValues) {
-			return (filterValues[id]?.values || []).map(term => {
-				const value = unescapeLucene(term);
-				return term.startsWith('"') || /\s/.test(value) ? escapeAutocompletionForFilter(value) : value;
-			}).join(' ') || null;
+			return decodeTextFilter(id, filterValues);
 		},
 		luceneQuery(id, filterMetadata, value) {
 			if (!value || !value.trim()) { return null; }
@@ -345,7 +349,7 @@ export const valueFunctions: MapOf<FilterValueFunctions<any, any>> = {
 	}),
 	'filter-text': cast<FilterValueFunctions<never, string>>({
 		decodeInitialState(id, filterMetadata, filterValues) {
-			return (filterValues[id]?.values || []).map(unescapeLucene).map(val => val.match(/\s+/) ? `"${val}"` : val).join(' ') || null;
+			return decodeTextFilter(id, filterValues);
 		},
 		luceneQuery(id, filterMetadata, value) {
 			if (!value || !value.trim()) { return null; }
