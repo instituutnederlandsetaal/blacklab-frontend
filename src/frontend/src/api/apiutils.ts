@@ -32,9 +32,13 @@ export async function handleError<T>(error: AxiosError): Promise<never> {
 
 	const response = error.response;
 	if (!response) {
+		const {baseURL, url = ''} = error.config;
+		const requestUrl = baseURL && url && !/^(?:[a-z][a-z\d+.-]*:)?\/\//i.test(url)
+			? `${baseURL.replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`
+			: url || baseURL;
 		return Promise.reject(new ApiError(
 			error.message,
-			'Could not connect to server at ' + error.config.url,
+			'Could not connect to server at ' + requestUrl,
 			'Server Offline'
 		));
 	}
