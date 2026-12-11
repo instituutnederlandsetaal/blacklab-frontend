@@ -632,7 +632,14 @@ public class MainServlet extends HttpServlet {
         // need to use corpus name in the cache map
         // because corpora can define their own xsl files in their own data directory
         String key = corpus + "_" + corpusDataFormat.orElse("missing-format") + "_" + name;
-        return this.useCache() ? articleTransformers.computeIfAbsent(key, gen) : gen.apply(key);
+        if (!this.useCache()) return gen.apply(key);
+        synchronized (articleTransformers) {
+            Pair<Optional<XslTransformer>, Optional<Exception>> cached = articleTransformers.get(key);
+            if (cached != null) return cached;
+            Pair<Optional<XslTransformer>, Optional<Exception>> result = gen.apply(key);
+            if (result.getLeft().isPresent()) articleTransformers.put(key, result);
+            return result;
+        }
     }
 
     public InputStream getHelpPage(Optional<String> corpus) {
