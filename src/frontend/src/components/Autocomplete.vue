@@ -77,6 +77,7 @@ export default Vue.extend({
 					'ui-autocomplete': 'dropdown-menu'
 				},
 				source(params: any, render: (v: string[]) => void) {
+					if (!self.url) { render([]); return; }
 					const {value} = self._getWordAroundCursor(false);
 					if (!value.length) {
 						return;
