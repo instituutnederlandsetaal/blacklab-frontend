@@ -17,16 +17,13 @@ export function escapeRegex(original: string, wildcardSupport: boolean) {
 }
 
 export function unescapeRegex(original: string, wildcardSupport: boolean) {
-	original = original.replace(/\\([\^$#@\-\\(){}[\]+])/g, '$1'); // remove most slashes
-
 	if (wildcardSupport) {
 		return original
-		.replace(/\\\./g, '_ESC_PERIOD_') // escape \.
-		.replace(/\.\*/g, '*') // restore *
-		.replace(/\./g, '?') // restore ?
-		.replace(/_ESC_PERIOD_/g, '.'); // unescape \. to .
+		.replace(/\\.|(\.\*)|(\.)/g, (match, many, one) =>
+			many ? '*' : one ? '?' : /[\^$#@\-\\.(){}[\]+]/.test(match[1]) ? match[1] : match);
 	} else {
 		return original
+		.replace(/\\([\^$#@\-\\(){}[\]+])/g, '$1')
 		.replace(/\\([\.\?\*])/g, '$1'); // restore . ? *
 	}
 }
