@@ -133,6 +133,8 @@ public class MainServlet extends HttpServlet {
     public static final String PROP_BLS_CLIENTSIDE          = "blsUrlExternal";
     /** Url to reach blacklab-server from the browser */
     public static final String PROP_BLS_SERVERSIDE          = "blsUrl";
+    /** Public frontend base URL as seen by the browser. */
+    public static final String PROP_CF_CLIENTSIDE           = "cfUrlExternal";
     /** Where static content, custom xslt and other per-corpus data is stored */
     public static final String PROP_DATA_PATH               = "corporaInterfaceDataDir";
     /** Name of the default fallback directory/corpus in the PROP_DATA_PATH */
@@ -164,7 +166,7 @@ public class MainServlet extends HttpServlet {
         p.setProperty(PROP_BLS_SERVERSIDE,          "http://localhost:8080/blacklab-server/");
         p.setProperty(PROP_DATA_PATH,               "/etc/blacklab/projectconfigs");
         p.setProperty(PROP_DATA_DEFAULT,            "default");
-        p.setProperty(PROP_JSPATH,                  contextPath+"/js");
+        p.setProperty(PROP_CF_CLIENTSIDE,           contextPath);
         p.setProperty(PROP_CACHE, 					"false");
         p.setProperty(PROP_DEBUG_CHECKBOX_VISIBLE,  "false");
         // not all properties may need defaults
@@ -208,6 +210,8 @@ public class MainServlet extends HttpServlet {
             }
 
             GlobalConfig.applyEnvironment(adminProps);
+            if (!adminProps.containsKey(PROP_JSPATH))
+                adminProps.setProperty(PROP_JSPATH, getClientFrontendUrl() + "/js");
 
             Enumeration<?> propKeys = adminProps.propertyNames();
             while (propKeys.hasMoreElements()) {
@@ -344,7 +348,7 @@ public class MainServlet extends HttpServlet {
         Function<String, WebsiteConfig> gen = __ ->
             getProjectFile(corpus, "search.xml")
             .map(configFile -> {
-                try { return new WebsiteConfig(configFile, Optional.ofNullable(getCorpusConfig(corpus).getLeft()), contextPath); }
+                try { return new WebsiteConfig(configFile, Optional.ofNullable(getCorpusConfig(corpus).getLeft()), getClientFrontendUrl()); }
                 catch (ConfigurationException e) { throw new RuntimeException("Could not read search.xml " + configFile, e); }
             })
             .orElseThrow(() -> new IllegalStateException("No search.xml, and no default in jar either"));
@@ -473,7 +477,7 @@ public class MainServlet extends HttpServlet {
         if (brClass.equals(ErrorResponse.class) && page != null && corpus == null) {
             logger.debug("Unknown raw page {} requested - might be a corpus, redirecting", page);
             response.setStatus(HttpServletResponse.SC_MOVED_PERMANENTLY);
-            response.setHeader("location", this.getServletContext().getContextPath() + "/" + page + "/search/");
+            response.setHeader("location", getClientFrontendUrl() + "/" + page + "/search/");
             return;
         }
 
@@ -708,6 +712,10 @@ public class MainServlet extends HttpServlet {
             url += "/";
         }
         return url;
+    }
+
+    public String getClientFrontendUrl() {
+        return StringUtils.stripEnd(adminProps.getProperty(PROP_CF_CLIENTSIDE), "/");
     }
 
     public Optional<String> getBannerMessage() {

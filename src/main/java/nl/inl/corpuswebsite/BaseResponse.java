@@ -8,6 +8,7 @@ package nl.inl.corpuswebsite;
 
 import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.net.URI;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -113,16 +114,17 @@ public abstract class BaseResponse {
         context.put("jspath", servlet.getAdminProps().getProperty(MainServlet.PROP_JSPATH));
         cfg.getAnalyticsKey().ifPresent(key -> context.put("googleAnalyticsKey", key));
 
+        String clientFrontendUrl = servlet.getClientFrontendUrl();
         if (servlet.getBannerMessage().isPresent() && !this.isCookieSet("banner-hidden", Integer.toString(servlet.getBannerMessage().get().hashCode()))) {
             context.put("bannerMessage", servlet.getBannerMessage().get());
             context.put("bannerMessageCookie",
                         "banner-hidden="+servlet.getBannerMessage().get().hashCode()+
                         "; Max-Age="+24*7*3600+
-                        "; Path="+servlet.getServletContext().getContextPath()+"/");
+                        "; Path="+URI.create(clientFrontendUrl).getRawPath()+"/");
         }
 
         // Clientside js variables (some might be used in vm directly)
-        context.put("pathToTop", servlet.getServletContext().getContextPath());
+        context.put("pathToTop", clientFrontendUrl);
         context.put("blsUrl", servlet.getExternalWebserviceUrl());
         context.put("page", this.name);
 

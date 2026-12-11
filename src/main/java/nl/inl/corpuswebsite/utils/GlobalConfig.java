@@ -9,6 +9,7 @@ public class GlobalConfig {
         BANNER_MESSAGE("bannerMessage"),
         BLS_URL_ON_SERVER("blsUrl"),
         BLS_URL_ON_CLIENT("blsUrlExternal"),
+        CF_URL_ON_CLIENT("cfUrlExternal"),
         CORPUS_CONFIG_DIR("corporaInterfaceDataDir"),
         DEFAULT_CORPUS_CONFIG("corporaInterfaceDefault"),
         JSPATH("jspath"),

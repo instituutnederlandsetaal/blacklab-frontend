@@ -118,6 +118,10 @@ blsUrl=http://localhost:8080/blacklab-server/
 # The url under which the front-end can reach blacklab-server.
 blsUrlExternal=/blacklab-server/
 
+# Public frontend URL when a proxy rewrites the servlet context path.
+# If omitted, the frontend uses its servlet context path.
+# cfUrlExternal=/public/corpus-frontend/
+
 # Optional directory where you can place files to further configure and customize
 #  the interface on a per-corpus basis.
 # Files should be placed in a directory with the name of your corpus, e.g. files
@@ -135,7 +139,8 @@ corporaInterfaceDefault=default
 # Path to frontend javascript files (can be configured to aid development, e.g.
 #  loading from an external server so the java web server does not need
 #  to constantly reload, and hot-reloading/refreshing of javascript can be used).
-jspath=/corpus-frontend/js
+# Defaults to the public frontend URL plus /js.
+# jspath=/corpus-frontend/js
 
 # An optional banner message that shows above the navbar.
 #  It can be hidden by the user by clicking an embedded button, and stores a cookie to keep it hidden for a week.
@@ -208,6 +213,7 @@ are set:
 | `bannerMessage` | `BF_BANNER_MESSAGE` |
 | `blsUrl` | `BF_BLS_URL_ON_SERVER` |
 | `blsUrlExternal` | `BF_BLS_URL_ON_CLIENT` |
+| `cfUrlExternal` | `BF_CF_URL_ON_CLIENT` |
 | `corporaInterfaceDataDir` | `BF_CORPUS_CONFIG_DIR` |
 | `corporaInterfaceDefault` | `BF_DEFAULT_CORPUS_CONFIG` |
 | `jspath` | `BF_JSPATH` |

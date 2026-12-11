@@ -167,7 +167,7 @@ public class ArticleResponse extends BaseResponse {
 
     protected Optional<XslTransformer> addParametersToStylesheet(Optional<XslTransformer> transformer) {
         transformer.ifPresent(t -> {
-            t.addParameter("contextRoot", servlet.getServletContext().getContextPath());
+            t.addParameter("contextRoot", servlet.getClientFrontendUrl());
             servlet.getWebsiteConfig(corpus).getXsltParameters().forEach(t::addParameter);
         });
         return transformer;
