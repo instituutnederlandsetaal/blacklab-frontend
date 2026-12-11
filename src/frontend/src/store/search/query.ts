@@ -110,7 +110,7 @@ const get = {
 				case 'simple': {
 					const pattern = (state as ModuleRootStateSearch<'simple'>).formState;
 
-					return getPatternString([pattern], null);
+					return pattern.value.trim() ? getPatternString([pattern], null) : undefined;
 				}
 				case 'extended': {
 					const pattern = (state as ModuleRootStateSearch<'extended'>).formState;
