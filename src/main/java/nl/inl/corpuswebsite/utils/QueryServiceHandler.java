@@ -55,13 +55,17 @@ public class QueryServiceHandler {
      * @throws QueryException on error http code
      */
     public String makeRequest(Map<String, String[]> params) throws IOException, QueryException {
+        return makeRequest(params, true);
+    }
+
+    public String makeRequest(Map<String, String[]> params, boolean allowUnauthorized) throws IOException, QueryException {
         String requestUrl = makeQueryString(params);
 
         logger.debug("Request: {}", requestUrl);
-        return fetchXml(requestUrl);
+        return fetchXml(requestUrl, allowUnauthorized);
     }
 
-    private static String fetchXml(String url) throws IOException, QueryException {
+    private static String fetchXml(String url, boolean allowUnauthorized) throws IOException, QueryException {
     	try {
             URL urlObj = new URL(url);
             HttpURLConnection connection = (HttpURLConnection) urlObj.openConnection();
@@ -77,14 +81,14 @@ public class QueryServiceHandler {
                 if (code >= 300 && code < 400) {
                 	String newUrl = connection.getHeaderField("location");
                 	if (newUrl != null && !newUrl.isEmpty()) {
-                		return fetchXml(newUrl);
+                    return fetchXml(newUrl, allowUnauthorized);
                 	}
                 }
                 	
 
                 // Not an HTTP success (2xx) code or 401 Unauthorized?
                 // (we use the 401 to test if we are allowed to view the document contents)
-                if ((code < 200 || code > 299) && code != 401) {
+                if ((code < 200 || code > 299) && !(allowUnauthorized && code == 401)) {
                     String reason = connection.getResponseMessage();
                     throw new QueryException(code, reason);
                 }

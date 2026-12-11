@@ -352,7 +352,10 @@ public class MainServlet extends HttpServlet {
      */
     public Pair<CorpusConfig, Exception> getCorpusConfig(Optional<String> corpus) {
         synchronized (corpusConfigs) {
-            return corpus.map(c -> corpusConfigs.computeIfAbsent(c, __ -> {
+            return corpus.map(c -> {
+                Pair<CorpusConfig, Exception> cached = corpusConfigs.get(c);
+                if (cached != null) return cached;
+                Pair<CorpusConfig, Exception> result;
                 // Contact blacklab-server for the config xml file
                 QueryServiceHandler handler = new QueryServiceHandler(getWebserviceUrl(c));
 
@@ -361,19 +364,24 @@ public class MainServlet extends HttpServlet {
                     getCorpusOwner(corpus).ifPresent(owner -> params.put("userid", new String[] {owner}));
 
                     params.put("outputformat", new String[] {"xml"});
-                    String xmlConfig = handler.makeRequest(params); // get initial index data
+                    String xmlConfig = handler.makeRequest(params, false); // get initial index data
                     String listValuesFor = CorpusConfig.getAnnotationsWithRequiredValues(xmlConfig); // extract annotations that we need all values for
 
                     params.put("outputformat", new String[] { "json" });
                     params.put("listvalues", new String[] { listValuesFor });
-                    String jsonResult = handler.makeRequest(params); // again get index data, this time with those values included, in json format (used by the frontend code)
+                    String jsonResult = handler.makeRequest(params, false); // again get index data, this time with those values included, in json format (used by the frontend code)
 
                     // and store the config
-                    return Pair.of(new CorpusConfig(c, xmlConfig, jsonResult), null);
+                    result = Pair.of(new CorpusConfig(c, xmlConfig, jsonResult), null);
                 } catch (QueryException | IOException | SAXException | ParserConfigurationException e) {
-                    return Pair.of(null, e);
+                    result = Pair.of(null, e);
                 }
-            })).orElse(Pair.of(null, null));
+                Exception error = result.getRight();
+                if (!(error instanceof QueryException) || ((QueryException) error).getHttpStatusCode() != 401) {
+                    corpusConfigs.put(c, result);
+                }
+                return result;
+            }).orElse(Pair.of(null, null));
         }
     }
 
