@@ -4,7 +4,7 @@ import * as BLTypes from '@/types/blacklabtypes';
 import * as AppTypes from '@/types/apptypes';
 
 export function escapeRegex(original: string, wildcardSupport: boolean) {
-	original = original.replace(/([\^$\-\\.(){}[\]+])/g, '\\$1'); // add slashes for regex characters
+	original = original.replace(/([\^$#@\-\\.(){}[\]+])/g, '\\$1'); // add slashes for regex characters
 
 	if (wildcardSupport) {
 		return original
@@ -17,7 +17,7 @@ export function escapeRegex(original: string, wildcardSupport: boolean) {
 }
 
 export function unescapeRegex(original: string, wildcardSupport: boolean) {
-	original = original.replace(/\\([\^$\-\\(){}[\]+])/g, '$1'); // remove most slashes
+	original = original.replace(/\\([\^$#@\-\\(){}[\]+])/g, '$1'); // remove most slashes
 
 	if (wildcardSupport) {
 		return original
