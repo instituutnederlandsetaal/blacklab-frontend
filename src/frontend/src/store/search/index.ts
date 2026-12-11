@@ -223,6 +223,7 @@ const actions = {
 			throw new Error('Attempting to submit split batches in wrong view');
 		}
 
+		InterfaceModule.actions.viewedResults('hits');
 		const sharedBatchState: Pick<HistoryModule.HistoryEntry, Exclude<keyof HistoryModule.HistoryEntry, 'patterns'>> = {
 			docs: DocResultsModule.defaults,
 			explore: ExploreModule.defaults,
