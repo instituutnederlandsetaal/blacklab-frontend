@@ -32,7 +32,7 @@ $.widget('custom.autocomplete', $.ui.autocomplete, {
 	_renderItem(ul: HTMLUListElement, item: {value: string, label: string}) {
 		$('<li></li>')
 			.attr('value', item.value)
-			.html('<a>' + item.label + '</a>')
+			.append($('<a>').text(item.label))
 			.data('ui-autocomplete-item', item)
 			.appendTo(ul);
 	},
