@@ -292,7 +292,7 @@ export default class UrlStateParser extends BaseUrlStateParser<HistoryModule.His
 				return {
 					// when expression is undefined, the token was just '[]' in the query, so set it to defaults.
 					id: valueAnnotationId,
-					value: type === 'select' ? value.replace(/\\\|/g, '|') : value,
+					value,
 				};
 			}),
 		};

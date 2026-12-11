@@ -124,7 +124,7 @@ export const decodeAnnotationValue = (value: string|string[], type: Required<App
 			value = Array.isArray(value) ? value[0] : value;
 			const caseSensitive = isCase(value);
 			value = caseSensitive ? stripCase(value) : value;
-			value = unescapeRegex(value, false).replace(/\\"/g, '"');
+			value = unescapeRegex(value, false).replace(/\\(["|])/g, '$1');
 			return {
 				case: caseSensitive,
 				value
@@ -147,7 +147,7 @@ export const getAnnotationPatternString = (annotation: AppTypes.AnnotationValue)
 			// already valid cql, no escaping or wildcard substitution.
 			return [value];
 		case 'select':
-			return [`${id}="${escapeRegex(value.trim(), false).replace(/"/g, '\\"')}"`];
+			return [`${id}="${escapeRegex(value.trim(), false).replace(/["|]/g, '\\$&')}"`];
 		case 'text':
 		case 'lexicon':
 		case 'combobox': {
