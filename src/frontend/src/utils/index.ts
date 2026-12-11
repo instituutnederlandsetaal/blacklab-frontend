@@ -220,7 +220,7 @@ export const splitIntoTerms = (value: string, useQuoteDelimiters: boolean): Spli
 		++i;
 	}
 	if (seg) {
-		segs.push({start, end: i+1, value: seg, isQuoted: inQuotes});
+		segs.push({start, end: i, value: seg, isQuoted: inQuotes});
 		seg = '';
 	}
 	return segs;

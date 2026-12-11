@@ -80,7 +80,7 @@ export default Vue.extend({
 					if (!self.url) { render([]); return; }
 					const {value} = self._getWordAroundCursor(false);
 					if (!value.length) {
-						return;
+						render([]); return;
 					} else if (value === lastSearchValue) {
 						if (lastSearchResults) {
 							render(lastSearchResults);
@@ -136,10 +136,9 @@ export default Vue.extend({
 			if (start > end) { const tmp = start; start = end; end = tmp; }
 
 			if (start === end) { // just a caret; no selection, find whitespace boundaries around cursor
-				// start - 1 because splitIntoTerms takes quotes into consideration by default, but we do not.
-				const term =  splitIntoTerms(value, this.useQuoteAsWordBoundary).find(t => t.end >= (start -1))
+				const term = splitIntoTerms(value, this.useQuoteAsWordBoundary).find(t => t.start <= start && start <= t.end);
 				if (!term) {
-					return nothingFound;
+					return { value: '', start, end };
 				}
 				if (lookForward) {
 					return term;
@@ -163,8 +162,7 @@ export default Vue.extend({
 			const {start, end}: {start: number; end: number;} = this._getWordAroundCursor(true);
 
 			input.value = value.substring(0, start) + v + value.substring(end);
-			input.selectionStart = start+v.length+1;
-			input.selectionEnd = start+v.length+1;
+			input.selectionStart = input.selectionEnd = start + v.length;
 
 			let event: Event;
 			if(typeof(Event) === 'function') {
