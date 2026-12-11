@@ -196,6 +196,27 @@ If the user does not own a corpus with this name yet, it's automatically created
 After indexing is complete, the user is redirected to the search page.
 
 
+Global properties can also be set with environment variables. These override the
+properties file, whether or not a file is present. Prefix the property name
+with `BF_`, either as written (`BF_blsUrl`), uppercase (`BF_BLSURL`), or
+uppercase with underscores at camel-case boundaries (`BF_BLS_URL`). The v4
+internal names are also supported, with highest precedence when multiple names
+are set:
+
+| Property | Internal environment variable |
+| --- | --- |
+| `bannerMessage` | `BF_BANNER_MESSAGE` |
+| `blsUrl` | `BF_BLS_URL_ON_SERVER` |
+| `blsUrlExternal` | `BF_BLS_URL_ON_CLIENT` |
+| `corporaInterfaceDataDir` | `BF_CORPUS_CONFIG_DIR` |
+| `corporaInterfaceDefault` | `BF_DEFAULT_CORPUS_CONFIG` |
+| `jspath` | `BF_JSPATH` |
+| `cache` | `BF_CACHE` |
+| `debugInfo` | `BF_SHOW_DEBUG_CHECKBOX_ON_CLIENT` |
+
+When more than one name is set for a property, the internal name wins, followed
+by the exact property name, uppercase name, and underscore-separated name.
+
 ## Frontend configuration
 
 **Per corpus configuration is not supported for user corpora.**

@@ -66,6 +66,7 @@ import nl.inl.corpuswebsite.response.HelpResponse;
 import nl.inl.corpuswebsite.response.RemoteIndexResponse;
 import nl.inl.corpuswebsite.response.SearchResponse;
 import nl.inl.corpuswebsite.utils.CorpusConfig;
+import nl.inl.corpuswebsite.utils.GlobalConfig;
 import nl.inl.corpuswebsite.utils.QueryServiceHandler;
 import nl.inl.corpuswebsite.utils.QueryServiceHandler.QueryException;
 import nl.inl.corpuswebsite.utils.WebsiteConfig;
@@ -197,6 +198,8 @@ public class MainServlet extends HttpServlet {
                     adminProps.load(in);
                 }
             }
+
+            GlobalConfig.applyEnvironment(adminProps);
 
             Enumeration<?> propKeys = adminProps.propertyNames();
             while (propKeys.hasMoreElements()) {
