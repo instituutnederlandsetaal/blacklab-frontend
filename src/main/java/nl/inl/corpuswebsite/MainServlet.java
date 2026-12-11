@@ -376,8 +376,7 @@ public class MainServlet extends HttpServlet {
                 } catch (QueryException | IOException | SAXException | ParserConfigurationException e) {
                     result = Pair.of(null, e);
                 }
-                Exception error = result.getRight();
-                if (!(error instanceof QueryException) || ((QueryException) error).getHttpStatusCode() != 401) {
+                if (result.getRight() == null) {
                     corpusConfigs.put(c, result);
                 }
                 return result;
