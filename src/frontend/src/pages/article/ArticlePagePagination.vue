@@ -74,7 +74,7 @@ export default Vue.extend({
 			const firstVisibleHitIndex = this.hits!.findIndex(([start, end]) => start >= this.currentPageInfo.wordstart);
 			return firstVisibleHitIndex >= 0 ? firstVisibleHitIndex : this.hits!.length - 1;
 		},
-		currentHitIndex(): number|undefined { return this.currentHitInPage ? (this.firstVisibleHitIndex + this.currentHitInPage) : undefined; },
+		currentHitIndex(): number|undefined { return this.currentHitInPage != null ? (this.firstVisibleHitIndex + this.currentHitInPage) : undefined; },
 
 		paginationInfo(): undefined|{
 			page: number,
@@ -165,19 +165,20 @@ export default Vue.extend({
 		// There are two ways the url can contain a reference to a specific hit we should outline/scroll to
 		// first: the hash as an index (#10 for the 10th hit on this page for example - this is when someone got sent the page from someone else, or when refreshing the page)
 		// second: the ?findhit parameter, contains the token offset where the hit starts
+		const { query, findhit } = new URI().search(true);
+		const hasFindHit = typeof findhit === 'string' && findhit.trim() !== '';
+		const hashIndex = window.location.hash ? Number(window.location.hash.substring(1)) : -1;
+		const hasValidHash = Number.isInteger(hashIndex) && hashIndex >= 0 && hashIndex < this.hitElements.length;
 
 		// case 1: the nth hit on the page
 
 		// initially, highlight the correct hit, if there is any specified
 		// otherwise just remove the window hash
-		if (!this.hitElements.length) {
+		if (!this.hitElements.length || (!hasValidHash && hasFindHit && query)) {
 			this.currentHitInPage = undefined;
 			window.history.replaceState(undefined, '', window.location.pathname + window.location.search); // setting hash to '' won't remove '#'
 		} else {
-			let hitInPage = Number(window.location.hash ? window.location.hash.substring(1) : '0') || 0;
-			if (hitInPage >= this.hitElements.length || hitInPage < 0) {
-				hitInPage = 0;
-			}
+			const hitInPage = hasValidHash ? hashIndex : 0;
 
 			this.hitElements[hitInPage].classList.add('active');
 			this.hitElements[hitInPage].scrollIntoView({block: 'center', inline: 'center'});
@@ -190,8 +191,6 @@ export default Vue.extend({
 
 
 		// Load all hits in the document (also those outside this page)
-		const { query }: { query: string|undefined } = new URI().search(true);
-
 		if (!query) { // no hits when no query, abort
 			this.hits = [];
 			return;
@@ -210,27 +209,22 @@ export default Vue.extend({
 		} as any).request
 		.then((r: BLHitResults) => r.hits.map(h => [h.start, h.end] as [number, number]))
 		.then(hits => {
-			// if specific hit passed from the previous page, find it in this page
-			let findHit: string|undefined|number = new URI().search(true).findhit as string|undefined;
-			if (findHit != null) {
-				findHit = Number(findHit);
-
-				if (!isNaN(Number(findHit))) {
-					const index = hits.findIndex(hit => hit[0] === findHit);
-					if (index >= 0) {
-						const firstVisibleHitIndex = hits.findIndex(([start, end]) => start >= this.currentPageInfo.wordstart);
-						if (this.currentHitInPage != null) {
-							this.hitElements[this.currentHitInPage].classList.remove('active');
-						}
-						this.currentHitInPage = index - firstVisibleHitIndex;
-						this.hitElements[this.currentHitInPage].classList.add('active');
-						this.hitElements[this.currentHitInPage].scrollIntoView({block: 'center', inline: 'center'});
-					}
-				}
-				window.history.replaceState(undefined, '', new URI().removeSearch('findhit').toString());
-			}
-
 			this.hits = hits;
+			if (!hasFindHit) { return; }
+
+			const currentUrl = new URI().removeSearch('findhit');
+			if (PAGINATION_ENABLED) {
+				currentUrl.setSearch({wordstart: PAGE_START, wordend: PAGE_END});
+			}
+			window.history.replaceState(undefined, '', currentUrl.toString());
+			if (this.currentHitInPage != null) { return; }
+
+			const index = hits.findIndex(([start]) => start === Number(findhit));
+			if (index < 0) { return; }
+			const indexInPage = index - this.firstVisibleHitIndex;
+			if (PAGINATION_ENABLED || this.hitElements[indexInPage]) {
+				this.handleHitNavigation(index);
+			}
 		})
 		.finally(() => { clearTimeout(spinnerTimeout);  this.loadingForAwhile = false; });
 	}
