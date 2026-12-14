@@ -14,7 +14,7 @@ import {
 } from '@/features/form';
 import { type FormOverrides } from '@/features/form/model/types/blacklab-params';
 
-import { TestTextField, createTestBuilder, createTestContext, testTextController, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
+import { TestTextField, createTestBuilder, createTestContext, testTextController, testTextCodec, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
 
 import { filter } from '@/shared/blacklab-query/nodes';
 import { array, object, scalar } from '@/shared/persistence-codec';
@@ -196,7 +196,7 @@ describe('form persistence and restoration', () => {
 			kind: 'throwing-text',
 			persistence: {
 				...testTextController.persistence,
-				codec: testTextController.persistence.codec.refine(() => {
+				codec: testTextCodec.refine(() => {
 					throw new Error('Unsupported historical value.');
 				}),
 			},

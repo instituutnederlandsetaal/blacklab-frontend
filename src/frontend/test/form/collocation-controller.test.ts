@@ -1,142 +1,89 @@
-import { describe, expect, test } from 'vitest';
+// @vitest-environment jsdom
 
-import type { CqlAttributeData, CqlQueryBuilderOptions } from '@/features/cql-query-builder/model';
-import type { CollocationFieldState } from '@/features/form/fields/collocation-field';
-import { collocationController, collocationPatternToCql } from '@/features/form/model/controllers/collocation-controller';
-import { createFormFieldNode } from '@/features/form/model/form-node';
-import type { Emit, FormEmission, SummaryInput } from '@/features/form/model/types/form-output';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
-import { createTestContext, testTextController, TestTextField } from './helpers';
+import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
+import type { CqlAttributeData } from '@/features/cql-query-builder/model';
+import type { CollocationPatternState, CollocateState, FormRuntime } from '@/features/form';
 
-const runtime = createTestContext();
-const queryBuilderOptions = {
-	indexId: 'test-corpus',
-	defaultAnnotationId: 'word',
-	textDirection: 'ltr',
-	allAnnotationsMap: {},
-	annotationOptions: [{ value: 'word', label: 'Word' }],
-	autocomplete: async () => [],
-} as CqlQueryBuilderOptions;
+import { createSearchFormFixture, readSearchFormState, type SearchFormFixture } from './search-form-fixture';
 
-const config = {
-	kind: 'field' as const,
-	id: 'collocations.controls',
-	defaultAnnotation: 'word',
-	annotationOptions: [
-		{ value: 'word', label: () => 'Word' },
-		{ value: 'lemma', label: () => 'Lemma' },
-	],
-	createAnnotationField: ({ id, annotationId }: { id: string; annotationId: string }) => createFormFieldNode(id, testTextController, TestTextField, { annotationId, displayName: annotationId }),
-	queryBuilderOptions,
-	withinOptions: [],
-	defaultWithin: '',
-	parsePattern: async () => null,
-} as Parameters<typeof collocationController.createDefaultState>[0];
+const form = ids.collocationsForm();
+const field = ids.collocationsField;
+let fixture: SearchFormFixture;
+let runtime: FormRuntime;
+let keyword: CollocationPatternState;
+let collocate: CollocateState;
 
-function state(overrides: Partial<CollocationFieldState> = {}): CollocationFieldState {
-	return { ...collocationController.createDefaultState(config, runtime), ...overrides };
-}
+beforeEach(() => {
+	fixture = createSearchFormFixture();
+	runtime = fixture.createRuntime();
+	keyword = runtime.state.state.value[field('keyword')] as CollocationPatternState;
+	collocate = runtime.state.state.value[field('collocate')] as CollocateState;
+});
+afterEach(() => fixture.scope.stop());
 
-function withExpertPatterns(keyword: string, collocate = ''): CollocationFieldState {
-	const value = state();
-	return {
-		...value,
-		keyword: { ...value.keyword, mode: 'expert', expert: keyword },
-		collocate: {
-			enabled: !!collocate,
-			pattern: { ...value.collocate.pattern, mode: 'expert', expert: collocate },
-		},
-	};
-}
-
-function collect(value: CollocationFieldState): FormEmission[] {
-	const emissions: FormEmission[] = [];
-	collocationController.collect(config, runtime, value, ((name, output) => {
-		emissions.push({ name, value: output } as FormEmission);
-	}) as Emit);
-	return emissions;
-}
-
-describe('collocation controller', () => {
-	test('provides structured proximity defaults and the grouped table preset', () => {
-		const value = state();
-		expect(value).toMatchObject({
-			keyword: { mode: 'simple', simple: { annotationId: 'word' }, expert: '' },
-			collocate: { enabled: false, pattern: { mode: 'simple', simple: { annotationId: 'word' }, expert: '' } },
-			before: 5,
-			after: 5,
-			within: '',
-			annotation: 'word',
-			sensitive: false,
-		});
-		expect(collocationController.getResultPreset?.(config, runtime, value)).toBe('table');
-	});
-
-	test('emits expert keyword and collocate patterns with asymmetric context', () => {
-		const value = withExpertPatterns(' [word="ship"] ', ' [lemma="boat"] ');
-		expect(
-			collect({
-				...value,
-				before: 3,
-				after: 4,
-				within: ' s ',
-				annotation: ' lemma ',
-				sensitive: true,
-			}),
-		).toEqual([
-			{ name: 'patt', value: { type: 'cql-raw', cql: '[word="ship"]' } },
-			{ name: 'collpatt', value: { type: 'cql-raw', cql: '[lemma="boat"]' } },
-			{ name: 'colltype', value: 'proximity' },
-			{ name: 'context', value: [3, 4] },
-			{ name: 'within', value: 's' },
-			{ name: 'annotation', value: 'lemma' },
-			{ name: 'sensitive', value: true },
+describe('collocation controllers', () => {
+	test('summarizes the keyword, unrestricted collocates and proximity defaults', () => {
+		keyword.mode = 'expert';
+		keyword.expert = ' [word="ship"] ';
+		const result = runtime.compile(form);
+		expect(result.params).toMatchObject({ patt: '[word="ship"]', annotation: 'word', sensitive: false, context: 5, colltype: 'proximity' });
+		expect(result.summaries).toEqual([
+			{ label: 'collocations.keywordPattern', value: '[word="ship"]', summaryType: ['patt'] },
+			{ label: 'collocations.collocates', value: 'collocations.anyCollocate', summaryType: ['collpatt'] },
+			{ label: 'collocations.context', value: 'L5/R5', summaryType: ['context'] },
+			{ label: 'collocations.annotation', value: 'word', summaryType: ['annotation'] },
 		]);
+		collocate.enabled = true;
+		collocate.pattern.mode = 'expert';
+		collocate.pattern.expert = ' [lemma="boat"] ';
+		expect(runtime.compileSummary(form).summaries).toContainEqual({ label: 'collocations.collocatePattern', value: '[lemma="boat"]', summaryType: ['collpatt'] });
 	});
 
-	test('compiles annotation-aware simple patterns', () => {
-		const value = state();
-		value.keyword.simple.fieldState = { value: 'ship' };
-		expect(collect(value)).toContainEqual({ name: 'patt', value: { type: 'cql-annotation', annotation: 'word', valueType: 'wildcard', value: 'ship' } });
-	});
-
-	test('restores saved drafts in every mode', () => {
-		const value = state();
-		value.keyword.simple.fieldState = { value: 'water' };
-		(value.keyword.advanced.tokens[0].rootAttributeGroup.entries[0] as CqlAttributeData).values = ['ship'];
-		value.keyword.expert = '[word="boat"]';
-		value.collocate.pattern.expert = '[word="sea"]';
-		const codec = collocationController.persistence.codec;
-		const context = { config, runtime };
-		const encoded = codec.encode(value, context)!;
-		const restored = codec.decode(encoded, context);
-		expect(codec.encode(restored, context)).toBe(encoded);
-		expect(restored).toMatchObject({
-			keyword: { simple: value.keyword.simple, expert: value.keyword.expert },
-			collocate: { enabled: false, pattern: { expert: '[word="sea"]' } },
-		});
+	test('restores all pattern modes and the disabled collocate draft independently', () => {
+		keyword.simple.fieldState = { value: 'water', caseSensitive: false };
+		(keyword.advanced.tokens[0].rootAttributeGroup.entries[0] as CqlAttributeData).values = ['ship'];
+		keyword.expert = '[word="boat"]';
+		collocate.pattern.mode = 'expert';
+		collocate.pattern.expert = '[word="sea"]';
+		const { encoded } = runtime.compile(form);
+		const restored = readSearchFormState(runtime, encoded);
+		expect(restored.issues).toEqual([]);
+		runtime.state.replaceState(restored);
+		expect(runtime.compile(form).encoded).toEqual(encoded);
+		expect(runtime.compile(form).params).not.toHaveProperty('collpatt');
+		const state = runtime.state.state.value;
+		(state[field('collocate')] as CollocateState).enabled = true;
 		for (const [mode, expected] of [
 			['simple', '[word="water"]'],
 			['advanced', '[word="ship"]'],
 			['expert', '[word="boat"]'],
 		] as const) {
-			restored.keyword.mode = mode;
-			expect(collocationPatternToCql(config, runtime, restored.keyword, 'keyword')).toBe(expected);
+			(state[field('keyword')] as CollocationPatternState).mode = mode;
+			expect(runtime.compile(form).params).toMatchObject({ patt: expected, collpatt: '[word="sea"]' });
 		}
 	});
 
-	test('restores a submitted keyword with its original grouping annotation and within setting after defaults change', () => {
-		const value = withExpertPatterns('[word="ship"]');
-		const codec = collocationController.persistence.codec;
-		const encoded = codec.encode(value, { config, runtime });
-		const restored = codec.decode(encoded, { config: { ...config, defaultAnnotation: 'lemma', defaultWithin: 's' }, runtime });
-		expect(restored.annotation).toBe('word');
-		expect(restored.within).toBe('');
-		expect(collect(restored)).toEqual(collect(value));
+	test('uses the selected annotation controller for simple drafts and rejects unavailable annotations', () => {
+		keyword.simple = { annotationId: 'pos', fieldState: ['NOU', 'VRB'] };
+		const { params, encoded } = runtime.compile(form);
+		expect(params.patt).toContain('pos=');
+		const restored = readSearchFormState(runtime, { ...encoded, 'f.coll:collocate': 'on=1;p={s={missing}}' });
+		expect(restored.state[field('keyword')]).toMatchObject({ simple: keyword.simple });
+		expect(restored.issues.map(issue => issue.message)).toEqual([expect.stringContaining("Cannot restore collocation annotation 'missing'")]);
 	});
 
-	test('emits a symmetric context as a number', () => {
-		expect(collect(withExpertPatterns('[word="ship"]'))).toContainEqual({ name: 'context', value: 5 });
+	test('isolates malformed drafts and unavailable annotations from valid fields', () => {
+		const restored = readSearchFormState(runtime, { 'f.form': form, 'f.coll:keyword': 'm=invalid', 'f.coll:annotation': 'removed', 'f.coll:context': 'b=0;a=4', 'f.coll:sensitive': '1' });
+		expect(restored.state[field('keyword')]).toMatchObject({ mode: 'simple', expert: '' });
+		expect(restored.state[field('annotation')]).toBe('word');
+		expect(restored.issues.map(issue => issue.message)).toEqual([
+			expect.stringContaining("Cannot decode unmapped value 'invalid'"),
+			expect.stringContaining("Cannot restore collocation grouping annotation 'removed'"),
+		]);
+		runtime.state.replaceState(restored);
+		expect(runtime.compile(form).params).toMatchObject({ context: '0:4', sensitive: true });
 	});
 
 	test.each([
@@ -144,32 +91,13 @@ describe('collocation controller', () => {
 		{ before: 3.5, after: 5 },
 		{ before: Number.MAX_SAFE_INTEGER + 1, after: 5 },
 		{ before: 0, after: 0 },
-	])('emits nothing for invalid proximity context $before:$after', ({ before, after }) => {
-		expect(collect({ ...withExpertPatterns('[word="ship"]'), before, after })).toEqual([]);
-	});
-
-	test('assigns readable summaries to their semantic outputs', () => {
-		const summaries: SummaryInput[] = [];
-		const value = { ...withExpertPatterns('[word="ship"]', '[lemma="boat"]'), annotation: 'lemma' };
-		collocationController.summarize?.(config, runtime, value, summary => summaries.push(summary));
-
-		expect(summaries).toEqual([
-			{ label: 'collocations.keywordPattern', value: '[word="ship"]', summaryType: ['patt'], group: undefined },
-			{ label: 'collocations.collocatePattern', value: '[lemma="boat"]', summaryType: ['collpatt'], group: undefined },
-			{ label: 'collocations.context', value: 'L5/R5', summaryType: ['context'], group: undefined },
-			{ label: 'collocations.annotation', value: 'Lemma', summaryType: ['annotation'], group: undefined },
-		]);
-	});
-
-	test('describes an unrestricted collocate explicitly', () => {
-		const summaries: SummaryInput[] = [];
-		collocationController.summarize?.(config, runtime, withExpertPatterns('[word="ship"]'), summary => summaries.push(summary));
-
-		expect(summaries).toContainEqual({
-			label: 'collocations.collocates',
-			value: 'collocations.anyCollocate',
-			summaryType: ['collpatt'],
-			group: undefined,
-		});
+	])('prevents submission for invalid context $before:$after', window => {
+		keyword.mode = 'expert';
+		keyword.expert = '[word="ship"]';
+		runtime.state.state.value[field('context')] = window;
+		const result = runtime.compile(form);
+		expect(result.params).not.toHaveProperty('patt');
+		expect(result.params).not.toHaveProperty('context');
+		expect(result.issues).toContainEqual({ severity: 'error', message: 'Invalid collocation context window.' });
 	});
 });

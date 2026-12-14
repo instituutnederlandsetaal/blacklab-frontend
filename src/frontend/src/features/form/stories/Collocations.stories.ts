@@ -2,10 +2,11 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { computed, ref } from 'vue';
 
+import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import { createDefaultCqlQueryBuilderData, type CqlAttributeData, type CqlQueryBuilderOptions } from '@/features/cql-query-builder/model';
-import { annotationTextController, collocationController, createCollocationTarget, createFormFieldNode, FormBuilder, FormRuntime, type FormRuntimeContext } from '@/features/form';
-import type { CollocationFieldState } from '@/features/form/fields/collocation-field';
-import type { TokenSequenceCreateField } from '@/features/form/fields/token-sequence-field';
+import { annotationTextController, createCollocationTarget, createFormFieldNode, FormBuilder, FormRuntime, type FormRuntimeContext } from '@/features/form';
+import type { CollocationPatternState } from '@/features/form/fields/collocation-pattern-field';
+import { createCollocationControls } from '@/pages/search/model/form/collocation-controls';
 import type { DisplaySettingsForRendering } from '@/pages/search/results/table/table-layout';
 import { makeColumns, makeRows } from '@/pages/search/results/table/table-layout';
 import type { NormalizedAnnotatedField, NormalizedAnnotation } from '@/types/apptypes';
@@ -13,7 +14,6 @@ import type { BLCollocationScorer, BLCollocationsParameters, BLHitGroupResults, 
 
 import { useI18n, type Translate } from '@/shared/i18n';
 
-import CollocationField from '../fields/CollocationField.vue';
 import TextField from '../fields/generic/TextField.vue';
 import ContainerRenderer from '../ui/ContainerRenderer.vue';
 import HeadingView from '../views/HeadingView.vue';
@@ -111,33 +111,31 @@ function createCollocationForm(translate: Translate): FormRuntime {
 	const definition = new FormBuilder(context);
 	const queryBuilderOptions = createQueryBuilderOptions();
 
-	const annotationOptions = Object.values(annotations).map(annotation => ({
-		value: annotation.id,
-		label: () => annotation.defaultDisplayName,
-	}));
-	const collocations = definition.newField('collocations.story.controls', collocationController, CollocationField, {
-		defaultAnnotation: 'word',
-		annotationOptions,
-		createAnnotationField: ({ id, annotationId, size, controls }: Parameters<TokenSequenceCreateField>[0]) =>
-			createFormFieldNode(id, annotationTextController, TextField, {
-				size,
-				controls,
-				annotationId,
-				displayName: annotations[annotationId]?.defaultDisplayName ?? annotationId,
-				showLabel: false,
-				placeholder: annotationId === 'pos' ? 'e.g. NOUN' : `e.g. ${annotationId === 'lemma' ? 'flow' : 'water'}`,
-				caseSensitive: annotations[annotationId]?.caseSensitive ?? false,
-			}),
-		queryBuilderOptions,
-
-		withinOptions: [
+	const collocations = createCollocationControls(
+		definition,
+		{
+			annotationOptions: Object.values(annotations).map(annotation => ({
+				value: annotation.id,
+				label: () => annotation.defaultDisplayName,
+				field: createFormFieldNode(`collocations.simple.${annotation.id}`, annotationTextController, TextField, {
+					controls: 'simple',
+					annotationId: annotation.id,
+					displayName: annotation.defaultDisplayName,
+					showLabel: false,
+					placeholder: annotation.id === 'pos' ? 'e.g. NOUN' : `e.g. ${annotation.id === 'lemma' ? 'flow' : 'water'}`,
+					caseSensitive: annotation.caseSensitive,
+				}),
+			})),
+			options: queryBuilderOptions,
+			parsePattern: async (cql: string) => parseSingleTokenPattern(cql),
+		},
+		[
 			{ value: '', label: () => 'Anywhere in the document' },
 			{ value: 's', label: () => 'Sentence' },
 			{ value: 'p', label: () => 'Paragraph' },
 		],
-		defaultWithin: 's',
-		parsePattern: async (cql: string) => parseSingleTokenPattern(cql),
-	});
+		's',
+	);
 
 	definition.newForm('collocations.story', ContainerRenderer, { title: 'Collocation search', target: createCollocationTarget('word') }).addChildren(
 		definition.newView('collocations.story.heading', HeadingView, {
@@ -148,12 +146,10 @@ function createCollocationForm(translate: Translate): FormRuntime {
 	);
 
 	const runtime = new FormRuntime(definition);
-	const state = runtime.state.state.value[collocations.id] as CollocationFieldState;
-	state.keyword.simple.fieldState = { value: 'water', caseSensitive: false };
-	state.before = 3;
-	state.after = 5;
-	state.within = 's';
-	state.annotation = 'lemma';
+	const state = runtime.state.state.value;
+	(state[ids.collocationsField('keyword')] as CollocationPatternState).simple.fieldState = { value: 'water', caseSensitive: false };
+	state[ids.collocationsField('context')] = { before: 3, after: 5 };
+	state[ids.collocationsField('annotation')] = 'lemma';
 	return runtime;
 }
 

@@ -7,12 +7,12 @@ import { createDefaultRangeFieldState, type RangeFieldDefinition } from '@/featu
 import { createDefaultSelectFieldState, type SelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { createDefaultTextFieldState, type TextFieldDefinition } from '@/features/form/fields/generic/text-field';
 import { summary } from '@/features/form/model/form-summary';
-import { rangeModePersistenceCodec, rangePersistenceCodec, selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/persistence/field-codecs';
-import { defineFieldController, type FieldControllerConfig, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
+import { fieldObject, type OptionsContext, rangeModePersistenceCodec, rangePersistenceCodec, selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/persistence/field-codecs';
+import { defineFieldController } from '@/features/form/model/types/form-controllers';
 
 import { booleanNode, filter, filterRange, type LuceneNode } from '@/shared/blacklab-query/nodes';
 import { findOption } from '@/shared/options';
-import { object, scalar } from '@/shared/persistence-codec';
+import { scalar } from '@/shared/persistence-codec';
 import { DateUtils } from '@/shared/utils/date-utils';
 import { tokenizeString } from '@/shared/utils/string-utils';
 
@@ -27,12 +27,11 @@ type BiMetadataFilterControllerConfig = {
 
 const isBiFieldConfig = (config: MetadataFilterControllerConfig | BiMetadataFilterControllerConfig): config is BiMetadataFilterControllerConfig => 'fromField' in config && 'toField' in config;
 
-type MetadataFilterRadioConfig = FieldControllerConfig<RadioFieldDefinition, MetadataFilterControllerConfig>;
 function metadataPersistKey(config: MetadataFilterControllerConfig | BiMetadataFilterControllerConfig) {
 	return isBiFieldConfig(config) ? `${config.fromField}-${config.toField}` : config.metadataFieldId;
 }
 
-const radioPersistenceCodec = scalar<FieldPersistenceContext<MetadataFilterRadioConfig>>()
+const radioPersistenceCodec = scalar<OptionsContext>()
 	.default('')
 	.refine((value, { config }) => (!value || findOption(config.options, value) ? undefined : `Cannot restore values no longer present in the current options: ${value}.`));
 
@@ -47,7 +46,7 @@ const datePartCodec = scalar()
 	})
 	.default({ y: '', m: '', d: '' });
 
-const datePersistenceCodec = object({
+const datePersistenceCodec = fieldObject<DateFieldDefinition['nodeProps']>()({
 	startDate: datePartCodec.at('s'),
 	endDate: datePartCodec.at('e'),
 	mode: rangeModePersistenceCodec.at('m'),

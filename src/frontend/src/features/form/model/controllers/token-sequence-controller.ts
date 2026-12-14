@@ -11,15 +11,15 @@ import {
 	type TokenSequenceTokenState,
 } from '@/features/form/fields/token-sequence-field';
 import { summary } from '@/features/form/model/form-summary';
-import { defineFieldController, encodeFieldState, gatherOutput, restoreFieldState, type FieldControllerProps, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
+import { fieldObject } from '@/features/form/model/persistence/field-codecs';
+import { defineFieldController, encodeFieldState, gatherPattern, restoreFieldState, type FieldControllerProps, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 
-import { combineCqlPatterns } from '@/shared/blacklab-query/compile';
-import { anyToken, isCqlPatternNode, sequence } from '@/shared/blacklab-query/nodes';
-import { array, object, scalar } from '@/shared/persistence-codec';
+import { anyToken, sequence } from '@/shared/blacklab-query/nodes';
+import { array, scalar } from '@/shared/persistence-codec';
 
 type PersistedToken = { fieldId: string; payload: string };
 
-const persistedTokenCodec = object({
+const persistedTokenCodec = fieldObject<TokenSequenceFieldConfig>()({
 	fieldId: scalar().at('f'),
 	payload: scalar().default('').at('v'),
 });
@@ -68,7 +68,7 @@ export const tokenSequenceController = defineFieldController<'token-sequence', T
 	collect(config, runtime, state, emit) {
 		const patterns = state.map((token, index) => {
 			const field = createTokenSequenceFieldNode(config, index, token.fieldId);
-			return combineCqlPatterns(gatherOutput(field, token.fieldState, runtime, 'patt', isCqlPatternNode), 'and') ?? anyToken();
+			return gatherPattern(field, token.fieldState, runtime) ?? anyToken();
 		});
 		const pattern = sequence(patterns);
 		if (pattern) emit('patt', pattern);

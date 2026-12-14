@@ -1,5 +1,5 @@
 import { COLLOCATION_STRING_PARAMS, SEARCH_STRING_PARAMS, type CollocationParams, type FormOverrides, type FormParams, type SearchParams } from '@/features/form/model/types/blacklab-params';
-import type { FormEmission, FormIssue, FormOutputName } from '@/features/form/model/types/form-output';
+import type { FormEmission, FormIssue, FormOutputName, ResultPreset } from '@/features/form/model/types/form-output';
 
 import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
 
@@ -9,6 +9,7 @@ type BlackLabEndpointName = 'hits' | 'docs' | 'hits-grouped' | 'docs-grouped' | 
 export type FormTarget<Accepted extends readonly FormOutputName[], Params extends FormParams = FormParams> = {
 	readonly acceptedOutputs: Accepted;
 	readonly targetView?: ViewName;
+	readonly defaultResultPreset?: ResultPreset;
 	readonly supportedEndpoints: readonly BlackLabEndpointName[];
 	compile(emissions: readonly FormEmission<Accepted[number]>[], issues: FormIssue[], overrides?: Readonly<FormOverrides>): Params;
 };
@@ -63,7 +64,8 @@ function compileEmissions(emissions: readonly FormEmission[], issues: FormIssue[
 				break;
 			case 'context': {
 				const context = emission.value;
-				draft.context = retainFirst(draft.context, typeof context === 'number' ? context : context.join(':'), 'context', issues);
+				if (context === null) draft.context = null;
+				else if (draft.context !== null) draft.context = retainFirst(draft.context, typeof context === 'number' ? context : context.join(':'), 'context', issues);
 				break;
 			}
 			case 'sensitive':
@@ -125,13 +127,15 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 	return {
 		acceptedOutputs: COLLOCATION_OUTPUTS,
 		targetView: 'hits',
+		defaultResultPreset: 'table',
 		supportedEndpoints: ['collocations'],
 		compile(emissions, issues, overrides = {}) {
 			const draft = compileEmissions(emissions, issues);
 
 			applyStringOverrides(draft, overrides, COLLOCATION_STRING_PARAMS, issues);
 			if (overrides.context !== undefined) draft.context = overrides.context;
-			if (draft.context === null) issues.push({ severity: 'error', message: `Restored override 'context' must be a safe non-negative integer or before:after pair.` });
+			if (draft.context === null && overrides.context === undefined) issues.push({ severity: 'error', message: 'Invalid collocation context window.' });
+			if (overrides.context === null) issues.push({ severity: 'error', message: `Restored override 'context' must be a safe non-negative integer or before:after pair.` });
 
 			draft.colltype = overrides.colltype ?? draft.colltype ?? 'proximity';
 			draft.annotation ??= fallbackAnnotation;

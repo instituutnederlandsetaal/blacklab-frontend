@@ -2,22 +2,21 @@ import {
 	createDefaultParallelChildState,
 	createDefaultParallelFieldState,
 	parallelAnnotatedFieldLabel,
-	type ParallelAnnotatedField,
 	type ParallelFieldConfig,
 	type ParallelFieldDefinition,
 } from '@/features/form/fields/parallel-field';
 import type { ParallelFieldState } from '@/features/form/fields/parallel-field';
-import { defineFieldController, encodeFieldState, gatherOutput, restoreFieldState, type FieldControllerProps, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
+import { fieldObject } from '@/features/form/model/persistence/field-codecs';
+import { defineFieldController, encodeFieldState, gatherPattern, restoreFieldState, type FieldControllerProps, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import type { SummaryInput } from '@/features/form/model/types/form-output';
 
-import { combineCqlPatterns } from '@/shared/blacklab-query/compile';
-import { isCqlPatternNode, parallelQuery, parallelQueryTarget, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
+import { parallelQuery, parallelQueryTarget, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
 import { findOption, optionLabel } from '@/shared/options';
-import { array, object, record, scalar } from '@/shared/persistence-codec';
+import { array, record, scalar } from '@/shared/persistence-codec';
 
 /** Apply the child template's default state before gathering a parallel branch. */
 function getParallelChildPattern(config: FieldControllerProps<ParallelFieldConfig>, runtime: FormRuntimeContext, state: unknown): CqlPatternNode | null {
-	return combineCqlPatterns(gatherOutput(config.childFieldTemplate, state ?? createDefaultParallelChildState(config, runtime), runtime, 'patt', isCqlPatternNode), 'and');
+	return gatherPattern(config.childFieldTemplate, state ?? createDefaultParallelChildState(config, runtime), runtime);
 }
 
 function summarizeParallelChild(config: FieldControllerProps<ParallelFieldConfig>, runtime: FormRuntimeContext, state: unknown, emit: (summary: SummaryInput) => void): void {
@@ -54,7 +53,7 @@ type PersistedParallelState = {
 
 const nullableScalar = scalar().transform<string | null>({ encode: value => value ?? '', decode: value => value || null });
 
-const persistedParallelCodec = object({
+const persistedParallelCodec = fieldObject<ParallelFieldConfig>()({
 	source: nullableScalar.default(null).at('s'),
 	alignBy: nullableScalar.default(null).at('a'),
 	targets: array(scalar()).default([]).at('t'),
@@ -73,7 +72,7 @@ const parallelPersistenceCodec = persistedParallelCodec
 			return { source: state.source, alignBy: state.alignBy, targets: state.targets, childPayloads };
 		},
 		decode(state, { config, runtime }) {
-			const availableFields = new Set(config.fieldOptions.map((option: ParallelAnnotatedField) => option.id));
+			const availableFields = new Set(config.fieldOptions.map(option => option.id));
 			if (state.source != null && !availableFields.has(state.source)) {
 				throw new Error(`Cannot restore parallel source '${state.source}' because it is not present in the current field options.`);
 			}

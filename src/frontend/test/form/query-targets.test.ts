@@ -6,7 +6,7 @@ import { COLLOCATION_OUTPUTS, createCollocationTarget, createSearchTarget, docsS
 import type { FieldController } from '@/features/form/model/types/form-controllers';
 import { isValidEmission, type FormEmission, type FormIssue, type FormOutputName } from '@/features/form/model/types/form-output';
 
-import { TestTextField, createTestBuilder, createTestContext, testTextController, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
+import { TestTextField, createTestBuilder, createTestContext, testTextController, testTextCodec, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
 
 import { filter, rawCql, within } from '@/shared/blacklab-query/nodes';
 
@@ -101,7 +101,7 @@ describe('form output acceptance', () => {
 			},
 			persistence: {
 				...testTextController.persistence,
-				codec: testTextController.persistence.codec.refine(() => {
+				codec: testTextCodec.refine(() => {
 					throw new Error('broken persistence');
 				}),
 			},

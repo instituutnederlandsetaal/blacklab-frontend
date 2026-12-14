@@ -8,31 +8,29 @@ import { createSearchFormNodeConstructors } from '@/customization-api/shared/for
 import type { SearchFormWithinAttribute } from '@/customization-api/shared/form/search-form-overrides';
 import { getQueryBuilderStateFromParsedQuery } from '@/features/cql-query-builder/model';
 import {
-	FormBuilder,
-	FormRuntime,
-	CollocationField,
-	ParallelField,
-	QueryBuilderField,
-	RawCqlField,
-	SelectField,
-	TokenSequenceField,
-	WithinField,
-	collocationController,
 	createCollocationTarget,
 	createFormFieldNode,
+	docsSearchTarget,
 	expertQueryController,
+	FormBuilder,
+	FormRuntime,
 	frequencyAnnotationController,
+	hitsSearchTarget,
 	ngramGroupAnnotationController,
 	parallelController,
+	ParallelField,
 	parallelSourceController,
 	queryBuilderController,
+	QueryBuilderField,
+	RawCqlField,
 	resultGroupByController,
 	resultGroupDisplayModeController,
-	docsSearchTarget,
-	hitsSearchTarget,
 	searchTarget,
+	SelectField,
 	tokenSequenceController,
+	TokenSequenceField,
 	withinController,
+	WithinField,
 	type FormFieldNode,
 	type FormNode,
 	type SummaryTotalsController,
@@ -42,9 +40,10 @@ import {
 import type { WithinFieldOption } from '@/features/form/fields/within-field';
 import { createQueryBuilderOptions } from '@/pages/search/model/form/query-builder-options';
 import { createFilteredResultCountLoader } from '@/pages/search/model/result-count/result-count-from-filters';
-import type { Corpus } from '@/types/apptypes';
-import type { NormalizedAnnotation, NormalizedMetadataField, Tagset } from '@/types/apptypes';
+import type { Corpus, NormalizedAnnotation, NormalizedMetadataField, Tagset } from '@/types/apptypes';
 import { blackLabSupportsCollocations } from '@/types/blacklabtypes';
+
+import { createCollocationControls } from './collocation-controls';
 
 import type { BlackLabApi } from '@/shared/api/types';
 import { disambiguatedAnnotationLabel, getAnnotationSubset, getMetadataSubset } from '@/shared/blacklab-helpers/field-groups';
@@ -238,42 +237,37 @@ function createCollocationsSection(
 ): FormNode {
 	const { builder, nodeConstructors, translate } = context;
 	const sentenceElement = context.customizations.searchFormSentenceElement();
-	const field = createFormFieldNode(ids.collocationsField(), collocationController, CollocationField, {
-		annotationOptions: annotations.map(annotation => ({
-			value: annotation.id,
-			label: () => disambiguatedAnnotationLabel(annotation, annotations, translate),
-		})),
-		queryBuilderOptions: createQueryBuilderOptions(context, {
-			annotationIds: annotations.map(annotation => annotation.id),
-			defaultAnnotationId: mainAnnotationId,
-		}),
-		createAnnotationField: (fieldOptions: Parameters<TokenSequenceCreateField>[0]) => {
-			const annotation = context.corpus.allAnnotationsMap[fieldOptions.annotationId];
-			if (!annotation) throw new Error(`Cannot create collocation pattern field for unknown annotation '${fieldOptions.annotationId}'.`);
-			return nodeConstructors.annotation(
-				{ id: annotation.id, annotatedFieldId: annotation.annotatedFieldId },
-				{ id: fieldOptions.id, showLabel: false, size: fieldOptions.size, controls: fieldOptions.controls },
-			);
+	const controls = createCollocationControls(
+		builder,
+		{
+			annotationOptions: annotations.map(annotation => ({
+				value: annotation.id,
+				label: () => disambiguatedAnnotationLabel(annotation, annotations, translate),
+				field: nodeConstructors.annotation(annotation, { id: `${ids.collocationsControls()}.simple.${annotation.id}`, showLabel: false, controls: 'simple' }),
+			})),
+			options: createQueryBuilderOptions(context, {
+				annotationIds: annotations.map(annotation => annotation.id),
+				defaultAnnotationId: mainAnnotationId,
+			}),
+			parsePattern: async (cql: string) => {
+				const response = await context.blacklabApi.getParsePattern(context.corpus.id, cql);
+				return getQueryBuilderStateFromParsedQuery(interpretBcqlJson(response.parsed.json, mainAnnotationId)).query;
+			},
 		},
-		defaultAnnotation: mainAnnotationId,
-		defaultWithin: sentenceElement && withinOptions.some(option => option.value === sentenceElement) ? sentenceElement : '',
-		parsePattern: async (cql: string) => {
-			const response = await context.blacklabApi.getParsePattern(context.corpus.id, cql);
-			return getQueryBuilderStateFromParsedQuery(interpretBcqlJson(response.parsed.json, mainAnnotationId)).query;
-		},
-		sortWithinOptions,
 		withinOptions,
-	});
+		sentenceElement,
+		sortWithinOptions,
+	);
+
+	const title = builder.newView(ids.collocationsSectionHeading(), HeadingView, { title: () => translate.$t('collocations.heading') });
 	const form = builder
 		.newForm(ids.collocationsForm(), ContainerRenderer, {
 			target: createCollocationTarget(mainAnnotationId),
 			layout: sharedFilters ? 'columns' : 'list',
 		})
-		.addChildren(field, sharedFilters);
+		.addChildren(controls, sharedFilters);
 
-	return builder
-		.newContainer(ids.collocationsSection(), ContainerRenderer, { title: () => translate.$t('queryForm.collocations'), layout: 'list' })
-		.addChildren(builder.newView(ids.collocationsSectionHeading(), HeadingView, { title: () => translate.$t('collocations.heading') }), form);
+	return builder.newContainer(ids.collocationsSection(), ContainerRenderer, { title: () => translate.$t('queryForm.collocations'), layout: 'list' }).addChildren(title, form);
 }
 
 function createExploreParallelSource(context: BuildContext, mode: 'frequency' | 'ngram'): FormFieldNode | null {
@@ -313,11 +307,7 @@ function createExploreNgramForm(context: BuildContext, sharedFilters: FormNode |
 		persistKey: 'explore-ngram-group-by',
 	});
 	const tokens = createFormFieldNode(ids.exploreNgramTokens(), tokenSequenceController, TokenSequenceField, {
-		createField: (fieldOptions: Parameters<TokenSequenceCreateField>[0]) => {
-			const annotation = context.corpus.allAnnotationsMap[fieldOptions.annotationId];
-			if (!annotation) throw new Error(`Cannot create n-gram token field for unknown annotation '${fieldOptions.annotationId}'.`);
-			return nodeConstructors.annotation({ id: annotation.id, annotatedFieldId: annotation.annotatedFieldId }, { id: fieldOptions.id, showLabel: false, controls: 'simple', size: fieldOptions.size });
-		},
+		createField: ({ id, annotationId, size }: Parameters<TokenSequenceCreateField>[0]) => nodeConstructors.annotation(annotationId, { id, showLabel: false, controls: 'simple', size }),
 		defaultFieldId,
 		defaultLength: EXPLORE_NGRAM_MAX_SIZE,
 		lengthDisplayName: () => translate.$t('explore.ngram.ngramSize'),
@@ -596,11 +586,7 @@ function createSimplePatternForm(context: BuildContext, annotation: NormalizedAn
 		target: searchTarget,
 		title: () => context.translate.$t('search.simple.heading'),
 	});
-	const simpleQuery = wrapParallel(
-		context,
-		'simple',
-		context.nodeConstructors.annotation({ id: annotation.id, annotatedFieldId: annotation.annotatedFieldId }, { id: queryFieldId(context, 'simple'), size: 'large', controls: 'simple' }),
-	);
+	const simpleQuery = wrapParallel(context, 'simple', context.nodeConstructors.annotation(annotation, { id: queryFieldId(context, 'simple'), size: 'large', controls: 'simple' }));
 	simpleForm.addChildren(simpleQuery);
 	return simpleForm;
 }

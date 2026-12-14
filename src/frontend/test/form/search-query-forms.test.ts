@@ -7,7 +7,7 @@ import { nextTick } from 'vue';
 import * as UIStore from '@/app/legacy-stores/ui-store';
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import type { CqlQueryBuilderData } from '@/features/cql-query-builder/model';
-import { FormSystem, type CollocationFieldState, type ParallelFieldState } from '@/features/form';
+import { FormSystem, type ParallelFieldState } from '@/features/form';
 
 import { createCorpus, createParallelCorpus, createSearchFormFixture, readSearchFormState, selectRenderedForm, type SearchFormFixture } from './search-form-fixture';
 
@@ -194,13 +194,11 @@ describe('Search query forms', () => {
 		const within = runtime.definition.getField(ids.withinField()) as unknown as {
 			options: Array<{ value: string; label?: OptionText; title?: OptionText | null }>;
 		};
-		const collocations = runtime.definition.getField(ids.collocationsField()) as unknown as { defaultWithin: string };
 
 		expect(within.options.map(option => option.value)).toEqual(['', 'p', 's']);
 		expect(within.options.map(optionLabel)).toEqual(['', 'Custom paragraph', 'Custom sentence']);
 		expect(within.options.map(option => optionText(option.title))).toEqual([undefined, 'Paragraph title', null]);
-		expect(collocations.defaultWithin).toBe('s');
-		expect((runtime.state.state.value[ids.collocationsField()] as CollocationFieldState).within).toBe('s');
+		expect(runtime.state.state.value[ids.collocationsField('within')]).toMatchObject({ element: 's' });
 	});
 
 	test('uses the configured align-by visibility, options, and default', () => {

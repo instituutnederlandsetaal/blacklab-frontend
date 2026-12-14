@@ -55,5 +55,6 @@ const actions = {
 const init = (_state: CorpusContext) => Object.assign(state, initialState);
 
 export { actions, get, getState, init };
-/** @public Configuration returned by `vuexModules.article.getState()`. */
-export type { ModuleRootState };
+/** Configuration returned by `vuexModules.article.getState()`. */
+	export type { ModuleRootState };
+

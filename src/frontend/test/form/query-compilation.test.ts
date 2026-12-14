@@ -10,7 +10,7 @@ import { createDefaultFormState } from '@/features/form/model/form-state';
 import type { FieldController, FieldControllerProps, FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import type { FormEmission } from '@/features/form/model/types/form-output';
 
-import { TestTextField, createTestBuilder, createTestContext, createTestRuntime, testTextController, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
+import { TestTextField, createTestBuilder, createTestContext, createTestRuntime, testTextController, testTextCodec, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
 
 import { combineCqlPatterns, compileCql } from '@/shared/blacklab-query/compile';
 import { annotation, filter, type CqlPatternNode, type QueryCombineMode } from '@/shared/blacklab-query/nodes';
@@ -166,7 +166,7 @@ describe('compiled form snapshots', () => {
 			createDefaultState: () => ({ value: '', groupBy: [], groupDisplayMode: 'table', summaryTypes: [] }),
 			persistence: {
 				...testTextController.persistence,
-				codec: testTextController.persistence.codec.transform<SnapshotState>({
+				codec: testTextCodec.transform<SnapshotState>({
 					encode: state => ({ value: state.value }),
 					decode: state => ({ ...state, groupBy: [], groupDisplayMode: 'table', summaryTypes: [] }),
 				}),

@@ -48,7 +48,9 @@ export const searchFormIds = {
 	collocationsSection: () => id('section', 'collocations'),
 	collocationsSectionHeading: () => id('section-heading', 'collocations'),
 	collocationsForm: () => id('collocations-form'),
-	collocationsField: () => id('collocations-field'),
+	collocationsControls: () => id('collocations-controls'),
+	collocationsGroup: (group: 'keyword' | 'collocate' | 'context') => id('collocations-group', group),
+	collocationsField: (field: 'keyword' | 'collocate' | 'context' | 'within' | 'annotation' | 'sensitive') => id('collocations-field', field),
 
 	withinField: () => id('within-field'),
 	sharedFiltersRegion: () => id('shared-filters-region'),

@@ -1,12 +1,13 @@
 <template>
-	<div class="blf-collocation-pattern-editor" :aria-busy="parsing">
+	<div v-bind="field.rootAttrs" :aria-busy="parsing">
+		<p v-if="description" class="help-block">{{ description }}</p>
 		<div class="btn-group blf-collocation-pattern-modes" role="group" :aria-label="$t('collocations.patternMode')">
 			<button
 				v-for="{ value: mode, labelKey } in modes"
 				:key="mode"
 				type="button"
-				:class="['btn', modelValue.mode === mode ? 'btn-primary active' : 'btn-default']"
-				:aria-pressed="modelValue.mode === mode"
+				:class="['btn', state.mode === mode ? 'btn-primary active' : 'btn-default']"
+				:aria-pressed="state.mode === mode"
 				:disabled="disabled || parsing"
 				@click="selectMode(mode)"
 			>
@@ -14,7 +15,7 @@
 			</button>
 		</div>
 
-		<div v-if="modelValue.mode === 'simple'" class="blf-collocation-simple-pattern">
+		<div v-if="state.mode === 'simple'" class="blf-collocation-simple-pattern">
 			<div class="form-group blf-collocation-simple-field">
 				<label :for="`${htmlId}_annotation`">{{ $t('collocations.patternAnnotation') }}</label>
 				<div class="blf-collocation-simple-control">
@@ -28,38 +29,38 @@
 						container="body"
 						hideEmpty
 						:disabled="disabled || parsing"
-						:model-value="modelValue.simple.annotationId"
+						:model-value="state.simple.annotationId"
 						@update:model-value="changeAnnotation"
 					/>
 					<FieldRenderer
 						:field="simpleField"
-						:model-value="modelValue.simple.fieldState"
-						:html-id="`${htmlId}_${modelValue.simple.annotationId}`"
+						:model-value="state.simple.fieldState"
+						:html-id="`${htmlId}_${state.simple.annotationId}`"
 						:disabled="disabled || parsing"
-						@update:model-value="update({ ...modelValue, simple: { ...modelValue.simple, fieldState: $event } })"
+						@update:model-value="state = { ...state, simple: { ...state.simple, fieldState: $event } }"
 					/>
 				</div>
 			</div>
 		</div>
 
 		<QueryBuilderField
-			v-else-if="modelValue.mode === 'advanced'"
-			:id="`${id}.${role}.advanced`"
+			v-else-if="state.mode === 'advanced'"
+			:id="`${id}.advanced`"
 			:html-id="`${htmlId}_advanced`"
-			:model-value="modelValue.advanced"
-			:options="queryBuilderOptions"
+			:model-value="state.advanced"
+			:options
 			:disabled="disabled || parsing"
-			@update:model-value="update({ ...modelValue, advanced: $event })"
+			@update:model-value="state = { ...state, advanced: $event }"
 		/>
 
 		<RawCqlField
 			v-else
-			:id="`${id}.${role}.expert`"
+			:id="`${id}.expert`"
 			:html-id="`${htmlId}_expert`"
-			:model-value="modelValue.expert"
+			:model-value="state.expert"
 			hide-label
 			:disabled="disabled || parsing"
-			@update:model-value="update({ ...modelValue, expert: $event })"
+			@update:model-value="state = { ...state, expert: $event }"
 		/>
 
 		<p v-if="parsing" class="help-block" aria-live="polite">{{ $t('collocations.preparingAdvanced') }}</p>
@@ -71,35 +72,23 @@
 import { computed, ref } from 'vue';
 
 import { queryBuilderStateToPattern } from '@/features/cql-query-builder/model';
-import {
-	createCollocationSimpleFieldNode,
-	type CollocationFieldComponentProps,
-	type CollocationPatternEditorState,
-	type CollocationPatternMode,
-	type CollocationPatternRole,
-} from '@/features/form/fields/collocation-field';
-import { collocationPatternToCql } from '@/features/form/model/controllers/collocation-controller';
+import { simplePatternField, type CollocationPatternComponentProps, type CollocationPatternMode, type CollocationPatternState } from '@/features/form/fields/collocation-pattern-field';
+import { collocationPatternToCql } from '@/features/form/model/controllers/collocation-pattern-controllers';
 import { useFormSystemRuntime } from '@/features/form/model/form-runtime-injection';
+
+import { useFieldPresentation } from './field-presentation';
 
 import QueryBuilderField from '@/features/form/fields/QueryBuilderField.vue';
 import RawCqlField from '@/features/form/fields/RawCqlField.vue';
 import FieldRenderer from '@/features/form/ui/FieldRenderer.vue';
 import SelectPicker from '@/shared/options/SelectPicker.vue';
 
-const props = withDefaults(
-	defineProps<
-		Pick<CollocationFieldComponentProps, 'id' | 'htmlId' | 'annotationOptions' | 'createAnnotationField' | 'queryBuilderOptions' | 'parsePattern' | 'disabled'> & {
-			modelValue: CollocationPatternEditorState;
-			role: CollocationPatternRole;
-		}
-	>(),
-	{ disabled: false },
-);
-const emit = defineEmits<{
-	'update:modelValue': [value: CollocationPatternEditorState];
-}>();
+const props = defineProps<CollocationPatternComponentProps>();
+const state = defineModel<CollocationPatternState>({ required: true });
 
+const field = useFieldPresentation(props, { rootClass: 'blf-collocation-pattern-editor', formGroup: false });
 const runtime = useFormSystemRuntime();
+const activeCql = computed(() => collocationPatternToCql(props, runtime.value.definition.context, state.value));
 const modes: { value: CollocationPatternMode; labelKey: string }[] = [
 	{ value: 'simple', labelKey: 'collocations.modes.simple' },
 	{ value: 'advanced', labelKey: 'collocations.modes.advanced' },
@@ -107,32 +96,28 @@ const modes: { value: CollocationPatternMode; labelKey: string }[] = [
 ];
 const parsing = ref(false);
 const parseError = ref(false);
-const simpleField = computed(() => createCollocationSimpleFieldNode(props, props.role, props.modelValue.simple.annotationId));
-
-function update(value: CollocationPatternEditorState) {
-	emit('update:modelValue', value);
-}
+const simpleField = computed(() => simplePatternField(props, state.value.simple.annotationId));
 
 function changeAnnotation(value: string | string[] | null) {
 	const annotationId = Array.isArray(value) ? value[0] : value;
-	if (!annotationId || annotationId === props.modelValue.simple.annotationId) return;
-	const field = createCollocationSimpleFieldNode(props, props.role, annotationId);
-	update({
-		...props.modelValue,
+	if (!annotationId || annotationId === state.value.simple.annotationId) return;
+	const child = simplePatternField(props, annotationId);
+	state.value = {
+		...state.value,
 		simple: {
 			annotationId,
-			fieldState: field.controller.createDefaultState(field, runtime.value.definition.context),
+			fieldState: child.controller.createDefaultState(child, runtime.value.definition.context),
 		},
-	});
+	};
 }
 
 async function selectMode(mode: CollocationPatternMode) {
-	if (props.disabled || parsing.value || mode === props.modelValue.mode) return;
+	if (props.disabled || parsing.value || mode === state.value.mode) return;
 	parseError.value = false;
-	let next = props.modelValue;
+	let next = state.value;
 
 	if (mode === 'advanced' && next.mode === 'simple' && !queryBuilderStateToPattern(next.advanced)) {
-		const cql = collocationPatternToCql(props, runtime.value.definition.context, next, props.role);
+		const cql = activeCql.value;
 		if (cql) {
 			parsing.value = true;
 			try {
@@ -152,9 +137,9 @@ async function selectMode(mode: CollocationPatternMode) {
 	}
 
 	if (mode === 'expert' && !next.expert.trim()) {
-		next = { ...next, expert: collocationPatternToCql(props, runtime.value.definition.context, next, props.role) };
+		next = { ...next, expert: activeCql.value };
 	}
-	update({ ...next, mode });
+	state.value = { ...next, mode };
 }
 </script>
 

@@ -102,6 +102,11 @@ frontend.customize(function configureImmediately(customizations) {
 - Do not add new singleton stores when component-local or injected state is sufficient.
 - Gradually replace store reads with props and injected contexts as nearby code is refactored; a complete store migration is not required for unrelated work.
 
+## Search form
+- the old search form has been replaced with a composable graph-based implementation that allows for more flexible and modular construction of search queries.
+- the new form implementation _is still under development and has not shipped_. Changes within the new form's public API and persistence layer may be done freely, and need no self-compatibility. 
+- urls containing the canonical blacklab parameters need to be supported and correctly parsed into the new form's internal representation, when possible.
+
 ## Testing and implementation practice
 
 - Preserve hard boundaries above even if a shorter implementation using `useCorpus()`, `useCustomizations()`, or a module singleton appears convenient.

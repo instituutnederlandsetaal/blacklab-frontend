@@ -3,6 +3,7 @@ import { toValue } from 'vue';
 import { createDefaultCqlQueryBuilderData, isCqlAttributeData, queryBuilderStateToPattern } from '@/features/cql-query-builder/model';
 import type { CqlAttributeData, CqlAttributeGroupData, CqlGroupEntry } from '@/features/cql-query-builder/model';
 import type { QueryBuilderFieldConfig, QueryBuilderFieldDefinition, QueryBuilderFieldState } from '@/features/form/fields/query-builder-field';
+import { fieldObject } from '@/features/form/model/persistence/field-codecs';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 
 import { compileCql } from '@/shared/blacklab-query/compile';
@@ -89,7 +90,7 @@ const tokenCodec = object({
 	decode: ({ rootAttributeGroup, ...properties }) => ({ id: restoredId('token'), properties, rootAttributeGroup }),
 });
 
-export const queryBuilderPersistenceCodec = object({
+export const queryBuilderPersistenceCodec = fieldObject<QueryBuilderFieldConfig>()({
 	tokens: array(tokenCodec).default([]).at('t'),
 })
 	.default(({ config }) => createDefaultCqlQueryBuilderData(config.options.defaultAnnotationId))

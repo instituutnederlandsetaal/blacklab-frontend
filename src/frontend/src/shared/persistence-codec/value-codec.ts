@@ -28,7 +28,8 @@ type DefaultValue<T, Context> = T | ((context: Context) => T);
 // Placement only has meaning when this codec is used as an object property.
 type Placement = { kind: 'key'; key?: string } | { kind: 'root' };
 
-type CodecFunctions<T, Context> = {
+/** A field only needs these operations once its codec has been built. */
+export type CodecFunctions<T, Context> = {
 	encode: (value: T, context: Context) => Encoded;
 	decode: (payload: Encoded, context: Context) => T;
 };
@@ -61,13 +62,18 @@ function resolveDefault<T, Context>(value: DefaultValue<T, Context>, context: Co
 	return structuredClone(typeof value === 'function' ? (value as (context: Context) => T)(context) : value);
 }
 
-function encodeEmbedded(codec: PersistenceCodec<any, any>, encoded: string, reserved: string): string {
+type EmbeddedCodec<T, Context> = CodecFunctions<T, Context> & {
+	readonly _placement: Placement;
+	readonly _structured: boolean;
+};
+
+function encodeEmbedded(codec: { readonly _structured: boolean }, encoded: string, reserved: string): string {
 	// Braces identify a complete structured child; scalar children only need the
 	// delimiters reserved by their parent escaped.
 	return codec._structured ? `{${encoded}}` : escapeBoundary(encoded, reserved + '{}');
 }
 
-function decodeEmbedded<T, Context>(codec: PersistenceCodec<T, Context>, payload: Encoded, context: Context, reserved: string): T {
+function decodeEmbedded<T, Context>(codec: EmbeddedCodec<T, Context>, payload: Encoded, context: Context, reserved: string): T {
 	if (payload == null) return codec.decode(null, context);
 	if (codec._structured) {
 		if (!payload.startsWith('{') || !payload.endsWith('}')) codecError('Expected a brace-framed structured value.');
@@ -76,7 +82,7 @@ function decodeEmbedded<T, Context>(codec: PersistenceCodec<T, Context>, payload
 	return codec.decode(unescapeBoundary(payload, reserved + '{}'), context);
 }
 
-export class PersistenceCodec<T, Context = any> {
+export class PersistenceCodec<T, Context = unknown> {
 	/** @internal Composition metadata used by parent codecs. */
 	readonly _placement: Placement;
 	/** @internal Whether this codec needs braces when embedded in another codec. */
@@ -215,11 +221,7 @@ export class PersistenceCodec<T, Context = any> {
 	}
 }
 
-type CodecState<Codec> = Codec extends PersistenceCodec<infer State, any> ? State : never;
-type CodecShape = Readonly<Record<string, PersistenceCodec<any, any>>>;
-type ShapeState<Shape extends CodecShape> = { [Key in keyof Shape]: CodecState<Shape[Key]> };
-
-export function scalar<Context = any>(): PersistenceCodec<string, Context> {
+export function scalar<Context = unknown>(): PersistenceCodec<string, Context> {
 	return new PersistenceCodec({
 		encode: value => {
 			if (typeof value !== 'string') codecError('Expected a string value.');
@@ -232,7 +234,7 @@ export function scalar<Context = any>(): PersistenceCodec<string, Context> {
 	});
 }
 
-export function bool<Context = any>(): PersistenceCodec<boolean, Context> {
+export function bool<Context = unknown>(): PersistenceCodec<boolean, Context> {
 	return new PersistenceCodec({
 		encode: value => {
 			if (typeof value !== 'boolean') codecError('Expected a boolean value.');
@@ -246,7 +248,7 @@ export function bool<Context = any>(): PersistenceCodec<boolean, Context> {
 	});
 }
 
-export function number<Context = any>(): PersistenceCodec<number, Context> {
+export function number<Context = unknown>(): PersistenceCodec<number, Context> {
 	return new PersistenceCodec({
 		encode: value => {
 			if (typeof value !== 'number' || !Number.isFinite(value)) codecError('Expected a finite number value.');
@@ -261,7 +263,7 @@ export function number<Context = any>(): PersistenceCodec<number, Context> {
 	});
 }
 
-export function array<Item, Context = any>(item: PersistenceCodec<Item, Context>): PersistenceCodec<Item[], Context> {
+export function array<Item, Context = unknown>(item: EmbeddedCodec<Item, Context>): PersistenceCodec<Item[], Context> {
 	return new PersistenceCodec(
 		{
 			encode: (values, context) => {
@@ -284,7 +286,7 @@ export function array<Item, Context = any>(item: PersistenceCodec<Item, Context>
 	); // Arrays require framing when nested because they own `,`.
 }
 
-export function record<Value, Context = any>(valueCodec: PersistenceCodec<Value, Context>): PersistenceCodec<Record<string, Value>, Context> {
+export function record<Value, Context = unknown>(valueCodec: EmbeddedCodec<Value, Context>): PersistenceCodec<Record<string, Value>, Context> {
 	return new PersistenceCodec(
 		{
 			encode: (values, context) => {
@@ -315,12 +317,23 @@ export function record<Value, Context = any>(valueCodec: PersistenceCodec<Value,
 	); // Records require framing when nested because they own `;` and `:`.
 }
 
-export function object<Shape extends CodecShape, Context = any>(shape: Shape): PersistenceCodec<ShapeState<Shape>, Context> {
+type CodecShape<State, Context> = { [Key in keyof State]: EmbeddedCodec<State[Key], Context> };
+
+/** Bind the context first so TypeScript can infer the state from the child codecs. */
+export function objectWithContext<Context>() {
+	return <State extends object>(shape: CodecShape<State, Context>) => objectCodec<State, Context>(shape);
+}
+
+export const object = objectWithContext<unknown>();
+
+function objectCodec<State extends object, Context>(shape: CodecShape<State, Context>): PersistenceCodec<State, Context> {
 	// Validate the shape once at construction instead of rediscovering collisions
 	// during every encode/decode operation.
+	const keys = Object.keys(shape) as Array<keyof State & string>;
 	const wireKeys = new Set<string>();
 	let rootProperties = 0;
-	for (const [stateKey, child] of Object.entries(shape)) {
+	for (const stateKey of keys) {
+		const child = shape[stateKey];
 		const placement = child._placement;
 		if (placement.kind === 'root') {
 			rootProperties += 1;
@@ -332,22 +345,19 @@ export function object<Shape extends CodecShape, Context = any>(shape: Shape): P
 		wireKeys.add(wireKey);
 	}
 	if (rootProperties > 1) codecError('An object codec can only define one root property.');
-	const functions: CodecFunctions<ShapeState<Shape>, Context> = {
+	const functions: CodecFunctions<State, Context> = {
 		encode(value, context) {
 			if (!value || Array.isArray(value) || typeof value !== 'object') codecError('Expected an object value.');
-			const entries: Array<{ root: boolean; key?: string; value: string; codec: PersistenceCodec<any, Context> }> = [];
-			for (const [stateKey, child] of Object.entries(shape)) {
-				const encoded = child.encode((value as Record<string, unknown>)[stateKey], context);
+			const entries: string[] = [];
+			for (const stateKey of keys) {
+				const child = shape[stateKey];
+				const encoded = child.encode(value[stateKey], context);
 				if (encoded == null) continue;
 				const placement = child._placement;
-				const root = placement.kind === 'root';
-				const childKey = placement.kind === 'key' ? (placement.key ?? stateKey) : undefined;
-				entries.push({ root, key: childKey, value: encoded, codec: child });
+				if (placement.kind === 'root') entries.unshift(encodeEmbedded(child, encoded, ';='));
+				else entries.push(`${placement.key ?? stateKey}=${encodeEmbedded(child, encoded, ';')}`);
 			}
-			return entries
-				.sort((left, right) => Number(right.root) - Number(left.root))
-				.map(entry => (entry.root ? encodeEmbedded(entry.codec, entry.value, ';=') : `${entry.key}=${encodeEmbedded(entry.codec, entry.value, ';')}`))
-				.join(';');
+			return entries.join(';');
 		},
 		decode(payload, context) {
 			if (payload == null) codecError('Missing required object value.');
@@ -372,7 +382,8 @@ export function object<Shape extends CodecShape, Context = any>(shape: Shape): P
 			// missing, and unsupported keys deterministic regardless of shape order.
 			const result = new Map<string, unknown>();
 			const consumed = new Set<string>();
-			for (const [stateKey, child] of Object.entries(shape)) {
+			for (const stateKey of keys) {
+				const child = shape[stateKey];
 				const placement = child._placement;
 				const isRoot = placement.kind === 'root';
 				const key = placement.kind === 'key' ? (placement.key ?? stateKey) : undefined;
@@ -382,14 +393,14 @@ export function object<Shape extends CodecShape, Context = any>(shape: Shape): P
 			}
 			if (root != null && rootProperties === 0) codecError('Object contains an unsupported root value.');
 			for (const key of named.keys()) if (!consumed.has(key)) codecError(`Unsupported object key '${key}'.`);
-			return Object.fromEntries(result) as ShapeState<Shape>;
+			return Object.fromEntries(result) as State;
 		},
 	};
 	return new PersistenceCodec(functions, { structured: true });
 }
 
-export function variant<State, Context = any>(
-	variants: Readonly<Record<string, PersistenceCodec<any, Context>>>,
+export function variant<State, Context = unknown>(
+	variants: Readonly<Record<string, EmbeddedCodec<any, Context>>>,
 	select: (value: State, context: Context) => string,
 ): PersistenceCodec<State, Context> {
 	// The tag is deliberately outside the child payload so decoding can select a
@@ -419,7 +430,7 @@ export function variant<State, Context = any>(
 	);
 }
 
-export function lazy<State, Context = any>(factory: () => PersistenceCodec<State, Context>): PersistenceCodec<State, Context> {
+export function lazy<State, Context = unknown>(factory: () => PersistenceCodec<State, Context>): PersistenceCodec<State, Context> {
 	// Resolve once and only on first use, allowing recursive codec declarations.
 	let resolved: PersistenceCodec<State, Context> | undefined;
 	/** Cache the recursive codec without forcing its construction during declaration. */

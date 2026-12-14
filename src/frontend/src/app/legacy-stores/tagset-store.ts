@@ -20,5 +20,5 @@ const actions = {
 	},
 };
 
-/** @public Store methods exposed through `vuexModules.tagset`. */
+/** Store methods exposed through `vuexModules.tagset`. */
 export { actions, get, getState, init };

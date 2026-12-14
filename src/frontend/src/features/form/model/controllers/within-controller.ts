@@ -1,11 +1,12 @@
-import type { WithinFieldDefinition, WithinFieldOption } from '@/features/form/fields/within-field';
+import type { WithinFieldDefinition } from '@/features/form/fields/within-field';
+import { fieldObject } from '@/features/form/model/persistence/field-codecs';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 
 import { textPredicate, within } from '@/shared/blacklab-query/nodes';
 import { findOption, optionLabel } from '@/shared/options';
-import { object, record, scalar } from '@/shared/persistence-codec';
+import { record, scalar } from '@/shared/persistence-codec';
 
-const persistenceCodec = object({
+const persistenceCodec = fieldObject<WithinFieldDefinition['nodeProps']>()({
 	element: scalar()
 		.transform<string | null>({ encode: value => value ?? '', decode: value => value || null })
 		.default(null)
@@ -14,7 +15,7 @@ const persistenceCodec = object({
 })
 	.default({ element: null, attributes: {} })
 	.refine((state, { config }) => {
-		const option = state.element == null ? null : config.options.find((candidate: WithinFieldOption) => candidate.value === state.element);
+		const option = state.element == null ? null : config.options.find(candidate => candidate.value === state.element);
 		if (state.element != null && !option) return `Cannot restore within element '${state.element}' because it is not available in the current form.`;
 		const availableAttributes = option?.attributes ?? [];
 		const unavailableAttribute = Object.keys(state.attributes).find(attribute => !findOption(availableAttributes, attribute));

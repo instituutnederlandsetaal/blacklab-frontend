@@ -4,8 +4,6 @@ import { type CqlQueryBuilderData, type CqlQueryBuilderOptions } from '@/feature
 import {
 	annotationPosController,
 	annotationSelectController,
-	collocationController,
-	createCollocationTarget,
 	createFormFieldNode,
 	expertQueryController,
 	filterCheckboxController,
@@ -16,69 +14,20 @@ import {
 	parallelController,
 	queryBuilderController,
 	restoreFieldState,
-	restoreForm,
 	withinAttributeRangeController,
 	withinController,
 	type FieldController,
 	type FieldControllerProps,
 	type FormEmission,
-	type TokenSequenceCreateField,
 } from '@/features/form';
 
-import { TestTextField, createTestBuilder, createTestContext, testTextController } from './helpers';
+import { createTestContext } from './helpers';
 
 import { compileCql } from '@/shared/blacklab-query/compile';
 import { type CqlPatternNode } from '@/shared/blacklab-query/nodes';
 
-import CollocationField from '@/features/form/fields/CollocationField.vue';
 import QueryBuilderField from '@/features/form/fields/QueryBuilderField.vue';
 import RawCqlField from '@/features/form/fields/RawCqlField.vue';
-import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
-
-describe('collocation field persistence', () => {
-	test('round-trips collocation state and rejects malformed persisted values', () => {
-		const builder = createTestBuilder();
-		const field = builder.newField('collocations.field', collocationController, CollocationField, {
-			annotationOptions: [{ value: 'word', label: () => 'Word' }],
-			queryBuilderOptions: { defaultAnnotationId: 'word', annotationOptions: [{ value: 'word', label: 'Word' }] } as CqlQueryBuilderOptions,
-			createAnnotationField: ({ id, annotationId }: Parameters<TokenSequenceCreateField>[0]) => createFormFieldNode(id, testTextController, TestTextField, { annotationId, displayName: annotationId }),
-			defaultAnnotation: 'word',
-			defaultWithin: '',
-			parsePattern: async () => null,
-			withinOptions: [],
-		});
-		const form = builder.newForm('collocations.form', ContainerRenderer, { target: createCollocationTarget('word') }).addChildren(field);
-		const codecContext = { config: field, runtime: builder.context };
-		const defaults = collocationController.createDefaultState(field, builder.context);
-		const collocationState = {
-			...defaults,
-			keyword: { ...defaults.keyword, mode: 'expert' as const, expert: '[word="ship"]' },
-		};
-		const encoded = collocationController.persistence.codec.encode(collocationState, codecContext)!;
-
-		expect(encoded).toMatch(/^q=/);
-		expect(collocationController.persistence.codec.decode(encoded, codecContext)).toMatchObject({
-			keyword: { mode: 'expert', expert: '[word="ship"]' },
-			collocate: { enabled: false },
-			before: 5,
-			after: 5,
-		});
-
-		const restored = restoreForm(builder, { 'f.form': form.id, 'f.collocations': encoded.replace('m=e', 'm=invalid') });
-		expect(restored.state.state[field.id]).toMatchObject({ keyword: { mode: 'simple', expert: '' } });
-		expect(restored.state.issues).toContainEqual({
-			severity: 'error',
-			message: "Could not restore persisted field 'collocations' for 'collocations.field': Cannot decode unmapped value 'invalid'.",
-		});
-
-		const unavailable = restoreForm(builder, { 'f.form': form.id, 'f.collocations': encoded.replace('a=word', 'a=removed') });
-		expect(unavailable.state.state[field.id]).toMatchObject({ annotation: 'word' });
-		expect(unavailable.state.issues).toContainEqual({
-			severity: 'error',
-			message: "Could not restore persisted field 'collocations' for 'collocations.field': Cannot restore collocation grouping annotation 'removed' because it is not available.",
-		});
-	});
-});
 
 describe('field controller persistence', () => {
 	const context = createTestContext();

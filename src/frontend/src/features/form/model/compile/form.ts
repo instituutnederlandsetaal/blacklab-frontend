@@ -31,6 +31,7 @@ export function compileFormWithOverrides(
 		overrides = Object.fromEntries(Object.entries(overrides).filter(([key, value]) => value !== baseline[key as keyof FormOverrides]));
 	}
 	const result: CompiledFormResult = {
+		...(node.target.defaultResultPreset !== undefined ? { resultPreset: node.target.defaultResultPreset } : {}),
 		...collected,
 		formId: node.id,
 		params: node.target.compile(accepted, collected.issues, overrides),

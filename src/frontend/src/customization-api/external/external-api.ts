@@ -492,8 +492,12 @@ export interface SearchFormIds {
 	collocationsSectionHeading(): string;
 	/** Returns the ID of the collocation search form. */
 	collocationsForm(): string;
-	/** Returns the ID of the collocation field. */
-	collocationsField(): string;
+	/** Returns the ID of the container holding the collocation controls. */
+	collocationsControls(): string;
+	/** Returns the ID of a collocation field group. */
+	collocationsGroup(group: 'keyword' | 'collocate' | 'context'): string;
+	/** Returns the ID of a collocation field. */
+	collocationsField(field: 'keyword' | 'collocate' | 'context' | 'within' | 'annotation' | 'sensitive'): string;
 	/** Returns the ID of the within control. */
 	withinField(): string;
 	/** Returns the ID of the area containing shared filters and their summary. */

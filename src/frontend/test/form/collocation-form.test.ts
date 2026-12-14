@@ -8,10 +8,11 @@ import { nextTick, ref } from 'vue';
 
 import * as UIStore from '@/app/legacy-stores/ui-store';
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
-import { FormSystem, createCollocationTarget, type CollocationFieldState } from '@/features/form';
-import { createCollocationSimpleFieldNode } from '@/features/form/fields/collocation-field';
+import { FormSystem, createCollocationTarget, type CollocationPatternOptions, type CollocationPatternState, type CollocateState } from '@/features/form';
 
 import { annotation, createCorpus, createSearchFormFixture, readSearchFormState, type SearchFormFixture } from './search-form-fixture';
+
+import { optionLabel } from '@/shared/options';
 
 let fixture: SearchFormFixture;
 
@@ -75,32 +76,52 @@ describe('Collocation form', () => {
 		const annotationPicker = context.get('.combobox');
 		await annotationPicker.get('button').trigger('click');
 		await new DOMWrapper(document.body).get(`.combobox-menu[data-menu-id="${annotationPicker.attributes('data-menu-id')}"] [data-value="lemma"]`).trigger('click');
-		await context.get('.blf-collocation-calculation input').setValue(true);
+		await context.get('input[type=checkbox]').setValue(true);
 
-		expect(runtime.compile(ids.collocationsForm()).params).toMatchObject({
+		const compiled = runtime.compile(ids.collocationsForm());
+		expect(compiled.params).toMatchObject({
 			patt: '[word="ship"]',
 			collpatt: '[word="boat"]',
 			context: '3:4',
 			annotation: 'lemma',
 			sensitive: true,
 		});
+		const restored = readSearchFormState(runtime, compiled.encoded);
+		expect(restored.issues).toEqual([]);
+		runtime.state.replaceState(restored);
+		expect(runtime.compile(ids.collocationsForm()).params).toEqual(compiled.params);
 	});
 
-	test('compiles the collocation field with its shared filter region', () => {
+	test('disables only the field owning a restored override, including embedded simple editors', async () => {
 		const runtime = fixture.createRuntime();
-		const state = runtime.state.state.value[ids.collocationsField()] as CollocationFieldState;
-		runtime.state.state.value[ids.collocationsField()] = {
-			...state,
-			keyword: { ...state.keyword, mode: 'expert', expert: ' [word="ship"] ' },
-			collocate: {
-				enabled: true,
-				pattern: { ...state.collocate.pattern, mode: 'expert', expert: ' [pos="N.*"] ' },
-			},
-			before: 3,
-			after: 4,
-			annotation: 'lemma',
-		};
-		runtime.state.state.value[ids.metadataFilter('author')] = { value: 'Austen', caseSensitive: false };
+		runtime.state.uiState.value[ids.root()] = ids.collocationsSection();
+		runtime.state.rawOverrides.value = { patt: '[word="ship"]' };
+		const wrapper = mount(FormSystem, { props: { runtime } });
+		const [keyword, collocate, context] = wrapper.findAll('.blf-collocation-section');
+		await collocate.get('input[type=checkbox]').setValue(true);
+		expect(keyword.get('input[type=text]').attributes('disabled')).toBeDefined();
+		expect(collocate.get('input[type=text]').attributes('disabled')).toBeUndefined();
+		expect(context.get('input[type=number]').attributes('disabled')).toBeUndefined();
+		runtime.state.rawOverrides.value = { collpatt: '[lemma="boat"]' };
+		await nextTick();
+		expect(keyword.get('input[type=text]').attributes('disabled')).toBeUndefined();
+		expect(collocate.get('input[type=text]').attributes('disabled')).toBeDefined();
+		expect(collocate.get('input[type=checkbox]').attributes('disabled')).toBeDefined();
+	});
+
+	test('compiles the collocation form with its shared filter region', () => {
+		const runtime = fixture.createRuntime();
+		const state = runtime.state.state.value;
+		const keyword = state[ids.collocationsField('keyword')] as CollocationPatternState;
+		const collocate = state[ids.collocationsField('collocate')] as CollocateState;
+		keyword.mode = 'expert';
+		keyword.expert = ' [word="ship"] ';
+		collocate.enabled = true;
+		collocate.pattern.mode = 'expert';
+		collocate.pattern.expert = ' [pos="N.*"] ';
+		state[ids.collocationsField('context')] = { before: 3, after: 4 };
+		state[ids.collocationsField('annotation')] = 'lemma';
+		state[ids.metadataFilter('author')] = { value: 'Austen', caseSensitive: false };
 
 		expect(runtime.compile(ids.collocationsForm())).toMatchObject({
 			formId: ids.collocationsForm(),
@@ -134,20 +155,14 @@ describe('Collocation form', () => {
 				$tAnnotDisplayName: value => `${locale.value}:${value.id}`,
 			},
 		}).runtime.value!;
-		const field = runtime.definition.getField(ids.collocationsField()) as unknown as {
-			annotationOptions: Array<{ value: string; label: () => string }>;
-			createAnnotationField: Parameters<typeof createCollocationSimpleFieldNode>[0]['createAnnotationField'];
-			defaultAnnotation: string;
-			id: string;
-		};
-		const simpleValueField = createCollocationSimpleFieldNode(field, 'keyword', 'word');
+		const field = runtime.definition.getField(ids.collocationsField('keyword')) as unknown as CollocationPatternOptions;
 
-		expect(field.defaultAnnotation).toBe('word');
+		expect(field.options.defaultAnnotationId).toBe('word');
 		expect(field.annotationOptions.map(option => option.value)).toEqual(['word', 'lemma', 'word_or_lemma', 'pos']);
-		expect(simpleValueField).toMatchObject({ showLabel: false, controls: 'simple' });
-		expect(field.annotationOptions[0].label()).toBe('en:word');
+		expect(field.annotationOptions[0].field).toMatchObject({ showLabel: false, controls: 'simple' });
+		expect(optionLabel(field.annotationOptions[0])).toBe('en:word');
 		locale.value = 'nl';
-		expect(field.annotationOptions[0].label()).toBe('nl:word');
+		expect(optionLabel(field.annotationOptions[0])).toBe('nl:word');
 	});
 
 	test('omits Collocations instead of falling back when the main annotation has no forward index', () => {
@@ -158,7 +173,7 @@ describe('Collocation form', () => {
 		expect(definition.getRoot().children.map(node => node.id)).toEqual([ids.searchSection(), ids.exploreSection()]);
 		expect(definition.getContainer(ids.collocationsSection())).toBeNull();
 		expect(definition.getForm(ids.collocationsForm())).toBeNull();
-		expect(definition.getField(ids.collocationsField())).toBeNull();
+		expect(definition.getField(ids.collocationsField('keyword'))).toBeNull();
 	});
 
 	test('rejects a customized collocation target on unsupported BlackLab versions', () => {
@@ -218,25 +233,46 @@ describe('Collocation form', () => {
 
 		try {
 			const replacementRuntime = system.runtime.value!;
-			const collocations = replacementRuntime.definition.getField(ids.collocationsField()) as unknown as {
-				defaultWithin: string;
-				withinOptions: Array<{ value: string }>;
-			};
+			const within = replacementRuntime.definition.getField(ids.collocationsField('within')) as unknown as { options: Array<{ value: string }> };
 			expect(replacementRuntime.definition.getField(ids.withinField())).toBeNull();
-			expect(collocations.defaultWithin).toBe('p');
-			expect(collocations.withinOptions.map(option => option.value)).toEqual(['', 'l', 'p']);
+			expect(replacementRuntime.state.state.value[ids.collocationsField('within')]).toMatchObject({ element: 'p' });
+			expect(within.options.map(option => option.value)).toEqual(['', 'l', 'p']);
 
 			const restored = readSearchFormState(replacementRuntime, {
 				'f.form': ids.collocationsForm(),
-				'f.collocations': 'q={s={word;s=god}};b=5;d=5;w=p;a=word;s=0',
+				'f.coll:keyword': 's={word;s=god}',
+				'f.coll:within': 'p',
 				within: 'p',
 			});
 			expect(restored.rawOverrides).not.toHaveProperty('within');
-			expect((restored.state[ids.collocationsField()] as CollocationFieldState).within).toBe('p');
+			expect(restored.state[ids.collocationsField('within')]).toMatchObject({ element: 'p' });
 			replacementRuntime.state.replaceState(restored);
 			const compiled = replacementRuntime.compile(ids.collocationsForm());
 			expect(compiled.params).toMatchObject({ within: 'p' });
-			expect(compiled.encoded['f.collocations']).toContain(';w=p');
+			expect(compiled.encoded['f.coll:within']).toBe('p');
+			replacementRuntime.state.state.value[ids.collocationsField('within')] = { element: null, attributes: {} };
+			const documentScope = replacementRuntime.compile(ids.collocationsForm());
+			expect(documentScope.params).not.toHaveProperty('within');
+			expect(readSearchFormState(replacementRuntime, documentScope.encoded).state[ids.collocationsField('within')]).toMatchObject({ element: null });
+		} finally {
+			unregister();
+		}
+	});
+
+	test('allows a customization to remove grouping without changing other controls or the table preset', () => {
+		const unregister = fixture.registry.registerForm({
+			customize(form) {
+				form.graph.getContainer(form.ids.collocationsGroup('context'))!.removeChild(form.ids.collocationsField('annotation'));
+			},
+		});
+		try {
+			const runtime = fixture.createRuntime();
+			const state = runtime.state.state.value;
+			(state[ids.collocationsField('keyword')] as CollocationPatternState).simple.fieldState = { value: 'ship', caseSensitive: false };
+			state[ids.collocationsField('sensitive')] = true;
+			const result = runtime.compile(ids.collocationsForm());
+			expect(result).toMatchObject({ resultPreset: 'table', params: { patt: '[word="ship"]', annotation: 'word', sensitive: true }, issues: [] });
+			expect(result.encoded).not.toHaveProperty(['f.coll:annotation']);
 		} finally {
 			unregister();
 		}
@@ -266,7 +302,7 @@ describe('Collocation form', () => {
 			const replacementRuntime = system.runtime.value!;
 			const restored = readSearchFormState(replacementRuntime, {
 				'f.form': ids.collocationsForm(),
-				'f.collocations': 'q={s={word;s=god}};b=5;d=5;a=word;s=0',
+				'f.coll:keyword': 's={word;s=god}',
 				'f.witness_year_from-witness_year_to': 'l=1300;h=1310;m=s',
 				filter: '(witness_year_from:[1300 TO 1310] AND witness_year_to:[1300 TO 1310])',
 			});

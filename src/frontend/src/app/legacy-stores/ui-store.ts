@@ -1199,5 +1199,6 @@ function printCustomizations() {
 }
 
 export { actions, get, getState, init, printCustomizations };
-/** @public Types for the legacy `vuexModules.ui` customization API. */
-export type { CustomView, ModuleRootState };
+/** Types for the legacy `vuexModules.ui` customization API. */
+	export type { CustomView, ModuleRootState };
+

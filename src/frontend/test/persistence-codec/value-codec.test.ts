@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, expectTypeOf, test } from 'vitest';
 
-import { array, bool, object, record, scalar } from '@/shared/persistence-codec';
+import { array, bool, object, objectWithContext, record, scalar } from '@/shared/persistence-codec';
 
 describe('persistence codec primitives', () => {
 	test('object codecs omit defaults and round-trip escaped record values', () => {
@@ -65,6 +65,30 @@ describe('persistence codec primitives', () => {
 		const contextual = scalar<{ fallback: string }>().default(({ fallback }) => fallback);
 		expect(contextual.encode('configured', { fallback: 'configured' })).toBeNull();
 		expect(contextual.decode(null, { fallback: 'configured' })).toBe('configured');
+	});
+
+	test('binds the context while inferring the state of nested codecs', () => {
+		type Context = { fallback: string; limit: number };
+		const contextual = objectWithContext<Context>();
+		const item = contextual({
+			name: scalar<{ fallback: string }>().default(({ fallback }) => fallback),
+			active: bool(),
+		});
+		const codec = contextual({ items: array(item) }).refine((state, context) => {
+			expectTypeOf(context).toEqualTypeOf<Context>();
+			expectTypeOf(state).toEqualTypeOf<{ items: { name: string; active: boolean }[] }>();
+			return state.items.length <= context.limit;
+		});
+		const context = { fallback: 'word', limit: 1 };
+		const value = { items: [{ name: 'word', active: true }] };
+		expect(codec.decode(codec.encode(value, context), context)).toEqual(value);
+		expectTypeOf<typeof codec.decode>().parameter(1).toEqualTypeOf<Context>();
+		const plain = scalar();
+		expectTypeOf<typeof plain.decode>().parameter(1).toBeUnknown();
+		// @ts-expect-error The outer codec must supply the context of its children.
+		object({ items: array(item) });
+		// @ts-expect-error The bound context has no locale.
+		contextual({ value: scalar<{ locale: string }>() });
 	});
 
 	test('strict object codecs reject duplicate and unsupported keys', () => {

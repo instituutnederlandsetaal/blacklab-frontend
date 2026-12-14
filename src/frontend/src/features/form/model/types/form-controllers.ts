@@ -1,9 +1,11 @@
 import type { AnyFieldDefinition, FieldNodeProps, FieldState } from '@/features/form/model/field-component-props';
-import type { Emit, FormOutputName, FormOutputValues, ResultPreset, SummaryInput } from '@/features/form/model/types/form-output';
+import type { Emit, FormOutputName, ResultPreset, SummaryInput } from '@/features/form/model/types/form-output';
 import type { BaseFieldNode, FormFieldNode } from '@/features/form/model/types/form-shape';
 
+import { combineCqlPatterns } from '@/shared/blacklab-query/compile';
+import { isCqlPatternNode, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
 import type { Translate } from '@/shared/i18n/types';
-import type { PersistenceCodec } from '@/shared/persistence-codec';
+import type { CodecFunctions } from '@/shared/persistence-codec';
 
 type FormRuntimeCorpus = {
 	readonly indexId?: string;
@@ -27,7 +29,7 @@ export type FieldPersistenceContext<Extra> = {
 type FieldPersistence<State, Extra> = {
 	/** Short stable key used under the scoped f.* URL namespace. Must be unique within the active form. */
 	key: (config: FieldControllerProps<Extra>, runtime: FormRuntimeContext) => string;
-	codec: PersistenceCodec<State, FieldPersistenceContext<Extra>>;
+	codec: CodecFunctions<State, FieldPersistenceContext<Extra>>;
 };
 
 export type FieldController<Kind extends string = string, State = any, Extra = object> = {
@@ -44,22 +46,15 @@ export type FieldController<Kind extends string = string, State = any, Extra = o
 
 export type AnyFieldController = FieldController<string, any, any>;
 
-/** Collect the sole output accepted by a compound controller. */
-export function gatherOutput<Name extends FormOutputName>(
-	field: FormFieldNode,
-	state: unknown,
-	runtime: FormRuntimeContext,
-	name: Name,
-	isValue: (value: unknown) => value is FormOutputValues[Name],
-): FormOutputValues[Name][] {
-	const values: FormOutputValues[Name][] = [];
-	const sink = (output: unknown, value: unknown): void => {
-		if (output !== name) throw new Error(`Unexpected '${String(output)}' output from embedded field '${field.id}'.`);
-		if (!isValue(value)) throw new Error(`Malformed '${name}' output from embedded field '${field.id}'.`);
-		values.push(value);
-	};
-	field.controller.collect(field, runtime, state, sink);
-	return values;
+/** An embedded query field may emit only pattern nodes. */
+export function gatherPattern(field: FormFieldNode, state: unknown, runtime: FormRuntimeContext): CqlPatternNode | null {
+	const patterns: CqlPatternNode[] = [];
+	field.controller.collect(field, runtime, state, (output, value) => {
+		if (output !== 'patt') throw new Error(`Unexpected '${String(output)}' output from embedded field '${field.id}'.`);
+		if (!isCqlPatternNode(value)) throw new Error(`Malformed 'patt' output from embedded field '${field.id}'.`);
+		patterns.push(value);
+	});
+	return combineCqlPatterns(patterns);
 }
 
 /** Controller config derived from a field contract, plus controller-only node props. */

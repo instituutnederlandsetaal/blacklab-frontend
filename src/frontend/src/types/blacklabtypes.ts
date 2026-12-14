@@ -1,13 +1,9 @@
-/** @public */
 export type BLCollocationType = 'proximity' | 'relsources' | 'reltargets';
-/** @public */
 export const isBLCollocationType = (value: unknown): value is BLCollocationType => value === 'proximity' || value === 'relsources' || value === 'reltargets';
-/** @public */
 export type BLCollocationScorer = (string & {}) | 'coll-dice' | 'coll-salience';
 
 /**
  * Parameters specific to BlackLab's collocations endpoint.
- * @public
  */
 export type BLCollocationOptions = {
 	/** Optional BCQL pattern restricting which collocates are considered. */

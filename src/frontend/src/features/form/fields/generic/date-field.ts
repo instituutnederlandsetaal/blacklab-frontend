@@ -2,7 +2,7 @@ import type { RangeMode, RangeModeOption } from '@/features/form/fields/generic/
 import type { NamedFieldComponentProps, NamedFieldDefinition } from '@/features/form/model/field-component-props';
 
 import type { DateValue } from '@/shared/utils/date-utils';
-/** @public Date value type retained alongside the date-field definition. */
+/** Date value type retained alongside the date-field definition. */
 export type { DateValue } from '@/shared/utils/date-utils';
 
 export type DateFieldState = {

@@ -5,17 +5,18 @@ import type { FormOverrides } from './blacklab-params';
 
 import { isCqlPatternNode, isLuceneNode, type CqlPatternNode, type LuceneNode } from '@/shared/blacklab-query/nodes';
 
-type CollocationContext = number | readonly [number, number];
+/** An explicit null prevents an invalid window from falling back to the target default. */
+type CollocationContext = null | number | readonly [number, number];
 
 function isSafeNonNegativeInteger(value: unknown): value is number {
 	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 function isCollocationContext(value: unknown): value is CollocationContext {
-	return isSafeNonNegativeInteger(value) || (Array.isArray(value) && value.length === 2 && value.every(isSafeNonNegativeInteger));
+	return value === null || isSafeNonNegativeInteger(value) || (Array.isArray(value) && value.length === 2 && value.every(isSafeNonNegativeInteger));
 }
 
-export type FormOutputValues = Required<Omit<FormOverrides, 'patt' | 'collpatt' | 'filter' | 'context'>> & {
+type FormOutputValues = Required<Omit<FormOverrides, 'patt' | 'collpatt' | 'filter' | 'context'>> & {
 	patt: CqlPatternNode;
 	collpatt: CqlPatternNode;
 	filter: LuceneNode;

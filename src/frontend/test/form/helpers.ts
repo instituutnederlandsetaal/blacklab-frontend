@@ -62,12 +62,14 @@ export const TestTextField = defineComponent({
 	},
 });
 
+export const testTextCodec = object({ value: scalar().default('').atRoot() }).default({ value: '' });
+
 export const testTextController = defineFieldController<'test-text', TestTextFieldDefinition>({
 	kind: 'test-text',
 	createDefaultState: () => ({ value: '' }),
 	persistence: {
 		key: config => config.annotationId,
-		codec: object({ value: scalar().default('').atRoot() }).default({ value: '' }),
+		codec: testTextCodec,
 	},
 	outputs: ['patt'],
 	collect(config, _runtime, state, emit) {

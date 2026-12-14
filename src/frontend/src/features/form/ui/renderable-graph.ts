@@ -1,7 +1,7 @@
 import { shallowReactive } from 'vue';
 
 import { createRenderedNodeProps } from '@/features/form/model/field-component-props';
-import type { FormNode } from '@/features/form/model/types';
+import type { FormNode, FormOverrides } from '@/features/form/model/types';
 import type { AnyVueComponent } from '@/types/helpers';
 
 import useUid from '@/shared/utils/uid';
@@ -16,6 +16,7 @@ export type RenderableFormNode = {
 
 type FormRenderingRuntime = {
 	state: {
+		rawOverrides: { value: FormOverrides };
 		state: { value: Record<string, unknown> };
 	};
 };
@@ -37,6 +38,10 @@ export function renderFormNode(node: FormNode, runtime: FormRenderingRuntime): R
 		const props: Record<string, unknown> = {
 			field: node,
 			htmlId: `${node.id}_${idSuffix}`,
+			// Embedded editors inherit the disabled state of the field that owns the output.
+			get disabled() {
+				return node.controller.outputs.some(output => output in runtime.state.rawOverrides.value);
+			},
 			get modelValue() {
 				return runtime.state.state.value[node.id];
 			},
