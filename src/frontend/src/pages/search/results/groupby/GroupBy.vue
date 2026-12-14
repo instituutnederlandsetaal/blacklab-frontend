@@ -191,8 +191,9 @@ import * as FilterModule from '@/app/legacy-stores/filter-store';
 import { useCustomizations } from '@/customization-api/internal/internal-api';
 import { useCorpus } from '@/features/corpus/corpus-context';
 import { useResultsState } from '@/pages/search/model/results/results-state';
+import { humanizeGroupByOrSortBy } from '@/pages/search/results/groupby/group-labels';
 import type { ContextLabel, ContextPositional, GroupBy, GroupByContext } from '@/pages/search/results/groupby/grouping';
-import { humanizeGroupByOrSortBy, isValidGroupBy, parseGroupBy, serializeSortByOrGroupBy } from '@/pages/search/results/groupby/grouping';
+import { groupByHit, isValidGroupBy, parseGroupBy, serializeSortByOrGroupBy } from '@/pages/search/results/groupby/grouping';
 import { getHighlightColors, mergeMatchInfos } from '@/pages/search/results/table/hit-highlighting';
 import { snippetParts } from '@/pages/search/results/table/table-layout';
 import type { CaptureAndRelation, HitToken, TokenHighlight } from '@/types/apptypes';
@@ -681,19 +682,7 @@ function clear() {
 	if (storeValue.value.length) apply();
 }
 function addAnnotation() {
-	addedCriteria.value.push({
-		type: 'context',
-		fieldName: mainSearchField.value,
-		annotation: defaultAnnotation.value,
-		context: {
-			type: 'positional',
-			position: 'H',
-			whichTokens: 'all',
-			start: 1,
-			end: contextsize.value,
-		},
-		caseSensitive: false,
-	});
+	addedCriteria.value.push(groupByHit({ annotation: defaultAnnotation.value, fieldName: mainSearchField.value, contextSize: contextsize.value }));
 	selectedCriteriumIndex.value = addedCriteria.value.length - 1;
 }
 function addMetadata() {

@@ -8,6 +8,7 @@ import {
 	normalizeBlackLabVersion,
 	type BLAnnotatedField,
 	type BLCollocationsParameters,
+	type BLCollocationsResponse,
 	type BLDocGroupResults,
 	type BLDocGroupResultsV4,
 	type BLDocResults,
@@ -289,11 +290,7 @@ export const createBlackLabApi = (settings: Omit<EndpointSettings, 'user'> & { u
 		getCollocations: <TParams extends BLCollocationsParameters>(indexId: string, params: TParams, requestParameters?: AxiosRequestConfig) => {
 			if (!params.patt) return rejectedRequest(new ApiError('Info', 'Cannot get collocations without a pattern.', 'No results', undefined));
 			const searchParams = { ...params, subcorpussize: true };
-			// The endpoint derives the grouping property from annotation/sensitivity.
-			delete searchParams.group;
-			return endpoint
-				.getOrPostCancelable<RawHitResults>(paths.collocations(indexId), searchParams, requestParameters)
-				.then(r => normalizeHitResponse(r) as TParams extends { viewgroup: string } ? BLHitResults : BLHitGroupResults);
+			return endpoint.getOrPostCancelable<RawHitResults>(paths.collocations(indexId), searchParams, requestParameters).then(r => normalizeHitResponse(r) as BLCollocationsResponse<TParams>);
 		},
 
 		getHits: <T extends BLHitResults | BLHitGroupResults = BLHitResults | BLHitGroupResults>(indexId: string, params: BLSearchParameters, requestParameters?: AxiosRequestConfig) => {

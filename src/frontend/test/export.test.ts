@@ -55,9 +55,12 @@ describe('Export', () => {
 		const displayedResults = results();
 		Object.assign(displayedResults.summary.params, {
 			context: '3:4',
-			hitfiltercrit: 'hit:lemma:i',
-			hitfilterval: 'cws:contents%lemma:i:ship',
-			patt: 'meet([pos="N.*"], [word="water"],-3,4)',
+			group: 'hit:lemma:i',
+			viewgroup: 'cws:contents%lemma:i:ship',
+			colltype: 'proximity',
+			scorertype: 'coll-dice',
+			collpatt: '[pos="N.*"]',
+			patt: '[word="water"]',
 		});
 		const originalParams = { ...displayedResults.summary.params };
 		const wrapper = shallowMount(Export, {
@@ -75,13 +78,13 @@ describe('Export', () => {
 			csvsepline: false,
 			csvsummary: true,
 			first: 0,
-			hitfiltercrit: 'hit:lemma:i',
-			hitfilterval: 'cws:contents%lemma:i:ship',
+			group: 'hit:lemma:i',
+			viewgroup: 'cws:contents%lemma:i:ship',
 			listmetadatavalues: 'latest-metadata',
 			listspanattributes: '',
 			listvalues: 'latest-annotation',
 			number: 20,
-			patt: 'meet([pos="N.*"], [word="water"],-3,4)',
+			patt: 'meet([pos="N.*"], [word="water"],-4,3)',
 		});
 		expect(displayedResults.summary.params).toEqual(originalParams);
 	});

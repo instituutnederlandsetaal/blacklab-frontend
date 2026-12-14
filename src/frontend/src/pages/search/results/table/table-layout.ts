@@ -1,5 +1,6 @@
 import type { StyleValue } from 'vue';
 
+import { hitsParameters } from '@/pages/search/model/results/collocation-request';
 import type {
 	HitContext,
 	HitToken,
@@ -520,11 +521,12 @@ function makeHitRows(results: BLHitResults, info: DisplaySettingsForRendering): 
 	const r: Array<DocRowData | HitRowData> = [];
 	let prevRes: Result<any> | undefined;
 	const colors = Highlights.getHighlightColors(results.summary);
+	const query = hitsParameters(getSearchParameters(results));
 	for (let i = 0; i < results.hits.length; i++) {
 		const hit = results.hits[i];
 		if (prevRes?.doc.docPid !== hit.docPid) {
 			// every time the doc changes, add a new doc title row.
-			prevRes = { doc: { docInfo: results.docInfos[hit.docPid], docPid: hit.docPid }, query: getSearchParameters(results) } as Result<undefined>;
+			prevRes = { doc: { docInfo: results.docInfos[hit.docPid], docPid: hit.docPid }, query } as Result<undefined>;
 			r.push(makeDocRow(prevRes, info, i));
 		}
 		prevRes.hit = hit;

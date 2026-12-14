@@ -158,11 +158,11 @@ describe('GroupRowDetails', () => {
 		expect(wrapper.getComponent({ name: 'GenericTable' }).props('rows').rows).toHaveLength(1);
 	});
 
-	test('converts a collocation group to a hits request for inline context previews', async () => {
+	test('previews a collocate by identity and stops when the hit window ends before the co-occurrence count', async () => {
 		const wrapper = shallowMount(GroupRowDetails, {
 			global: { plugins: [api, corpusContext] },
 			props: {
-				row: { id: 'lemma:ship', size: 12 } as never,
+				row: { id: 'cws:contents%lemma:i:ship', size: 45 } as never,
 				info: renderingInfo(),
 				cols: { hitColumns: [], docColumns: [], groupColumns: [], groupModeOptions: [] },
 				type: 'hits',
@@ -173,7 +173,7 @@ describe('GroupRowDetails', () => {
 					collpatt: '[pos="N.*"]',
 					colltype: 'proximity',
 					context: '3:4',
-					annotation: 'lemma',
+					group: 'hit:lemma:i',
 					scorertype: 'coll-dice',
 					filter: 'author:Austen',
 					number: 99,
@@ -183,20 +183,23 @@ describe('GroupRowDetails', () => {
 			},
 		});
 
+		const request = deferredRequest();
+		api.blacklabApi.getCollocations.mockReturnValue(request.request);
 		await wrapper.setProps({ open: true });
-		expect(api.blacklabApi.getHits).toHaveBeenCalledWith('test', {
-			patt: 'meet([pos="N.*"], [word="water"],-3,4)',
-			hitfiltercrit: 'hit:lemma:i',
-			hitfilterval: 'lemma:ship',
-			context: 5,
-			filter: 'author:Austen',
-			number: 12,
+		expect(api.blacklabApi.getCollocations).toHaveBeenCalledWith('test', {
+			...wrapper.props('query'),
+			viewgroup: 'cws:contents%lemma:i:ship',
+			number: 20,
 			first: 0,
+			sort: undefined,
 		});
-		expect(api.blacklabApi.getCollocations).not.toHaveBeenCalled();
+		expect(api.blacklabApi.getHits).not.toHaveBeenCalled();
 
-		requests[0].resolve(hitResults(0, 12));
+		const hits = hitResults(0, 12);
+		hits.summary.results.window!.hasNext = false;
+		request.resolve(hits);
 		await flush();
+		expect(wrapper.text()).not.toContain('results.table.loadMoreConcordances');
 		expect(wrapper.text()).toContain('collocations.results.openAllContexts');
 		expect(wrapper.get('button.close-concordances').attributes()).toMatchObject({
 			'aria-label': 'results.table.close',

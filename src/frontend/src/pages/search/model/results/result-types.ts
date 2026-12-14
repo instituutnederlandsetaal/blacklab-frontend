@@ -4,10 +4,8 @@ export type EffectiveCollocationParameters = BLCollocationsParameters & {
 	number: number;
 	colltype: 'proximity';
 	context: number | string;
-	annotation: string;
-	sensitive: boolean;
+	group: string;
 	scorertype: BLCollocationScorer;
-	group?: never;
 };
 
 export type EffectiveSearchParameters = BLSearchParameters | EffectiveCollocationParameters;

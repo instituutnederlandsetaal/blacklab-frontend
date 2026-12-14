@@ -154,7 +154,7 @@ describe('ResultTotals', () => {
 		expect(wrapper.emitted('update')).toEqual([[firstPoll], [secondPoll], [replacementPoll]]);
 	});
 
-	test('uses co-occurrence semantics and omits the token-space percentage for collocation requests', () => {
+	test('uses co-occurrence semantics and omits the token-space percentage for collocation requests', async () => {
 		const summary = result(23, 'finished').summary;
 		const initialResults: BLHitGroupResults = {
 			hitGroups: [],
@@ -172,7 +172,7 @@ describe('ResultTotals', () => {
 				annotatedFieldId: 'contents',
 				executedRequest: {
 					operation: 'collocations',
-					params: { number: 20, patt: '[]', colltype: 'proximity', context: 5, annotation: 'word', sensitive: false, scorertype: 'coll-dice' },
+					params: { number: 20, patt: '[]', colltype: 'proximity', context: 5, group: 'hit:word:i', scorertype: 'coll-dice' },
 				},
 				indexId: 'first',
 				initialResults,
@@ -184,6 +184,15 @@ describe('ResultTotals', () => {
 		expect(wrapper.find('.totals-percentage').exists()).toBe(false);
 		expect(wrapper.text()).toContain('23');
 		expect(wrapper.text()).not.toContain('47');
+
+		await wrapper.setProps({
+			executedRequest: {
+				operation: 'collocations',
+				params: { number: 20, patt: '[]', colltype: 'proximity', context: 5, group: 'hit:word:i', scorertype: 'coll-dice', viewgroup: 'cws:contents%word:i:ship' },
+			},
+			initialResults: result(3, 'finished'),
+		});
+		expect(wrapper.text()).toContain('results.resultsTotals.hits');
 	});
 
 	test('retries failed counts and resumes paused counts through the buttons', async () => {

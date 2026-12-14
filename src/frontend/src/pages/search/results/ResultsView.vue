@@ -137,10 +137,10 @@ import { useRouter } from 'vue-router';
 
 import { useCustomizations } from '@/customization-api/internal/internal-api';
 import { useCorpus } from '@/features/corpus/corpus-context';
-import { createCollocationHitsParameters } from '@/pages/search/model/results/collocation-request';
 import { isEffectiveCollocationParameters, type ExecutedSearchRequest } from '@/pages/search/model/results/result-types';
 import { useResultsState, type ResultView } from '@/pages/search/model/results/results-state';
-import { humanizeGroupByOrSortBy, humanizeSerializedGroupBy, parseSortBy } from '@/pages/search/results/groupby/grouping';
+import { humanizeGroupByOrSortBy, humanizeSerializedGroupBy } from '@/pages/search/results/groupby/group-labels';
+import { parseSortBy } from '@/pages/search/results/groupby/grouping';
 import type { DisplaySettingsForRendering } from '@/pages/search/results/table/table-layout';
 import { makeColumns, makeRows } from '@/pages/search/results/table/table-layout';
 import type { NormalizedAnnotation } from '@/types/apptypes';
@@ -149,7 +149,7 @@ import * as BLTypes from '@/types/blacklabtypes';
 import { useBlackLabApi } from '@/shared/api';
 import { getSearchParameters, getTotalAvailableResults } from '@/shared/blacklab-helpers/normalize/result-helpers';
 import { debugLog } from '@/shared/debug/debug';
-import { ApiError } from '@/shared/http/error';
+import type { ApiError } from '@/shared/http/error';
 import type { CancelableRequest } from '@/shared/http/request';
 import { useI18n } from '@/shared/i18n';
 import { articleLocation } from '@/shared/url/article-link';
@@ -319,21 +319,7 @@ function refresh() {
 		clearResults.value = false;
 	}
 
-	let executed: ExecutedSearchRequest;
-	if (isEffectiveCollocationParameters(currentParams)) {
-		if (currentParams.viewgroup) {
-			const hitParams = createCollocationHitsParameters(currentParams);
-			if (!hitParams) {
-				setError(new ApiError('Info', 'Invalid collocation context window.', 'No results', undefined));
-				return;
-			}
-			executed = { operation: 'hits', params: hitParams };
-		} else {
-			executed = { operation: 'collocations', params: currentParams };
-		}
-	} else {
-		executed = { operation: id, params: currentParams };
-	}
+	const executed: ExecutedSearchRequest = isEffectiveCollocationParameters(currentParams) ? { operation: 'collocations', params: currentParams } : { operation: id, params: currentParams };
 	const params = executed.params;
 
 	const axiosParams = { headers: { 'Cache-Control': 'no-cache' } };
@@ -359,7 +345,7 @@ function refresh() {
 					const remaining = groupBy.value.filter(group => !/^-?(capture|span-attribute):/i.test(group));
 					if (remaining.length < groupBy.value.length) groupBy.value = remaining;
 				}
-				setError(data, executed.operation === 'collocations' || !!params.group);
+				setError(data, !!params.group && !params.viewgroup);
 			},
 		)
 		.finally(scrollToResults);
@@ -535,9 +521,7 @@ watch(
 		() => activeSearchParameters.value?.searchfield,
 		() => {
 			const params = activeSearchParameters.value;
-			return isEffectiveCollocationParameters(params)
-				? JSON.stringify([params.colltype, params.collpatt, params.context, params.within, params.reltype, params.annotation, params.sensitive])
-				: undefined;
+			return isEffectiveCollocationParameters(params) ? JSON.stringify([params.colltype, params.collpatt, params.context, params.within, params.reltype, params.group]) : undefined;
 		},
 	],
 	() => {

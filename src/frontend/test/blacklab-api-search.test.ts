@@ -62,7 +62,7 @@ test.each(searches)('$name preserves caller inputs, requests subcorpus totals, a
 	expect(sent.cancelled).toBe(true);
 });
 
-test.each(['4.2.0', '5.0.0'])('getCollocations preserves caller inputs, omits client grouping, and supports cancellation on BlackLab %s', async blacklabVersion => {
+test.each(['4.2.0', '5.0.0'])('getCollocations preserves caller inputs, sends the grouping property, and supports cancellation on BlackLab %s', async blacklabVersion => {
 	const http = createMockHttp();
 	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion, axiosOptions: { adapter: http.adapter } });
 	const params: BLCollocationsParameters = {
@@ -70,8 +70,6 @@ test.each(['4.2.0', '5.0.0'])('getCollocations preserves caller inputs, omits cl
 		collpatt: '[lemma="ship"]',
 		colltype: 'proximity',
 		context: 5,
-		annotation: 'lemma',
-		sensitive: false,
 		scorertype: 'coll-dice',
 		group: 'hit:word:s',
 		subcorpussize: false,
@@ -82,7 +80,7 @@ test.each(['4.2.0', '5.0.0'])('getCollocations preserves caller inputs, omits cl
 
 	const request = api.getCollocations('owner:corpus', params, config);
 	const sent = await http.nextRequest();
-	const { group: _group, subcorpussize: _subcorpussize, ...expectedParams } = originalParams;
+	const { subcorpussize: _subcorpussize, ...expectedParams } = originalParams;
 	const v4 = blacklabVersion.startsWith('4');
 	expect(Object.fromEntries(sent.query)).toEqual({
 		...Object.fromEntries(Object.entries(expectedParams).map(([key, value]) => [key, String(value)])),
@@ -120,11 +118,11 @@ test('getCollocations returns grouped results', async () => {
 test('getCollocations returns hits when a group is selected', async () => {
 	const http = createMockHttp();
 	const api = await createBlackLabApi({ baseUrl: '/blacklab', user: appUser(), blacklabVersion: '5.0.0', axiosOptions: { adapter: http.adapter } });
-	const raw = { hits: [], docInfos: {}, summary: { params: { patt: '[]', number: 20, viewgroup: 'lemma:ship' }, results: {} } };
-	const request = api.getCollocations('owner:corpus', { patt: '[]', viewgroup: 'lemma:ship' });
+	const raw = { hits: [], docInfos: {}, summary: { params: { patt: '[]', number: 20, group: 'hit:lemma:i', viewgroup: 'cws:contents%lemma:i:ship' }, results: {} } };
+	const request = api.getCollocations('owner:corpus', { patt: '[]', group: 'hit:lemma:i', viewgroup: 'cws:contents%lemma:i:ship' });
 	const sent = await http.nextRequest();
 	expect(sent.config.url).toBe('corpora/owner:corpus/collocations/');
-	expect(Object.fromEntries(sent.query)).toEqual({ api: '5', patt: '[]', viewgroup: 'lemma:ship', subcorpussize: 'true' });
+	expect(Object.fromEntries(sent.query)).toEqual({ api: '5', patt: '[]', group: 'hit:lemma:i', viewgroup: 'cws:contents%lemma:i:ship', subcorpussize: 'true' });
 	sent.respond(raw);
 	await expect(request).resolves.toEqual(raw);
 });

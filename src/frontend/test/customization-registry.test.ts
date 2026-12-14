@@ -9,7 +9,7 @@ import { createCustomizations, useCustomizations } from '@/customization-api/int
 import { createCustomizationRegistry, useCustomizationRegistry } from '@/customization-api/registry';
 import type { CorpusContext } from '@/features/corpus/corpus-context';
 import { createFilterStoreAdapter } from '@/interop/legacy-store-adapters/filters';
-import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/grouping';
+import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/group-labels';
 import type { Corpus, FilterDefinition } from '@/types/apptypes';
 
 function createCorpus(id: string): Corpus {

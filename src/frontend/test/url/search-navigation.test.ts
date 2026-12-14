@@ -290,15 +290,15 @@ describe('search URLs and browser history', () => {
 			results.setSampleSize(25);
 			const view = results.view('hits');
 			view.setCollocationScorer('coll-salience');
-			view.setViewGroup('word:ship');
-			view.state.sort = '-size';
+			view.setViewGroup('cws:contents%word:s:ship');
+			view.state.sort = '-hitposition';
 		});
 		const url = window.location.href;
 		expect(Object.fromEntries(new URL(url).searchParams)).toMatchObject({
 			...Object.fromEntries(Object.entries(params).map(([key, value]) => [key, String(value)])),
 			scorertype: 'coll-salience',
-			viewgroup: 'word:ship',
-			sort: '-size',
+			viewgroup: 'cws:contents%word:s:ship',
+			sort: '-hitposition',
 			sample: '25',
 			sampleseed: '123',
 			first: '0',
@@ -313,7 +313,16 @@ describe('search URLs and browser history', () => {
 		expect(runtime.value.state.state.value.late).not.toEqual({ value: 'unsent draft', caseSensitive: false });
 		expect(saved).toEqual(history);
 		expect(window.history.length).toBe(browserEntries);
-		expect(activeSearchParameters.value).toMatchObject({ ...params, scorertype: 'coll-salience', viewgroup: 'word:ship', sort: '-size', sample: 25, sampleseed: 123 });
+		const { annotation: _annotation, sensitive: _sensitive, ...shared } = params;
+		expect(activeSearchParameters.value).toMatchObject({
+			...shared,
+			group: 'hit:word',
+			scorertype: 'coll-salience',
+			viewgroup: 'cws:contents%word:s:ship',
+			sort: '-hitposition',
+			sample: 25,
+			sampleseed: 123,
+		});
 		expect(window.location.href).toBe(url);
 	});
 

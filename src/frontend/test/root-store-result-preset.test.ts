@@ -194,20 +194,21 @@ describe('compiled-form result handoff', () => {
 			colltype: 'proximity',
 			context: '3:4',
 			within: 's',
-			annotation: 'word',
-			sensitive: true,
+			group: 'hit:word',
 			scorertype: 'coll-salience',
 			samplenum: 7,
 			sampleseed: 123,
 			sort: '-size',
 		});
-		expect(params).not.toHaveProperty('group');
 		expect(params).not.toHaveProperty('viewgroup');
 		expect(params).not.toHaveProperty('pattgapdata');
 		expect(params).not.toHaveProperty('adjusthits');
 		expect(params).not.toHaveProperty('withspans');
 		expect(results.selectedViewName).toBe('hits');
 		expect(results.view('hits').state).toMatchObject({ collocationScorer: 'coll-salience', groupBy: [], viewGroup: null, sort: '-size', groupDisplayMode: 'table' });
+
+		results.view('hits').setViewGroup('cws:contents__nl%word:s:Boot');
+		expect(results.parameters.value).toEqual({ ...params, first: 0, viewgroup: 'cws:contents__nl%word:s:Boot', sort: undefined });
 	});
 
 	test('clears stale ordinary result state on a fresh collocation submit', () => {
@@ -218,6 +219,8 @@ describe('compiled-form result handoff', () => {
 		view.state.sort = 'field:title';
 
 		searchFromSubmit(snapshot(collocationParams(), { resultPreset: 'table' }));
+
+		expect(results.parameters.value?.group).toBe('hit:lemma:i');
 
 		expect(view.state).toMatchObject({ collocationScorer: 'coll-dice', groupBy: [], viewGroup: null, sort: 'score', groupDisplayMode: 'table' });
 	});

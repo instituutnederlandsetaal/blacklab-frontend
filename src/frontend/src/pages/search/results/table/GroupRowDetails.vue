@@ -7,7 +7,7 @@
 						<span class="fa fa-angle-double-right"></span>
 						{{ operation === 'collocations' ? $t('collocations.results.openAllContexts') : $t('results.table.viewDetailedConcordances') }}
 					</button>
-					<button type="button" v-if="offset < row.size" :disabled="loading" class="btn btn-sm btn-default" @click="loadNext()">
+					<button type="button" v-if="offset !== null" :disabled="loading" class="btn btn-sm btn-default" @click="loadNext()">
 						<template v-if="loading"><Spinner :inline="true" /> {{ $t('results.table.loading') }}</template>
 						<template v-else>{{ $t('results.table.loadMoreConcordances') }}</template>
 					</button>
@@ -23,7 +23,7 @@
 						<span class="fa fa-angle-double-right"></span>
 						{{ operation === 'collocations' ? $t('collocations.results.openAllContexts') : $t('results.table.viewDetailedConcordances') }}
 					</button>
-					<button type="button" v-if="offset < row.size" :disabled="loading" class="btn btn-sm btn-default" @click="loadNext()">
+					<button type="button" v-if="offset !== null" :disabled="loading" class="btn btn-sm btn-default" @click="loadNext()">
 						<template v-if="loading"><Spinner inline /> {{ $t('results.table.loading') }}</template>
 						<template v-else>{{ $t('results.table.loadMoreConcordances') }}</template>
 					</button>
@@ -47,15 +47,12 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 
 import { useCorpus } from '@/features/corpus/corpus-context';
-import { createCollocationHitsParameters } from '@/pages/search/model/results/collocation-request';
-import type { EffectiveCollocationParameters } from '@/pages/search/model/results/result-types';
 import type { IRowProps } from '@/pages/search/results/table/IRow';
 import type { GroupRowData, Rows } from '@/pages/search/results/table/table-layout';
 import { makeRows } from '@/pages/search/results/table/table-layout';
-import type { BLDocResults, BLHitResults, BLSearchParameters } from '@/types/blacklabtypes';
+import type { BLDocResults, BLHitResults } from '@/types/blacklabtypes';
 
 import { useBlackLabApi } from '@/shared/api';
-import { ApiError } from '@/shared/http/error';
 import { useRequestResource } from '@/shared/loadable/request-resource';
 
 import GenericTable from '@/pages/search/results/table/GenericTable.vue';
@@ -69,10 +66,10 @@ const corpus = useCorpus();
 const previewInfo = computed(() => ({ ...props.info, selectedRange: null, detailedAnnotations: [] }));
 
 const rows = shallowRef<Rows>();
-const offset = ref(0);
+const offset = ref<number | null>(0);
 const page = useRequestResource<number, void>(async (first, run) => {
 	const number = Math.min(20, props.row.size - first);
-	const params: BLSearchParameters = {
+	const params = {
 		...props.query,
 		first,
 		number,
@@ -80,19 +77,20 @@ const page = useRequestResource<number, void>(async (first, run) => {
 		sort: corpus.value.isParallelCorpus ? 'alignments' : undefined,
 	};
 	const index = corpus.value.id;
-	let request;
-	if (props.operation === 'collocations') {
-		const hits = createCollocationHitsParameters(params as EffectiveCollocationParameters);
-		if (!hits) throw new ApiError('Invalid collocation request', 'The contexts for this collocate could not be requested.', 'No results', undefined);
-		request = blacklab.getHits<BLHitResults>(index, hits);
-	} else {
-		request = props.type === 'hits' ? blacklab.getHits<BLHitResults>(index, params) : blacklab.getDocs<BLDocResults>(index, params);
-	}
+	const request =
+		props.operation === 'collocations'
+			? blacklab.getCollocations(index, { ...params, patt: props.query?.patt ?? '' })
+			: props.type === 'hits'
+				? blacklab.getHits<BLHitResults>(index, params)
+				: blacklab.getDocs<BLDocResults>(index, params);
 	const results = await run.wait<BLHitResults | BLDocResults>(request);
 	run.signal.throwIfAborted();
 	const next = makeRows(results, previewInfo.value).rows.filter(row => row.type === (props.type === 'hits' ? 'hit' : 'doc'));
 	rows.value = { rows: [...(rows.value?.rows ?? []), ...next] };
-	offset.value = first + number;
+	// One collocate can occur near several keywords, so the hit window can end before row.size.
+	const window = results.summary.results.window;
+	const nextOffset = first + (window?.actualSize ?? number);
+	offset.value = window?.hasNext === false || nextOffset >= props.row.size ? null : nextOffset;
 });
 const loading = computed(() => page.state.value.loading);
 const errorMessage = computed(() => {
@@ -104,7 +102,7 @@ const errorMessage = computed(() => {
 });
 
 function loadNext() {
-	if (offset.value < props.row.size && !loading.value && !errorMessage.value) page.run(offset.value);
+	if (offset.value !== null && !loading.value && !errorMessage.value) page.run(offset.value);
 }
 
 watch([() => props.row.id, () => props.row.size, () => props.query, () => props.type, () => props.operation, () => corpus.value.id], () => {

@@ -28,6 +28,7 @@ import { computed, ref } from 'vue';
 
 import { useCustomizations } from '@/customization-api/internal/internal-api';
 import { useCorpus } from '@/features/corpus/corpus-context';
+import { hitsParameters } from '@/pages/search/model/results/collocation-request';
 import type { BLSearchResult } from '@/types/blacklabtypes';
 import { hasPatternInfo } from '@/types/blacklabtypes';
 
@@ -64,7 +65,7 @@ function downloadCsv(excel: boolean) {
 	if (downloadInProgress.value || !results) return;
 	downloadInProgress.value = true;
 	const apiCall = type === 'hits' ? blacklab.getHitsCsv : blacklab.getDocsCsv;
-	const params = { ...getSearchParameters(results) };
+	const params = { ...hitsParameters(getSearchParameters(results)) };
 	const annotations = customizations.resultDetailedAnnotationIds();
 	const metadata = customizations.resultDetailedMetadataIds();
 	if (annotations) params.listvalues = annotations.join(',');

@@ -87,7 +87,7 @@ import { useRouter } from 'vue-router';
 import { useCorpus } from '@/features/corpus/corpus-context';
 import { writeQueryFile } from '@/pages/search/history/query-file';
 import { useQueryHistory, type HistoryEntry } from '@/pages/search/history/query-history';
-import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/grouping';
+import { humanizeSerializedGroupBy } from '@/pages/search/results/groupby/group-labels';
 import { replaySearch } from '@/pages/search/url/search-navigation';
 
 import { useI18n } from '@/shared/i18n';

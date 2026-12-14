@@ -49,7 +49,7 @@ function mockParameters() {
 			...(view.viewGroup ? { viewgroup: view.viewGroup } : {}),
 		};
 		if (effective.colltype) {
-			delete effective.group;
+			effective.group = params.group;
 			effective.scorertype = view.collocationScorer ?? effective.scorertype;
 		}
 		return effective as EffectiveSearchParameters;
@@ -452,8 +452,7 @@ describe('ResultsView', () => {
 			collpatt: '[lemma="ship"]',
 			colltype: 'proximity',
 			context: 5,
-			annotation: 'lemma',
-			sensitive: false,
+			group: 'hit:lemma:i',
 			scorertype: 'coll-dice',
 		});
 
@@ -468,11 +467,9 @@ describe('ResultsView', () => {
 			collpatt: '[lemma="ship"]',
 			colltype: 'proximity',
 			context: 5,
-			annotation: 'lemma',
-			sensitive: false,
+			group: 'hit:lemma:i',
 			scorertype: 'coll-dice',
 		});
-		expect(executedParams).not.toHaveProperty('group');
 		expect(executedParams).not.toHaveProperty('viewgroup');
 		expect(config).toEqual({ headers: { 'Cache-Control': 'no-cache' } });
 
@@ -505,7 +502,7 @@ describe('ResultsView', () => {
 	});
 
 	test('clears and scrolls results when the submitted collocation window changes', async () => {
-		Object.assign(params as object, { colltype: 'proximity', context: 5, annotation: 'word', sensitive: false });
+		Object.assign(params as object, { colltype: 'proximity', context: 5, group: 'hit:word:i' });
 		const wrapper = mountViewWithMockParameters();
 		requests[0].resolve(groupedResult('first'));
 		await flush();
@@ -524,8 +521,7 @@ describe('ResultsView', () => {
 			patt: '[word="water"]',
 			colltype: 'proximity',
 			context: 5,
-			annotation: 'lemma',
-			sensitive: false,
+			group: 'hit:lemma:i',
 			scorertype: 'coll-dice',
 		});
 		store.setRange({ first: 20, number: 20 });
@@ -538,17 +534,15 @@ describe('ResultsView', () => {
 		wrapper.findComponent({ name: 'GenericTable' }).vm.$emit('viewgroup', 'ship', 'ship');
 		expect(store.state).toMatchObject({ first: 0, viewGroup: 'ship', sort: null });
 		await nextTick();
-		expect(api.blacklabApi.getCollocations).toHaveBeenCalledOnce();
-		expect(api.blacklabApi.getHits).toHaveBeenCalledOnce();
-		const [indexId, allContextsParameters, config] = api.blacklabApi.getHits.mock.calls[0];
+		expect(api.blacklabApi.getCollocations).toHaveBeenCalledTimes(2);
+		expect(api.blacklabApi.getHits).not.toHaveBeenCalled();
+		const [indexId, allContextsParameters, config] = api.blacklabApi.getCollocations.mock.calls[1];
 		expect(indexId).toBe('test');
 		expect(allContextsParameters).toEqual({
-			context: 5,
+			...api.blacklabApi.getCollocations.mock.calls[0][1],
 			first: 0,
-			hitfiltercrit: 'hit:lemma:i',
-			hitfilterval: 'ship',
-			number: 20,
-			patt: 'meet([], [word="water"],-5,5)',
+			viewgroup: 'ship',
+			sort: undefined,
 		});
 		expect(config).toEqual({ headers: { 'Cache-Control': 'no-cache' } });
 
@@ -558,8 +552,8 @@ describe('ResultsView', () => {
 		await flush();
 		expect(wrapper.findComponent({ name: 'BreadCrumbs' }).props('crumbs')[0].label).toBe('queryForm.collocations');
 		expect(wrapper.findComponent({ name: 'Export' }).props()).toMatchObject({ results: allContextsResult, type: 'hits' });
-		expect(wrapper.findComponent({ name: 'GenericTable' }).props()).toMatchObject({ operation: 'hits', query: allContextsResult.summary.params });
-		expect(wrapper.findComponent({ name: 'Totals' }).props('executedRequest')).toEqual({ operation: 'hits', params: allContextsParameters });
+		expect(wrapper.findComponent({ name: 'GenericTable' }).props()).toMatchObject({ operation: 'collocations', query: allContextsResult.summary.params });
+		expect(wrapper.findComponent({ name: 'Totals' }).props('executedRequest')).toEqual({ operation: 'collocations', params: allContextsParameters });
 
 		await wrapper
 			.findAll('button')
@@ -567,9 +561,9 @@ describe('ResultsView', () => {
 			.trigger('click');
 		expect(store.state).toMatchObject({ first: 20, number: 20, viewGroup: null, sort: 'score' });
 		await nextTick();
-		expect(api.blacklabApi.getCollocations).toHaveBeenCalledTimes(2);
-		expect(api.blacklabApi.getCollocations.mock.calls[1][1]).toMatchObject({ first: 20, number: 20, patt: '[word="water"]', sort: 'score' });
-		expect(api.blacklabApi.getCollocations.mock.calls[1][1]).not.toHaveProperty('viewgroup');
+		expect(api.blacklabApi.getCollocations).toHaveBeenCalledTimes(3);
+		expect(api.blacklabApi.getCollocations.mock.calls[2][1]).toMatchObject({ first: 20, number: 20, patt: '[word="water"]', sort: 'score' });
+		expect(api.blacklabApi.getCollocations.mock.calls[2][1]).not.toHaveProperty('viewgroup');
 	});
 
 	test.each(['empty', 'error'])('can return from %s collocation contexts to the previous list page', async outcome => {
@@ -577,8 +571,7 @@ describe('ResultsView', () => {
 			patt: '[word="water"]',
 			colltype: 'proximity',
 			context: 5,
-			annotation: 'lemma',
-			sensitive: false,
+			group: 'hit:lemma:i',
 			scorertype: 'coll-dice',
 		});
 		store.setRange({ first: 40, number: 20 });
@@ -607,8 +600,7 @@ describe('ResultsView', () => {
 			patt: '[word="water"]',
 			colltype: 'proximity',
 			context: 5,
-			annotation: 'lemma',
-			sensitive: false,
+			group: 'hit:lemma:i',
 			scorertype: 'coll-dice',
 		});
 		store.setRange({ first: 40, number: 20 });
@@ -632,8 +624,7 @@ describe('ResultsView', () => {
 			patt: '[word="water"]',
 			colltype: 'proximity',
 			context: 5,
-			annotation: 'lemma',
-			sensitive: false,
+			group: 'hit:lemma:i',
 			scorertype: 'coll-dice',
 		});
 		store.setGroupBy(['stale']);

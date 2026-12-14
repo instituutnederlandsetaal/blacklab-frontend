@@ -94,7 +94,7 @@ const isLimited = computed(() => value.value?.state === 'limited');
 const isPaused = computed(() => value.value?.state === 'paused');
 const isFinished = computed(() => value.value?.state === 'finished');
 
-const isCollocations = computed(() => props.executedRequest.operation === 'collocations');
+const isCollocations = computed(() => props.executedRequest.operation === 'collocations' && !props.executedRequest.params.viewgroup);
 const isHits = computed(() => props.executedRequest.operation !== 'docs');
 const resultType = computed(() =>
 	isCollocations.value

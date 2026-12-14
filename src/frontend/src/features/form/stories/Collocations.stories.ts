@@ -273,7 +273,7 @@ export const ResultsTable: Story = {
 						patt: '[lemma="water"]',
 						context: '3:5',
 						within: 's',
-						annotation: 'lemma',
+						group: 'hit:lemma:i',
 						scorertype: scorer.value,
 					}) satisfies BLCollocationsParameters,
 			);

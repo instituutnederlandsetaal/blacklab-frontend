@@ -16,10 +16,6 @@ export type BLCollocationOptions = {
 	within?: string;
 	/** Relation type or regular expression (relation-based only). */
 	reltype?: string;
-	/** Annotation used to identify and group collocates. */
-	annotation?: string;
-	/** Whether collocate grouping is case- and accent-sensitive. */
-	sensitive?: boolean;
 	/** Hit-group scorer id. */
 	scorertype?: BLCollocationScorer;
 };
@@ -91,6 +87,12 @@ export type BLSearchParameters = {
 
 /** A collocations request. Only `patt` is required by the endpoint. */
 export type BLCollocationsParameters = Omit<BLSearchParameters, 'number' | 'patt'> & BLCollocationOptions & { patt: string; number?: number };
+
+export type BLCollocationsResponse<P extends BLCollocationsParameters> = P extends { viewgroup: string }
+	? BLHitResults
+	: 'viewgroup' extends keyof P
+		? BLHitResults | BLHitGroupResults
+		: BLHitGroupResults;
 
 // #region Base responses
 

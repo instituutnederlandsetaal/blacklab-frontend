@@ -1,9 +1,4 @@
-import * as FilterModule from '@/app/legacy-stores/filter-store';
-import type { NormalizedAnnotation, NormalizedMetadataField } from '@/types/apptypes';
 import type { BLSearchResult } from '@/types/blacklabtypes';
-
-import { spanFilterId } from '@/shared/blacklab-helpers/span-filters-helper';
-import type { Translate } from '@/shared/i18n';
 
 /** Group by some tokens at a fixed position in the hit. */
 export type ContextPositional = {
@@ -77,7 +72,7 @@ export type SortBy = (SortingOrGroupingCriterium | SortByGroupProperty) & { inve
  * We always call this with whatever we're switching on after handling all cases, so if we forget one, the argument will suddenly
  * be able to exist and we'll get a compile error.
  */
-function never(x: never): never {
+export function unsupportedGrouping(x: never): never {
 	const e = new Error('Unimplemented context info type: ' + JSON.stringify(x, undefined, 2));
 	console.error(e, x);
 	throw e;
@@ -95,6 +90,26 @@ const sectionByPosition = {
 	[positionBySection.before]: 'before',
 	[positionBySection.after]: 'after',
 } as const;
+
+export function groupByHit({
+	annotation,
+	caseSensitive = false,
+	fieldName,
+	contextSize = 1,
+}: {
+	annotation: string;
+	caseSensitive?: boolean;
+	fieldName?: string;
+	contextSize?: number;
+}): GroupByContext<ContextPositional> {
+	return {
+		type: 'context',
+		annotation,
+		caseSensitive,
+		fieldName,
+		context: { type: 'positional', position: 'H', whichTokens: 'all', start: 1, end: contextSize },
+	};
+}
 
 function parsePosition(type: string, spec?: string): ContextPositional | undefined {
 	if (type === 'context') {
@@ -224,14 +239,6 @@ export function parseGroupBy(groupBy: string[], results?: BLSearchResult): Group
 	return groupBy.map(part => parseCriterium(part, results));
 }
 
-function serializeContextProperty(annotation: string | undefined, caseSensitive: boolean, spec: string): string {
-	if (spec === 'H' || spec === 'B' || spec === 'A') {
-		const property = sectionByPosition[spec];
-		return `${property}:${annotation}${caseSensitive ? '' : ':i'}`;
-	}
-	return `context:${annotation}:${caseSensitive ? 's' : 'i'}:${spec}`;
-}
-
 /** See https://blacklab.ivdnt.org/server/rest-api/corpus/hits/get.html#criteria-for-sorting-grouping-and-faceting */
 export function serializeSortByOrGroupBy(groupBy: GroupBy | SortBy): string;
 export function serializeSortByOrGroupBy(groupBy: GroupBy[] | SortBy[]): string[];
@@ -262,12 +269,16 @@ export function serializeSortByOrGroupBy(groupBy: GroupBy | SortBy | GroupBy[] |
 				let spec: string = position;
 				if (whichTokens === 'first') spec += '1-1';
 				if (whichTokens === 'specific') spec += `${start}-${end}`;
-				return serializeContextProperty(annotation, g.caseSensitive, spec);
+				if (spec === 'H' || spec === 'B' || spec === 'A') {
+					// BlackLab defaults to sensitive matching for hit, before and after properties.
+					return `${sectionByPosition[spec]}:${annotation}${g.caseSensitive ? '' : ':i'}`;
+				}
+				return `context:${annotation}:${sensitivity}:${spec}`;
 			}
 			case 'custom':
 				return g.value;
 			default:
-				never(g);
+				unsupportedGrouping(g);
 		}
 	}
 
@@ -287,96 +298,4 @@ export function isValidGroupBy(g: GroupBy): boolean {
 		if (g.context.type === 'positional' && g.context.whichTokens === 'specific' && (!g.context.start || !g.context.end)) return false;
 	}
 	return true;
-}
-
-// Take care that groups passed in here don't conform to the corpus
-// As we don't validate the groups upfront while decoding the url.
-export function humanizeGroupByOrSortBy(i18n: Translate, g: GroupBy | SortBy, annotations: Record<string, NormalizedAnnotation>, metadata: Record<string, NormalizedMetadataField>): string {
-	function baseHumanize(g: GroupBy | SortBy): string {
-		if (g.type === 'context') {
-			if (!g.annotation) return i18n.$t('results.groupBy.specify').toString();
-			const field = i18n.$tAnnotDisplayName(g.annotation in annotations ? annotations[g.annotation] : { id: g.annotation, defaultDisplayName: g.annotation });
-
-			if (g.context.type === 'label') return i18n.$t('results.groupBy.summary.labelledWord', { field, label: g.context.label }).toString();
-
-			let positionDisplay: string;
-			switch (g.context.position) {
-				case 'A':
-					positionDisplay = i18n.$t('results.groupBy.summary.position.after').toString();
-					break;
-				case 'B':
-					positionDisplay = i18n.$t('results.groupBy.summary.position.before').toString();
-					break;
-				case 'H':
-					positionDisplay = i18n.$t('results.groupBy.summary.position.hit').toString();
-					break;
-				case 'E':
-					positionDisplay = i18n.$t('results.groupBy.summary.position.end').toString();
-					break;
-				default:
-					positionDisplay = g.context.position;
-			}
-
-			switch (g.context.whichTokens) {
-				case 'all':
-					return i18n.$t('results.groupBy.summary.allWords', { field: field, position: positionDisplay }).toString();
-				case 'first':
-					return i18n.$t('results.groupBy.summary.firstWord', { field: field, position: positionDisplay }).toString();
-				case 'specific':
-					return i18n
-						.$t('results.groupBy.summary.indexedWord', {
-							field: field,
-							position: positionDisplay,
-							index: g.context.start !== g.context.end ? (g.context.position === 'E' ? `${g.context.end}-${g.context.start}` : `${g.context.start}-${g.context.end}`) : g.context.start,
-						})
-						.toString();
-				default:
-					return i18n.$t('results.groupBy.specify').toString();
-			}
-		} else if (g.type === 'metadata') {
-			const meta = g.metadata;
-			if (meta.type === 'span-attribute') {
-				// Span-level metadata
-				let span = meta.spanName;
-				const m = span.match(/^with-spans\[([^\]]+)\]$/);
-				if (m) {
-					// with-spans[verse] -> verse
-					span = m[1];
-				}
-				const filterId = spanFilterId(span, meta.attributeName);
-				const filter = FilterModule.getState().filters[filterId];
-				return filter ? i18n.$tMetaDisplayName(filter).toString() : i18n.$tSpanAttributeDisplay(span, meta.attributeName).toString();
-			}
-			// Document-level metadata
-			return meta.field
-				? i18n.$t('results.groupBy.summary.metadata', { field: i18n.$tMetaDisplayName(metadata[meta.field] ?? { id: meta.field }) }).toString()
-				: i18n.$t('results.groupBy.specify').toString();
-		} else if (g.type === 'group-property') {
-			if (g.property === 'identity') return i18n.$t('results.table.sort_groupName').toString();
-			else if (g.property === 'size') return i18n.$t('results.table.sort_groupSize').toString();
-			else if (g.property === 'score') return i18n.$t('collocations.results.associationShort').toString();
-			else {
-				// unknown, return as-is
-				never(g.property);
-				// @ts-expect-error g.property is never
-				return g.property;
-			}
-		} else if (g.type === 'custom') {
-			// Unknown.
-			return g.value;
-		} else {
-			never(g);
-			return '';
-		}
-	}
-
-	const humanized = baseHumanize(g);
-	if ('inverted' in g && typeof g.inverted === 'boolean') return humanized + (g.inverted ? ' ↑' : ' ↓');
-	return humanized;
-}
-
-export function humanizeSerializedGroupBy<T extends string | string[]>(i18n: Translate, g: T, annotations: Record<string, NormalizedAnnotation>, metadata: Record<string, NormalizedMetadataField>): T {
-	const r = [g].flat().map(g => humanizeGroupByOrSortBy(i18n, parseGroupBy([g])[0], annotations, metadata));
-	// @ts-ignore
-	return Array.isArray(g) ? r : r[0];
 }
