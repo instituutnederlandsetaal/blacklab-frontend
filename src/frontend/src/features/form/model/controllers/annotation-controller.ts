@@ -3,10 +3,11 @@ import { toValue } from 'vue';
 import { createDefaultSelectFieldState, type SelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { createDefaultTextFieldState, type TextFieldDefinition } from '@/features/form/fields/generic/text-field';
 import { summary } from '@/features/form/model/form-summary';
-import { selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/persistence/field-codecs';
+import { selectionPersistenceCodec } from '@/features/form/model/persistence/shared-field-codecs';
 import { defineFieldController, type FieldControllerConfig } from '@/features/form/model/types/form-controllers';
 
 import { annotation, sequence } from '@/shared/blacklab-query/nodes';
+import { bool, object, scalar } from '@/shared/persistence-codec';
 import { tokenizeString } from '@/shared/utils/string-utils';
 
 export type AnnotationControllerConfig = {
@@ -15,6 +16,13 @@ export type AnnotationControllerConfig = {
 };
 
 export type AnnotationTextFieldConfig = FieldControllerConfig<TextFieldDefinition, AnnotationControllerConfig>;
+
+const textPersistenceCodec = object({
+	value: scalar().first(),
+	caseSensitive: bool().default(false).at('c'),
+})
+	.default({ value: '', caseSensitive: false })
+	.omitWhen(state => !state.value.trim());
 
 /**
  * Controller that tokenizes the input string.

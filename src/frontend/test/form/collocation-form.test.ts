@@ -5,10 +5,13 @@ import { createMockTranslate } from '@test/mocks/i18n';
 import { DOMWrapper, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
+import { parseQuery, stringifyQuery } from 'vue-router';
 
 import * as UIStore from '@/app/legacy-stores/ui-store';
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import { FormSystem, createCollocationTarget, type CollocationPatternOptions, type CollocationPatternState, type CollocateState } from '@/features/form';
+import { submittedSearchFromResult } from '@/pages/search/model/submitted-search';
+import { writeSearchQuery, readSearchQuery } from '@/pages/search/url/search-query';
 
 import { annotation, createCorpus, createSearchFormFixture, readSearchFormState, type SearchFormFixture } from './search-form-fixture';
 
@@ -86,7 +89,10 @@ describe('Collocation form', () => {
 			annotation: 'lemma',
 			sensitive: true,
 		});
-		const restored = readSearchFormState(runtime, compiled.encoded);
+		const query = parseQuery(stringifyQuery(writeSearchQuery({ submitted: submittedSearchFromResult(compiled), global: readSearchQuery({}, 20).global })));
+		expect(Object.keys(query).filter(key => key.startsWith('f.coll:'))).toEqual(['f.coll:keyword', 'f.coll:collocate']);
+		const restored = readSearchFormState(runtime, query);
+		expect(restored.rawOverrides).toEqual({});
 		expect(restored.issues).toEqual([]);
 		runtime.state.replaceState(restored);
 		expect(runtime.compile(ids.collocationsForm()).params).toEqual(compiled.params);
@@ -240,7 +246,7 @@ describe('Collocation form', () => {
 
 			const restored = readSearchFormState(replacementRuntime, {
 				'f.form': ids.collocationsForm(),
-				'f.coll:keyword': 's={word;s=god}',
+				'f.coll:keyword': 'word=god',
 				'f.coll:within': 'p',
 				within: 'p',
 			});
@@ -249,7 +255,7 @@ describe('Collocation form', () => {
 			replacementRuntime.state.replaceState(restored);
 			const compiled = replacementRuntime.compile(ids.collocationsForm());
 			expect(compiled.params).toMatchObject({ within: 'p' });
-			expect(compiled.encoded['f.coll:within']).toBe('p');
+			expect(compiled.encoded['f.coll:within']).toBeUndefined();
 			replacementRuntime.state.state.value[ids.collocationsField('within')] = { element: null, attributes: {} };
 			const documentScope = replacementRuntime.compile(ids.collocationsForm());
 			expect(documentScope.params).not.toHaveProperty('within');
@@ -302,8 +308,8 @@ describe('Collocation form', () => {
 			const replacementRuntime = system.runtime.value!;
 			const restored = readSearchFormState(replacementRuntime, {
 				'f.form': ids.collocationsForm(),
-				'f.coll:keyword': 's={word;s=god}',
-				'f.witness_year_from-witness_year_to': 'l=1300;h=1310;m=s',
+				'f.coll:keyword': 'word=god',
+				'f.witness_year_from-witness_year_to': '1300:1310',
 				filter: '(witness_year_from:[1300 TO 1310] AND witness_year_to:[1300 TO 1310])',
 			});
 			expect(restored.state['witnessYear-range']).toEqual({ low: '1300', high: '1310', mode: 'strict' });

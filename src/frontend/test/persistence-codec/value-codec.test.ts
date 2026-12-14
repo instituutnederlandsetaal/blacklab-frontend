@@ -1,11 +1,11 @@
 import { describe, expect, expectTypeOf, test } from 'vitest';
 
-import { array, bool, object, objectWithContext, record, scalar } from '@/shared/persistence-codec';
+import { array, bool, keyed, object, objectWithContext, record, scalar } from '@/shared/persistence-codec';
 
 describe('persistence codec primitives', () => {
 	test('object codecs omit defaults and round-trip escaped record values', () => {
 		const codec = object({
-			value: scalar().default('').atRoot(),
+			value: scalar().default(''),
 			caseSensitive: bool().default(false).at('c'),
 			values: record(scalar()).default({}).at('v'),
 		});
@@ -16,12 +16,12 @@ describe('persistence codec primitives', () => {
 		expect(codec.decode(encoded, undefined)).toEqual(state);
 	});
 
-	test('object codecs encode a root property before named properties regardless of shape order', () => {
-		const codec = object({ named: scalar().at('n'), root: scalar().atRoot() });
-		const state = { named: 'named', root: 'root' };
+	test('object codecs read the first entry as a value even when it resembles a named property', () => {
+		const codec = object({ named: scalar().at('n'), text: scalar().first() });
+		const state = { named: 'named', text: 'n=literal' };
 
-		expect(codec.encode(state, undefined)).toBe('root;n=named');
-		expect(codec.decode('root;n=named', undefined)).toEqual(state);
+		expect(codec.encode(state, undefined)).toBe('n=literal;n=named');
+		expect(codec.decode('n=literal;n=named', undefined)).toEqual(state);
 	});
 
 	test('escaped arrays round-trip reserved characters successfully', () => {
@@ -29,6 +29,18 @@ describe('persistence codec primitives', () => {
 		const state = ['plain', 'comma,value', 'semi;value', 'equals=value', 'brace{value}', 'slash\\value'];
 		const encoded = codec.encode(state, undefined);
 
+		expect(codec.decode(encoded, undefined)).toEqual(state);
+	});
+
+	test('frames nested lists only where separators overlap and keeps escaped keys distinct from tags', () => {
+		const codec = array(keyed(array(scalar())));
+		const state = [
+			{ key: 'word', value: ['one'] },
+			{ key: 'a:b=c', value: ['two', 'three'] },
+			{ key: 'word', value: ['comma,value'] },
+		];
+		const encoded = codec.encode(state, undefined);
+		expect(encoded).toBe(String.raw`word=one,{a\:b\=c=two,three},word=comma\,value`);
 		expect(codec.decode(encoded, undefined)).toEqual(state);
 	});
 
@@ -94,8 +106,8 @@ describe('persistence codec primitives', () => {
 	test('strict object codecs reject duplicate and unsupported keys', () => {
 		expect(() => object({ value: scalar().at('v') }).decode('v=one;v=two', undefined)).toThrow("Duplicate object key 'v'.");
 		expect(() => object({ first: scalar().at('v'), second: scalar().at('v') })).toThrow("Object persistence key 'v' is mapped more than once.");
-		expect(() => object({ first: scalar().atRoot(), second: scalar().atRoot() })).toThrow('An object codec can only define one root property.');
-		expect(() => object({ value: scalar().atRoot() }).decode('one;two', undefined)).toThrow('Duplicate root object value.');
+		expect(() => object({ first: scalar().first(), second: scalar().first() })).toThrow('An object codec can only define one first property.');
+		expect(() => object({ value: scalar().first() }).decode('one;two', undefined)).toThrow('Expected a named object property.');
 		expect(() => object({ value: scalar().at('v') }).decode('v=one;unknown=one', undefined)).toThrow("Unsupported object key 'unknown'.");
 	});
 

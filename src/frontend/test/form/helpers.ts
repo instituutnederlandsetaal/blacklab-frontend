@@ -62,7 +62,7 @@ export const TestTextField = defineComponent({
 	},
 });
 
-export const testTextCodec = object({ value: scalar().default('').atRoot() }).default({ value: '' });
+export const testTextCodec = object({ value: scalar().first() }).default({ value: '' });
 
 export const testTextController = defineFieldController<'test-text', TestTextFieldDefinition>({
 	kind: 'test-text',

@@ -206,7 +206,8 @@ describe('Explore forms', () => {
 		const runtime = fixture.createRuntime({ ...corpus, parallelAnnotatedFields: [...corpus.parallelAnnotatedFields].reverse() });
 		const restored = readSearchFormState(runtime, submitted.encoded);
 		expect(restored.state[ids.exploreParallelSource('ngram')]).toBe('contents__en');
-		expect(restored.state[ids.exploreNgramTokens()]).toEqual(original.state.state.value[ids.exploreNgramTokens()]);
+		runtime.state.replaceState(restored);
+		expect(runtime.compile(formId).params).toEqual(submitted.params);
 	});
 
 	test('restores a scoped N-gram URL including active anonymous token state', () => {

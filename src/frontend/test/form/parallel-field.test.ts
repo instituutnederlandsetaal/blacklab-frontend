@@ -109,20 +109,31 @@ describe('parallel field persistence', () => {
 		};
 		const encoded = encode(parallelController, state, parallelConfig);
 
-		expect(encoded).toContain('s=contents__en');
-		expect(encoded).toContain('q=');
+		expect(encoded).toBe('contents__en:[lemma="test"];contents__nl:[lemma="proef"];a=word-alignment');
 		expect(restore(parallelController, encoded!, parallelConfig)).toEqual({
 			...state,
 			childStates: { contents__en: '[lemma="test"]', contents__nl: '[lemma="proef"]' },
 		});
 	});
 
+	test('ignores inactive alignment and escapes separators in expert queries', () => {
+		const source = 'contents__en';
+		const state = { source, targets: [], alignBy: 'word-alignment', childStates: { [source]: String.raw`[word="a;b{1,2}\\c"]` } };
+		const encoded = encode(parallelController, state, parallelConfig)!;
+		expect(encoded).not.toContain('word-alignment');
+		expect(restore(parallelController, encoded, parallelConfig)).toMatchObject({ source, targets: [], childStates: state.childStates });
+	});
+
 	test('parallel persistence rejects unavailable targets', () => {
-		expect(() => restore(parallelController, 't={contents__fr}', parallelConfig)).toThrow("Cannot restore parallel field 'contents__fr' because it is not present in the current field options.");
+		expect(() => restore(parallelController, 'contents__en:;contents__fr:', parallelConfig)).toThrow(
+			"Cannot restore parallel field 'contents__fr' because it is not present in the current field options.",
+		);
 	});
 
 	test('parallel persistence rejects unavailable alignment relations', () => {
-		expect(() => restore(parallelController, 'a=removed', parallelConfig)).toThrow("Cannot restore parallel alignment 'removed' because it is not available in the current form.");
+		expect(() => restore(parallelController, 'contents__en:;contents__nl:;a=removed', parallelConfig)).toThrow(
+			"Cannot restore parallel alignment 'removed' because it is not available in the current form.",
+		);
 	});
 
 	test('preserves selected parallel targets with default child state', () => {

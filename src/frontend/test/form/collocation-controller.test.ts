@@ -41,45 +41,49 @@ describe('collocation controllers', () => {
 		expect(runtime.compileSummary(form).summaries).toContainEqual({ label: 'collocations.collocatePattern', value: '[lemma="boat"]', summaryType: ['collpatt'] });
 	});
 
-	test('restores all pattern modes and the disabled collocate draft independently', () => {
+	test('persists only the active keyword and enabled collocate while retaining drafts in the live editor', () => {
 		keyword.simple.fieldState = { value: 'water', caseSensitive: false };
 		(keyword.advanced.tokens[0].rootAttributeGroup.entries[0] as CqlAttributeData).values = ['ship'];
 		keyword.expert = '[word="boat"]';
 		collocate.pattern.mode = 'expert';
 		collocate.pattern.expert = '[word="sea"]';
-		const { encoded } = runtime.compile(form);
-		const restored = readSearchFormState(runtime, encoded);
-		expect(restored.issues).toEqual([]);
-		runtime.state.replaceState(restored);
-		expect(runtime.compile(form).encoded).toEqual(encoded);
-		expect(runtime.compile(form).params).not.toHaveProperty('collpatt');
-		const state = runtime.state.state.value;
-		(state[field('collocate')] as CollocateState).enabled = true;
 		for (const [mode, expected] of [
-			['simple', '[word="water"]'],
-			['advanced', '[word="ship"]'],
-			['expert', '[word="boat"]'],
+			['simple', 'word=water'],
+			['advanced', 'a:word=ship'],
+			['expert', 'e:[word="boat"]'],
 		] as const) {
-			(state[field('keyword')] as CollocationPatternState).mode = mode;
-			expect(runtime.compile(form).params).toMatchObject({ patt: expected, collpatt: '[word="sea"]' });
+			keyword.mode = mode;
+			const { encoded, params } = runtime.compile(form);
+			expect(encoded).toEqual({ 'f.form': form, 'f.coll:keyword': expected });
+			const restored = readSearchFormState(runtime, encoded);
+			expect(restored.issues).toEqual([]);
+			expect(restored.state[field('collocate')]).toMatchObject({ enabled: false, pattern: { expert: '' } });
+			const reopened = fixture.createRuntime();
+			reopened.state.replaceState(restored);
+			expect(reopened.compile(form)).toMatchObject({ params, encoded });
 		}
+		collocate.enabled = true;
+		const { encoded, params } = runtime.compile(form);
+		expect(encoded['f.coll:collocate']).toBe('e:[word="sea"]');
+		runtime.state.replaceState(readSearchFormState(runtime, encoded));
+		expect(runtime.compile(form).params).toEqual(params);
 	});
 
 	test('uses the selected annotation controller for simple drafts and rejects unavailable annotations', () => {
 		keyword.simple = { annotationId: 'pos', fieldState: ['NOU', 'VRB'] };
 		const { params, encoded } = runtime.compile(form);
 		expect(params.patt).toContain('pos=');
-		const restored = readSearchFormState(runtime, { ...encoded, 'f.coll:collocate': 'on=1;p={s={missing}}' });
+		const restored = readSearchFormState(runtime, { ...encoded, 'f.coll:collocate': 'missing=value' });
 		expect(restored.state[field('keyword')]).toMatchObject({ simple: keyword.simple });
 		expect(restored.issues.map(issue => issue.message)).toEqual([expect.stringContaining("Cannot restore collocation annotation 'missing'")]);
 	});
 
 	test('isolates malformed drafts and unavailable annotations from valid fields', () => {
-		const restored = readSearchFormState(runtime, { 'f.form': form, 'f.coll:keyword': 'm=invalid', 'f.coll:annotation': 'removed', 'f.coll:context': 'b=0;a=4', 'f.coll:sensitive': '1' });
+		const restored = readSearchFormState(runtime, { 'f.form': form, 'f.coll:keyword': 'invalid', 'f.coll:annotation': 'removed', 'f.coll:context': '0:4', 'f.coll:sensitive': '1' });
 		expect(restored.state[field('keyword')]).toMatchObject({ mode: 'simple', expert: '' });
 		expect(restored.state[field('annotation')]).toBe('word');
 		expect(restored.issues.map(issue => issue.message)).toEqual([
-			expect.stringContaining("Cannot decode unmapped value 'invalid'"),
+			expect.stringContaining('Expected a key and value.'),
 			expect.stringContaining("Cannot restore collocation grouping annotation 'removed'"),
 		]);
 		runtime.state.replaceState(restored);

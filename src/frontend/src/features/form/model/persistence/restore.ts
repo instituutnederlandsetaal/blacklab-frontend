@@ -5,7 +5,7 @@ import { compileFormWithOverrides } from '@/features/form/model/compile/form';
 import { expertQueryController, parallelController, restoreCanonicalPatternInParallelField } from '@/features/form/model/controllers';
 import { createDefaultFormState, type NewFormState } from '@/features/form/model/form-state';
 import { findPathToNode, isContainerNode, walkFormNodes } from '@/features/form/model/form-utils';
-import { FORM_QUERY_KEYS, formQueryCodec } from '@/features/form/model/persistence/query';
+import { FORM_QUERY_KEYS, formQueryCodec, collocationFieldValues } from '@/features/form/model/persistence/query';
 import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
 import { restoreFieldState } from '@/features/form/model/types/form-controllers';
 import type { FormIssue } from '@/features/form/model/types/form-output';
@@ -91,9 +91,11 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	const state = createDefaultFormState(definition.context, ...definition.nodeList);
 	const schema = resolvePersistenceSchema(form, definition.context);
 	const persistedFields = new Set<FormFieldNode>();
+	const canonical = requestedId === form.id && overrideOptions.colltype ? collocationFieldValues(overrideOptions) : undefined;
 	let restoredField = false;
 	for (const [field, key] of schema.keys) {
-		const values = fields.get(key);
+		const value = canonical?.get(key);
+		const values = fields.get(key) ?? (value != null ? [value] : undefined);
 		if (!values) continue;
 		fields.delete(key);
 		persistedFields.add(field);

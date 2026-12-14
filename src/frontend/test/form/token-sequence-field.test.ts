@@ -32,8 +32,7 @@ const childController = defineFieldController<'token-sequence-test-child', TextF
 		key: config => config.persistKey,
 		codec: object({
 			value: scalar()
-				.default('')
-				.atRoot()
+				.first()
 				.refine(value => {
 					if (value === 'invalid') throw new Error('nested child error');
 				}),
@@ -79,7 +78,7 @@ const lemmaChildController = defineFieldController<'token-sequence-test-lemma', 
 	persistence: {
 		key: config => config.persistKey,
 		codec: object({
-			lemma: scalar().default('').atRoot(),
+			lemma: scalar().first(),
 			exact: scalar()
 				.transform<boolean>({ encode: value => (value ? '1' : '0'), decode: value => value === '1' })
 				.default(true)
@@ -311,6 +310,18 @@ describe('token sequence composite field', () => {
 	});
 
 	describe('persistence', () => {
+		test('persists unrestricted positions without their unused annotation selection', () => {
+			const { runtime } = createFixture();
+			const field = runtime.definition.getField('explore.ngram.tokens')!;
+			runtime.state.state.value[field.id] = [
+				{ fieldId: 'lemma', fieldState: { exact: true, lemma: '' } },
+				{ fieldId: 'word', fieldState: { value: 'boot', caseSensitive: false } },
+			];
+			const result = runtime.compile('explore.ngram');
+			expect(result.encoded['f.ngram-tokens']).toBe('*,word=boot');
+			runtime.state.state.value[field.id] = restoreFieldState(field, '*,word=boot', runtime.definition.context);
+			expect(runtime.compile('explore.ngram').params).toEqual(result.params);
+		});
 		test('round-trips indexed child-controller state through its one scoped field value', () => {
 			const { runtime } = createFixture();
 			runtime.state.state.value['explore.ngram.tokens'] = [
@@ -328,22 +339,22 @@ describe('token sequence composite field', () => {
 
 		test('restoration rejects token counts below the configured minimum', () => {
 			const { runtime, sequence } = createFixture({ size: 'large' }, 2);
-			expect(() => restoreFieldState(sequence, '{f=word}', runtime.definition.context)).toThrow('Cannot restore token sequence length 1; expected 2-5.');
+			expect(() => restoreFieldState(sequence, 'word=', runtime.definition.context)).toThrow('Cannot restore token sequence length 1; expected 2-5.');
 		});
 
 		test('restoration rejects token counts above the configured maximum', () => {
 			const { runtime, sequence } = createFixture();
-			expect(() => restoreFieldState(sequence, Array.from({ length: 9 }, () => '{f=word}').join(','), runtime.definition.context)).toThrow('Cannot restore token sequence length 9; expected 1-5.');
+			expect(() => restoreFieldState(sequence, Array.from({ length: 9 }, () => 'word=').join(','), runtime.definition.context)).toThrow('Cannot restore token sequence length 9; expected 1-5.');
 		});
 
 		test('restoration rejects unavailable child field ids', () => {
 			const { runtime, sequence } = createFixture();
-			expect(() => restoreFieldState(sequence, '{f=removed}', runtime.definition.context)).toThrow("Cannot restore token 1 field 'removed' because it is not available.");
+			expect(() => restoreFieldState(sequence, 'removed=', runtime.definition.context)).toThrow("Cannot restore token 1 field 'removed' because it is not available.");
 		});
 
 		test('restoration reports nested child codec failures', () => {
 			const { runtime, sequence } = createFixture();
-			expect(() => restoreFieldState(sequence, '{f=word;v=invalid}', runtime.definition.context)).toThrow('nested child error');
+			expect(() => restoreFieldState(sequence, 'word=invalid', runtime.definition.context)).toThrow('nested child error');
 		});
 	});
 });

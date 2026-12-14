@@ -7,7 +7,9 @@ import { compileCql } from '@/shared/blacklab-query/compile';
 import { annotation, booleanNode, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
 import { array, record, scalar } from '@/shared/persistence-codec';
 
-const persistenceCodec = record(array(scalar())).default({});
+const persistenceCodec = record(array(scalar()).default([]))
+	.default({})
+	.omitWhen(state => Object.values(state).every(values => !values.length));
 
 function statePattern(state: AnnotationPosFieldState) {
 	return booleanNode(

@@ -4,7 +4,7 @@ import { createDefaultRangeFieldState, type RangeFieldDefinition, type RangeFiel
 import { createDefaultSelectFieldState, type SelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { createDefaultTextFieldState, type TextFieldDefinition, type TextFieldState } from '@/features/form/fields/generic/text-field';
 import { summary } from '@/features/form/model/form-summary';
-import { rangePersistenceCodec, selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/persistence/field-codecs';
+import { createRangePersistenceCodec, selectionPersistenceCodec, plainTextPersistenceCodec } from '@/features/form/model/persistence/shared-field-codecs';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 
 import { within, withinAttribute, withinAttributeRange } from '@/shared/blacklab-query/nodes';
@@ -23,7 +23,7 @@ function withinAttributePersistKey(config: WithinAttributeControllerConfig) {
 export const withinAttributeTextController = defineFieldController<'within-attribute-text', TextFieldDefinition, WithinAttributeControllerConfig>({
 	kind: 'within-attribute-text',
 	createDefaultState: createDefaultTextFieldState,
-	persistence: { key: withinAttributePersistKey, codec: textPersistenceCodec },
+	persistence: { key: withinAttributePersistKey, codec: plainTextPersistenceCodec },
 	outputs: ['patt', 'withspans'],
 	collect(config, _runtime, state: TextFieldState, emit) {
 		const value = tokenizedStringValues(state.value, true);
@@ -63,7 +63,7 @@ export const withinAttributeSelectController = defineFieldController<'within-att
 export const withinAttributeRangeController = defineFieldController<'within-attribute-range', RangeFieldDefinition, WithinAttributeControllerConfig>({
 	kind: 'within-attribute-range',
 	createDefaultState: createDefaultRangeFieldState,
-	persistence: { key: withinAttributePersistKey, codec: rangePersistenceCodec },
+	persistence: { key: withinAttributePersistKey, codec: createRangePersistenceCodec(() => false) },
 	outputs: ['patt', 'withspans'],
 	collect(config, _runtime, state: RangeFieldState, emit) {
 		const bounds = { low: state.low.trim(), high: state.high.trim() };

@@ -4,11 +4,10 @@ import type { CollocationContextState } from '@/features/form/fields/collocation
 import type { SingleSelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import type { WithinFieldDefinition, WithinFieldState } from '@/features/form/fields/within-field';
 import type { FieldDefinition, NamedFieldDefinition } from '@/features/form/model/field-component-props';
-import type { OptionsContext } from '@/features/form/model/persistence/field-codecs';
-import { defineFieldController } from '@/features/form/model/types/form-controllers';
+import { defineFieldController, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
 import { findOption, optionLabel } from '@/shared/options';
-import { bool, number, object, scalar } from '@/shared/persistence-codec';
+import { array, bool, number, scalar } from '@/shared/persistence-codec';
 
 function validContext({ before, after }: CollocationContextState) {
 	return Number.isSafeInteger(before) && before >= 0 && Number.isSafeInteger(after) && after >= 0 && before + after > 0;
@@ -19,9 +18,14 @@ export const collocationContextController = defineFieldController<'collocation-c
 	createDefaultState: () => ({ before: 5, after: 5 }),
 	persistence: {
 		key: () => 'coll:context',
-		codec: object({ before: number().at('b'), after: number().at('a') }).refine(
-			value => validContext(value) || 'Collocation distances must be non-negative safe integers with at least one token in context.',
-		),
+		codec: array(number(), ':')
+			.refine(values => values.length === 1 || values.length === 2)
+			.transform<CollocationContextState>({
+				encode: ({ before, after }) => (before === after ? [before] : [before, after]),
+				decode: ([before, after = before]) => ({ before, after }),
+			})
+			.default({ before: 5, after: 5 })
+			.refine(value => validContext(value) || 'Collocation distances must be non-negative safe integers with at least one token in context.'),
 	},
 	outputs: ['context'],
 	collect(_config, _runtime, state, emit) {
@@ -38,7 +42,8 @@ export const collocationWithinController = defineFieldController<'collocation-wi
 	createDefaultState: config => ({ element: config.defaultElement, attributes: {} }),
 	persistence: {
 		key: () => 'coll:within',
-		codec: scalar<OptionsContext>()
+		codec: scalar<FieldPersistenceContext<WithinFieldDefinition['nodeProps'] & { defaultElement: string | null }>>()
+			.default(({ config }) => config.defaultElement ?? '')
 			.transform<WithinFieldState>({
 				encode: state => state.element ?? '',
 				decode: element => ({ element: element || null, attributes: {} }),
@@ -59,9 +64,9 @@ export const collocationAnnotationController = defineFieldController<'collocatio
 	createDefaultState: config => config.defaultAnnotation,
 	persistence: {
 		key: () => 'coll:annotation',
-		codec: scalar<OptionsContext>().refine((value, { config }) =>
-			findOption(config.options, value) ? undefined : `Cannot restore collocation grouping annotation '${value}' because it is not available.`,
-		),
+		codec: scalar<FieldPersistenceContext<SingleSelectFieldDefinition['nodeProps'] & { defaultAnnotation: string }>>()
+			.default(({ config }) => config.defaultAnnotation)
+			.refine((value, { config }) => (findOption(config.options, value) ? undefined : `Cannot restore collocation grouping annotation '${value}' because it is not available.`)),
 	},
 	outputs: ['annotation'],
 	collect(_config, _runtime, state, emit) {

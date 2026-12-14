@@ -7,14 +7,14 @@
  *   array(scalar()).encode(['noun', 'verb'], context)         // 'noun,verb'
  *   record(scalar()).encode({ tense: 'past' }, context)       // 'tense:past'
  *   object({
- *     value: scalar().atRoot(),
+ *     value: scalar().first(),
  *     caseSensitive: bool().default(false).at('c'),
  *   }).encode({ value: 'Water', caseSensitive: true }, context) // 'Water;c=1'
  *
- * Structured children are brace-framed, so delimiters remain unambiguous:
+ * Structured children only need framing when delimiters overlap:
  *
  *   object({ values: array(scalar()).at('v') })
- *     .encode({ values: ['one', 'two'] }, context)            // 'v={one,two}'
+ *     .encode({ values: ['one', 'two'] }, context)            // 'v=one,two'
  *
  * Reserved delimiters and backslashes in scalar values are escaped automatically
  * when the scalar is embedded. Callers should compose codecs rather than parse or
@@ -26,7 +26,7 @@ import { codecError, escapeBoundary, findBoundary, splitBoundary, unescapeBounda
 type Encoded = string | null;
 type DefaultValue<T, Context> = T | ((context: Context) => T);
 // Placement only has meaning when this codec is used as an object property.
-type Placement = { kind: 'key'; key?: string } | { kind: 'root' };
+type Placement = { kind: 'key'; key?: string } | { kind: 'first' };
 
 /** A field only needs these operations once its codec has been built. */
 export type CodecFunctions<T, Context> = {
@@ -67,19 +67,23 @@ type EmbeddedCodec<T, Context> = CodecFunctions<T, Context> & {
 	readonly _structured: boolean;
 };
 
+// A child can start with another child's frame. Leave that frame alone when
+// it can't be mistaken for an empty value or a delimiter of our own.
+function isFrame(value: string, reserved: string) {
+	return value.startsWith('{') && (value === '{}' || value.startsWith('{{') || reserved.split('').some(char => value.includes(char)));
+}
+
 function encodeEmbedded(codec: { readonly _structured: boolean }, encoded: string, reserved: string): string {
-	// Braces identify a complete structured child; scalar children only need the
-	// delimiters reserved by their parent escaped.
-	return codec._structured ? `{${encoded}}` : escapeBoundary(encoded, reserved + '{}');
+	if (!codec._structured) return escapeBoundary(encoded, reserved + '{}');
+	return encoded === '' || isFrame(encoded, reserved) || reserved.split('').some(char => findBoundary(encoded, char) >= 0) ? `{${encoded}}` : encoded;
 }
 
 function decodeEmbedded<T, Context>(codec: EmbeddedCodec<T, Context>, payload: Encoded, context: Context, reserved: string): T {
 	if (payload == null) return codec.decode(null, context);
-	if (codec._structured) {
-		if (!payload.startsWith('{') || !payload.endsWith('}')) codecError('Expected a brace-framed structured value.');
-		return codec.decode(payload.slice(1, -1), context);
-	}
-	return codec.decode(unescapeBoundary(payload, reserved + '{}'), context);
+	if (!codec._structured) return codec.decode(unescapeBoundary(payload, reserved + '{}'), context);
+	if (!isFrame(payload, reserved)) return codec.decode(payload, context);
+	if (!payload.endsWith('}')) codecError('Incomplete structured value.');
+	return codec.decode(payload.slice(1, -1), context);
 }
 
 export class PersistenceCodec<T, Context = unknown> {
@@ -159,15 +163,13 @@ export class PersistenceCodec<T, Context = unknown> {
 		return this.copy({ defaultValue: this.defaultValue, omitPredicate: this.omitPredicate, placement: { kind: 'key', key } });
 	}
 
-	atRoot(): PersistenceCodec<T, Context> {
-		// Store this property as the object's unnamed leading value. Object codecs
-		// allow at most one root property.
-		return this.copy({ defaultValue: this.defaultValue, omitPredicate: this.omitPredicate, placement: { kind: 'root' } });
+	/** Store this property as the required unnamed first entry. Its value may contain '='. */
+	first(): PersistenceCodec<T, Context> {
+		return this.copy({ defaultValue: this.defaultValue, omitPredicate: this.omitPredicate, placement: { kind: 'first' } });
 	}
 
+	/** Apply a transformation to the codec, allowing the runtime type to differ from the persisted type while preserving the underlying encoding and placement. */
 	transform<Outer>(mapping: { encode: (value: Outer, context: Context) => T; decode: (value: T, context: Context) => Outer }): PersistenceCodec<Outer, Context> {
-		// Preserve the inner codec's placement and framing while exposing another
-		// state type to callers.
 		const encodeInner = this.encode.bind(this);
 		const decodeInner = this.decode.bind(this);
 		return new PersistenceCodec<Outer, Context>(
@@ -179,9 +181,12 @@ export class PersistenceCodec<T, Context = unknown> {
 		);
 	}
 
+	/**
+	 * Validate on both encode and decode so invalid runtime state cannot produce
+	 * a URL that this same codec would reject when restored.
+	 * Runs the check before encoding, and after decoding, and throws an error if the value fails the check.
+	 */
 	refine(check: (value: T, context: Context) => boolean | string | void): PersistenceCodec<T, Context> {
-		// Validate on both encode and decode so invalid runtime state cannot produce
-		// a URL that this same codec would reject when restored.
 		const encodeInner = this.encode.bind(this);
 		const decodeInner = this.decode.bind(this);
 		const validate = (value: T, context: Context) => {
@@ -199,8 +204,10 @@ export class PersistenceCodec<T, Context = unknown> {
 		);
 	}
 
+	/**
+	 * Apply a bijective (one-to-one bidirectional) mapping to strings during encode/decode. Allows decoupling the serialized values from the runtime values (e.g. to make them shorter).
+	 */
 	mapped<const Map extends Readonly<Record<string, string>>>(mapping: Map): PersistenceCodec<keyof Map & string, Context> {
-		// Compact a closed set of string values while retaining their literal type.
 		const reverse = new Map<string, keyof Map & string>();
 		for (const [input, output] of Object.entries(mapping)) {
 			if (reverse.has(output)) codecError(`Persistence value mapping is not bijective: '${output}' is mapped more than once.`);
@@ -263,7 +270,7 @@ export function number<Context = unknown>(): PersistenceCodec<number, Context> {
 	});
 }
 
-export function array<Item, Context = unknown>(item: EmbeddedCodec<Item, Context>): PersistenceCodec<Item[], Context> {
+export function array<Item, Context = unknown>(item: EmbeddedCodec<Item, Context>, separator = ','): PersistenceCodec<Item[], Context> {
 	return new PersistenceCodec(
 		{
 			encode: (values, context) => {
@@ -272,18 +279,18 @@ export function array<Item, Context = unknown>(item: EmbeddedCodec<Item, Context
 					.map((value, index) => {
 						const encoded = item.encode(value, context);
 						if (encoded == null) codecError(`Cannot omit array item ${index}.`);
-						return encodeEmbedded(item, encoded, ',');
+						return encodeEmbedded(item, encoded, separator);
 					})
-					.join(',');
+					.join(separator);
 			},
 			decode: (payload, context) => {
 				if (payload == null) codecError('Missing required array value.');
 				if (payload === '') return [];
-				return splitBoundary(payload, ',').map(value => decodeEmbedded(item, value, context, ','));
+				return splitBoundary(payload, separator).map(value => decodeEmbedded(item, value, context, separator));
 			},
 		},
 		{ structured: true },
-	); // Arrays require framing when nested because they own `,`.
+	);
 }
 
 export function record<Value, Context = unknown>(valueCodec: EmbeddedCodec<Value, Context>): PersistenceCodec<Record<string, Value>, Context> {
@@ -314,7 +321,7 @@ export function record<Value, Context = unknown>(valueCodec: EmbeddedCodec<Value
 			},
 		},
 		{ structured: true },
-	); // Records require framing when nested because they own `;` and `:`.
+	);
 }
 
 type CodecShape<State, Context> = { [Key in keyof State]: EmbeddedCodec<State[Key], Context> };
@@ -330,116 +337,75 @@ function objectCodec<State extends object, Context>(shape: CodecShape<State, Con
 	// Validate the shape once at construction instead of rediscovering collisions
 	// during every encode/decode operation.
 	const keys = Object.keys(shape) as Array<keyof State & string>;
-	const wireKeys = new Set<string>();
-	let rootProperties = 0;
+	const named = new Map<string, keyof State & string>();
+	let first: (keyof State & string) | undefined;
 	for (const stateKey of keys) {
-		const child = shape[stateKey];
-		const placement = child._placement;
-		if (placement.kind === 'root') {
-			rootProperties += 1;
+		const placement = shape[stateKey]._placement;
+		if (placement.kind === 'first') {
+			if (first !== undefined) codecError('An object codec can only define one first property.');
+			first = stateKey;
 			continue;
 		}
 		const wireKey = placement.key ?? stateKey;
 		validateKey(wireKey, 'Persistence key');
-		if (wireKeys.has(wireKey)) codecError(`Object persistence key '${wireKey}' is mapped more than once.`);
-		wireKeys.add(wireKey);
+		if (named.has(wireKey)) codecError(`Object persistence key '${wireKey}' is mapped more than once.`);
+		named.set(wireKey, stateKey);
 	}
-	if (rootProperties > 1) codecError('An object codec can only define one root property.');
+
 	const functions: CodecFunctions<State, Context> = {
 		encode(value, context) {
 			if (!value || Array.isArray(value) || typeof value !== 'object') codecError('Expected an object value.');
 			const entries: string[] = [];
-			for (const stateKey of keys) {
+			if (first !== undefined) {
+				const child = shape[first];
+				const encoded = child.encode(value[first], context);
+				if (encoded == null) codecError('Missing first object value.');
+				entries.push(encodeEmbedded(child, encoded, ';'));
+			}
+			for (const [wireKey, stateKey] of named) {
 				const child = shape[stateKey];
 				const encoded = child.encode(value[stateKey], context);
-				if (encoded == null) continue;
-				const placement = child._placement;
-				if (placement.kind === 'root') entries.unshift(encodeEmbedded(child, encoded, ';='));
-				else entries.push(`${placement.key ?? stateKey}=${encodeEmbedded(child, encoded, ';')}`);
+				if (encoded != null) entries.push(`${wireKey}=${encodeEmbedded(child, encoded, ';')}`);
 			}
 			return entries.join(';');
 		},
 		decode(payload, context) {
 			if (payload == null) codecError('Missing required object value.');
-			const named = new Map<string, string>();
-			let root: string | null = null;
-			if (payload !== '') {
-				for (const entry of splitBoundary(payload, ';')) {
-					const separator = findBoundary(entry, '=');
-					if (separator === -1) {
-						if (root != null) codecError('Duplicate root object value.');
-						root = entry;
-						continue;
-					}
-					const key = unescapeBoundary(entry.slice(0, separator), ';={}');
-					if (!key) codecError('Persisted object key cannot be empty.');
-					if (named.has(key)) codecError(`Duplicate object key '${key}'.`);
-					named.set(key, entry.slice(separator + 1));
-				}
+			const entries = payload === '' && first === undefined ? [] : splitBoundary(payload, ';');
+			const values = new Map<string, string>();
+			if (first !== undefined) values.set(first, entries.shift()!);
+			for (const entry of entries) {
+				const separator = findBoundary(entry, '=');
+				if (separator < 1) codecError('Expected a named object property.');
+				const key = entry.slice(0, separator);
+				const stateKey = named.get(key);
+				if (stateKey === undefined) codecError(`Unsupported object key '${key}'.`);
+				if (values.has(stateKey)) codecError(`Duplicate object key '${key}'.`);
+				values.set(stateKey, entry.slice(separator + 1));
 			}
-
-			// Parse first, then let each child claim its payload. This makes duplicate,
-			// missing, and unsupported keys deterministic regardless of shape order.
-			const result = new Map<string, unknown>();
-			const consumed = new Set<string>();
-			for (const stateKey of keys) {
-				const child = shape[stateKey];
-				const placement = child._placement;
-				const isRoot = placement.kind === 'root';
-				const key = placement.kind === 'key' ? (placement.key ?? stateKey) : undefined;
-				const childPayload = isRoot ? root : named.get(key!);
-				if (key && named.has(key)) consumed.add(key);
-				result.set(stateKey, decodeEmbedded(child, childPayload ?? null, context, isRoot ? ';=' : ';'));
-			}
-			if (root != null && rootProperties === 0) codecError('Object contains an unsupported root value.');
-			for (const key of named.keys()) if (!consumed.has(key)) codecError(`Unsupported object key '${key}'.`);
-			return Object.fromEntries(result) as State;
+			return Object.fromEntries(keys.map(key => [key, decodeEmbedded(shape[key], values.get(key) ?? null, context, ';')])) as State;
 		},
 	};
 	return new PersistenceCodec(functions, { structured: true });
 }
 
-export function variant<State, Context = unknown>(
-	variants: Readonly<Record<string, EmbeddedCodec<any, Context>>>,
-	select: (value: State, context: Context) => string,
-): PersistenceCodec<State, Context> {
-	// The tag is deliberately outside the child payload so decoding can select a
-	// codec without probing several incompatible formats.
-	for (const tag of Object.keys(variants)) validateKey(tag, 'Variant tag');
+/** The value owns everything after the first separator. Escape ':' in keys so variant tags remain distinct. */
+export function keyed<Value, Context = unknown>(child: EmbeddedCodec<Value, Context>, separator: '=' | ':' = '='): PersistenceCodec<{ key: string; value: Value }, Context> {
 	return new PersistenceCodec(
 		{
-			encode(value, context) {
-				const tag = select(value, context);
-				const codec = variants[tag];
-				if (!codec) codecError(`Cannot encode unknown variant '${tag}'.`);
-				const encoded = codec.encode(value, context);
-				if (encoded == null) codecError(`Cannot omit variant '${tag}'.`);
-				return `${tag}:${encodeEmbedded(codec, encoded, '')}`;
+			encode({ key, value }, context) {
+				if (!key) codecError('Missing persistence key.');
+				const encoded = child.encode(value, context);
+				if (encoded == null) codecError('Missing keyed value.');
+				return escapeBoundary(key, ':={}') + separator + encoded;
 			},
 			decode(payload, context) {
-				if (payload == null) codecError('Missing required variant value.');
-				const separator = payload.indexOf(':');
-				if (separator < 1) codecError(`Invalid variant value '${payload}'.`);
-				const tag = payload.slice(0, separator);
-				const codec = variants[tag];
-				if (!codec) codecError(`Cannot decode unknown variant '${tag}'.`);
-				return decodeEmbedded(codec, payload.slice(separator + 1), context, '') as State;
+				if (payload == null) codecError('Missing keyed value.');
+				const i = findBoundary(payload, separator);
+				if (i < 1) codecError('Expected a key and value.');
+				return { key: unescapeBoundary(payload.slice(0, i), ':={}'), value: child.decode(payload.slice(i + 1), context) };
 			},
 		},
-		{ structured: true },
-	);
-}
-
-export function lazy<State, Context = unknown>(factory: () => PersistenceCodec<State, Context>): PersistenceCodec<State, Context> {
-	// Resolve once and only on first use, allowing recursive codec declarations.
-	let resolved: PersistenceCodec<State, Context> | undefined;
-	/** Cache the recursive codec without forcing its construction during declaration. */
-	const get = () => (resolved ??= factory());
-	return new PersistenceCodec(
-		{
-			encode: (value, context) => get().encode(value, context),
-			decode: (payload, context) => get().decode(payload, context),
-		},
-		{ structured: true },
+		{ structured: child._structured },
 	);
 }

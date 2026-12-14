@@ -1,13 +1,13 @@
 import { toValue } from 'vue';
 
 import { createDefaultCheckboxFieldState, type CheckboxFieldDefinition } from '@/features/form/fields/generic/checkbox-field';
-import { createDefaultDateFieldState, type DateFieldDefinition, type DateFieldState } from '@/features/form/fields/generic/date-field';
+import { createDefaultDateFieldState, type DateFieldDefinition, type DateFieldState, type DateValue } from '@/features/form/fields/generic/date-field';
 import { createDefaultRadioFieldState, type RadioFieldDefinition } from '@/features/form/fields/generic/radio-field';
 import { createDefaultRangeFieldState, type RangeFieldDefinition } from '@/features/form/fields/generic/range-field';
 import { createDefaultSelectFieldState, type SelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { createDefaultTextFieldState, type TextFieldDefinition } from '@/features/form/fields/generic/text-field';
 import { summary } from '@/features/form/model/form-summary';
-import { fieldObject, type OptionsContext, rangeModePersistenceCodec, rangePersistenceCodec, selectionPersistenceCodec, textPersistenceCodec } from '@/features/form/model/persistence/field-codecs';
+import { createBoundsCodec, type OptionsContext, createRangePersistenceCodec, selectionPersistenceCodec, plainTextPersistenceCodec } from '@/features/form/model/persistence/shared-field-codecs';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 
 import { booleanNode, filter, filterRange, type LuceneNode } from '@/shared/blacklab-query/nodes';
@@ -25,9 +25,11 @@ type BiMetadataFilterControllerConfig = {
 	toField: string;
 };
 
-const isBiFieldConfig = (config: MetadataFilterControllerConfig | BiMetadataFilterControllerConfig): config is BiMetadataFilterControllerConfig => 'fromField' in config && 'toField' in config;
+type MetadataFields = MetadataFilterControllerConfig | BiMetadataFilterControllerConfig;
 
-function metadataPersistKey(config: MetadataFilterControllerConfig | BiMetadataFilterControllerConfig) {
+const isBiFieldConfig = (config: MetadataFields): config is BiMetadataFilterControllerConfig => 'fromField' in config && 'toField' in config;
+
+function metadataPersistKey(config: MetadataFields) {
 	return isBiFieldConfig(config) ? `${config.fromField}-${config.toField}` : config.metadataFieldId;
 }
 
@@ -35,40 +37,31 @@ const radioPersistenceCodec = scalar<OptionsContext>()
 	.default('')
 	.refine((value, { config }) => (!value || findOption(config.options, value) ? undefined : `Cannot restore values no longer present in the current options: ${value}.`));
 
-const datePartCodec = scalar()
-	.refine(value => (value.split('-').length <= 3 ? undefined : `Cannot restore date value '${value}' with more than three components.`))
-	.transform<DateFieldState['startDate']>({
-		encode: value => [value.y, value.m, value.d].filter(Boolean).join('-'),
-		decode(value) {
-			const [y = '', m = '', d = ''] = (value ?? '').split('-');
-			return { y, m, d };
-		},
-	})
-	.default({ y: '', m: '', d: '' });
+function encodeDate(value: DateValue) {
+	if (!DateUtils.dateValueToString(value, 'start')) return '';
+	return [value.y, value.m, value.d].join('-').replace(/-+$/, '');
+}
 
-const datePersistenceCodec = fieldObject<DateFieldDefinition['nodeProps']>()({
-	startDate: datePartCodec.at('s'),
-	endDate: datePartCodec.at('e'),
-	mode: rangeModePersistenceCodec.at('m'),
-})
-	.transform<DateFieldState>({
-		encode: (state, { config }) => ({
-			startDate: state.startDate,
-			endDate: config.range ? state.endDate : { y: '', m: '', d: '' },
-			mode: config.mode ?? state.mode,
-		}),
-		decode: (state, { config }) => ({
-			startDate: state.startDate,
-			endDate: config.range ? state.endDate : { y: '', m: '', d: '' },
-			mode: config.mode ?? state.mode,
-		}),
-	})
-	.default(({ config }) => ({ ...createDefaultDateFieldState(), mode: config.mode ?? 'strict' }));
+function decodeDate(value = '') {
+	const [y = '', m = '', d = '', extra] = value.split('-');
+	if (extra !== undefined) throw new Error(`Cannot restore date value '${value}' with more than three components.`);
+	return { y, m, d };
+}
+
+const rangePersistenceCodec = createRangePersistenceCodec<RangeFieldDefinition['nodeProps'] & MetadataFields>(isBiFieldConfig);
+const datePersistenceCodec = createBoundsCodec<DateFieldDefinition['nodeProps'] & MetadataFields>(isBiFieldConfig).transform<DateFieldState>({
+	encode({ startDate, endDate, mode }, { config }) {
+		return { bounds: (config.range ? [startDate, endDate] : [startDate]).map(encodeDate), mode };
+	},
+	decode({ bounds, mode }, { config }) {
+		return { startDate: decodeDate(bounds[0]), endDate: decodeDate(config.range ? bounds[1] : ''), mode };
+	},
+});
 
 export const filterTextController = defineFieldController<'metadata-filter-text', TextFieldDefinition, MetadataFilterControllerConfig>({
 	kind: 'metadata-filter-text',
 	createDefaultState: createDefaultTextFieldState,
-	persistence: { key: metadataPersistKey, codec: textPersistenceCodec },
+	persistence: { key: metadataPersistKey, codec: plainTextPersistenceCodec },
 	outputs: ['filter'],
 	collect(config, _runtime, state, emit) {
 		const node = booleanNode(
@@ -103,7 +96,7 @@ export const filterCheckboxController = defineFieldController<'metadata-filter-c
 	},
 });
 
-export const filterDateController = defineFieldController<'metadata-filter-date', DateFieldDefinition, MetadataFilterControllerConfig | BiMetadataFilterControllerConfig>({
+export const filterDateController = defineFieldController<'metadata-filter-date', DateFieldDefinition, MetadataFields>({
 	kind: 'metadata-filter-date',
 	createDefaultState: createDefaultDateFieldState,
 	persistence: { key: metadataPersistKey, codec: datePersistenceCodec },
@@ -153,7 +146,7 @@ function normalizeRangeBound(value: string, fallback: string) {
 	return trimmed && /^\d+$/.test(trimmed) ? trimmed.padStart(4, '0') : trimmed || fallback;
 }
 
-export const filterRangeController = defineFieldController<'metadata-filter-range', RangeFieldDefinition, MetadataFilterControllerConfig | BiMetadataFilterControllerConfig>({
+export const filterRangeController = defineFieldController<'metadata-filter-range', RangeFieldDefinition, MetadataFields>({
 	kind: 'metadata-filter-range',
 	createDefaultState: createDefaultRangeFieldState,
 	persistence: { key: metadataPersistKey, codec: rangePersistenceCodec },

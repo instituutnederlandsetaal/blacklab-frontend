@@ -8,55 +8,48 @@ import {
 	type TokenSequenceFieldConfig,
 	type TokenSequenceFieldDefinition,
 	type TokenSequenceFieldState,
-	type TokenSequenceTokenState,
 } from '@/features/form/fields/token-sequence-field';
 import { summary } from '@/features/form/model/form-summary';
-import { fieldObject } from '@/features/form/model/persistence/field-codecs';
-import { defineFieldController, encodeFieldState, gatherPattern, restoreFieldState, type FieldControllerProps, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
+import { annotationValueCodec } from '@/features/form/model/persistence/shared-field-codecs';
+import {
+	defineFieldController,
+	encodeFieldState,
+	gatherPattern,
+	restoreFieldState,
+	type FieldPersistenceContext,
+	type FieldControllerProps,
+	type FormRuntimeContext,
+} from '@/features/form/model/types/form-controllers';
 
 import { anyToken, sequence } from '@/shared/blacklab-query/nodes';
 import { array, scalar } from '@/shared/persistence-codec';
-
-type PersistedToken = { fieldId: string; payload: string };
-
-const persistedTokenCodec = fieldObject<TokenSequenceFieldConfig>()({
-	fieldId: scalar().at('f'),
-	payload: scalar().default('').at('v'),
-});
-
-function restoreToken(index: number, persisted: PersistedToken, config: FieldControllerProps<TokenSequenceFieldConfig>, runtime: FormRuntimeContext): TokenSequenceTokenState {
-	const requestedFieldId = persisted.fieldId;
-	const selectedFieldId = resolveTokenSequenceFieldId(config, requestedFieldId);
-	if (selectedFieldId !== requestedFieldId) throw new Error(`Cannot restore token ${index + 1} field '${requestedFieldId}' because it is not available.`);
-
-	const field = createTokenSequenceFieldNode(config, index, selectedFieldId);
-	const defaultToken = createDefaultTokenSequenceToken(config, runtime, index, selectedFieldId);
-	if (!persisted.payload) return defaultToken;
-	return {
-		fieldId: selectedFieldId,
-		fieldState: restoreFieldState(field, persisted.payload, runtime),
-	};
-}
 
 /** Build a fresh token and child-state array for each default request. */
 function createDefaultState(config: FieldControllerProps<TokenSequenceFieldConfig>, runtime: FormRuntimeContext): TokenSequenceFieldState {
 	return Array.from({ length: tokenSequenceLengthBounds(config).defaultValue }, (_, index) => createDefaultTokenSequenceToken(config, runtime, index));
 }
 
-const tokenSequencePersistenceCodec = array(persistedTokenCodec).transform<TokenSequenceFieldState>({
-	encode(state, { config, runtime }) {
-		return state.map((token, index) => {
-			const field = createTokenSequenceFieldNode(config, index, token.fieldId);
-			return {
-				fieldId: token.fieldId,
-				payload: encodeFieldState(field, token.fieldState, runtime) ?? '',
-			};
+const tokenSequencePersistenceCodec = array(scalar<FieldPersistenceContext<TokenSequenceFieldConfig>>()).transform<TokenSequenceFieldState>({
+	encode(state, context) {
+		const { config, runtime } = context;
+		return state.map(({ fieldId, fieldState }, index) => {
+			const field = createTokenSequenceFieldNode(config, index, fieldId);
+			const value = encodeFieldState(field, fieldState, runtime);
+			// An unrestricted position still contributes one token to the sequence.
+			return value == null ? '*' : annotationValueCodec.encode({ key: fieldId, value }, context)!;
 		});
 	},
-	decode(tokens, { config, runtime }) {
+	decode(tokens, context) {
+		const { config, runtime } = context;
 		const bounds = tokenSequenceLengthBounds(config);
 		if (tokens.length < bounds.min || tokens.length > bounds.max) throw new Error(`Cannot restore token sequence length ${tokens.length}; expected ${bounds.min}-${bounds.max}.`);
-		return tokens.map((token, index) => restoreToken(index, token, config, runtime));
+		return tokens.map((token, index) => {
+			if (token === '*') return createDefaultTokenSequenceToken(config, runtime, index);
+			const { key: fieldId, value } = annotationValueCodec.decode(token, context);
+			if (resolveTokenSequenceFieldId(config, fieldId) !== fieldId) throw new Error(`Cannot restore token ${index + 1} field '${fieldId}' because it is not available.`);
+			const field = createTokenSequenceFieldNode(config, index, fieldId);
+			return { fieldId, fieldState: restoreFieldState(field, value, runtime) };
+		});
 	},
 });
 

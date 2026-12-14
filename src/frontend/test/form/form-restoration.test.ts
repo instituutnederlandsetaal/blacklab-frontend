@@ -314,7 +314,7 @@ describe('form persistence and restoration', () => {
 		builder.newForm('search.extended', ContainerRenderer, { title: 'Extended' }).addChildren(word, author);
 		const restored = restoreFormState(builder, {
 			'f.form': 'search.extended',
-			'f.word': 'v={water\\q}',
+			'f.word': 'v=water\\q',
 			'f.author': 'Austen',
 		});
 

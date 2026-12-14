@@ -7,7 +7,7 @@ import type { Option } from '@/shared/options';
 
 export type CollocationPatternMode = 'simple' | 'advanced' | 'expert';
 
-export type CollocationSimplePatternState = {
+type CollocationSimplePatternState = {
 	annotationId: string;
 	fieldState: unknown;
 };

@@ -1,19 +1,33 @@
-import type { WithinFieldDefinition } from '@/features/form/fields/within-field';
-import { fieldObject } from '@/features/form/model/persistence/field-codecs';
-import { defineFieldController } from '@/features/form/model/types/form-controllers';
+import type { WithinFieldDefinition, WithinFieldState } from '@/features/form/fields/within-field';
+import { defineFieldController, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
 import { textPredicate, within } from '@/shared/blacklab-query/nodes';
 import { findOption, optionLabel } from '@/shared/options';
-import { record, scalar } from '@/shared/persistence-codec';
+import { array, keyed, scalar } from '@/shared/persistence-codec';
 
-const persistenceCodec = fieldObject<WithinFieldDefinition['nodeProps']>()({
-	element: scalar()
-		.transform<string | null>({ encode: value => value ?? '', decode: value => value || null })
-		.default(null)
-		.at('e'),
-	attributes: record(scalar().default('')).default({}).at('a'),
-})
-	.default({ element: null, attributes: {} })
+const attributeCodec = keyed(scalar());
+const persistenceCodec = array(scalar<FieldPersistenceContext<WithinFieldDefinition['nodeProps']>>(), ';')
+	.default([])
+	.transform<WithinFieldState>({
+		encode({ element, attributes }, context) {
+			if (!element) return [];
+			return [
+				element,
+				...Object.entries(attributes)
+					.filter(([, value]) => value.trim())
+					.map(([key, value]) => attributeCodec.encode({ key, value }, context)!),
+			];
+		},
+		decode([element, ...entries], context) {
+			const attributes = new Map<string, string>();
+			for (const entry of entries) {
+				const { key, value } = attributeCodec.decode(entry, context);
+				if (attributes.has(key)) throw new Error('Duplicate within attribute.');
+				attributes.set(key, value);
+			}
+			return { element: element || null, attributes: Object.fromEntries(attributes) };
+		},
+	})
 	.refine((state, { config }) => {
 		const option = state.element == null ? null : config.options.find(candidate => candidate.value === state.element);
 		if (state.element != null && !option) return `Cannot restore within element '${state.element}' because it is not available in the current form.`;

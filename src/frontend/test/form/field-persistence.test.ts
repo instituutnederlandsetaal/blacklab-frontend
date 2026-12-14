@@ -4,6 +4,7 @@ import { type CqlQueryBuilderData, type CqlQueryBuilderOptions } from '@/feature
 import {
 	annotationPosController,
 	annotationSelectController,
+	annotationTextController,
 	createFormFieldNode,
 	expertQueryController,
 	filterCheckboxController,
@@ -108,13 +109,13 @@ describe('field controller persistence', () => {
 							operator: '|',
 							entries: [
 								{
-									id: 'attr_nested',
-									annotationId: 'lemma',
-									comparator: 'startsWith',
-									values: ['boot'],
-									caseSensitive: true,
-									uploadedValue: 'ui-only-nested-upload',
+									id: 'alternative',
+									annotationId: 'word',
+									comparator: '!=',
+									values: ['boat'],
+									caseSensitive: false,
 								},
+								{ id: 'attr_nested', annotationId: 'lemma', comparator: 'startsWith', values: ['boot'], caseSensitive: true, uploadedValue: 'ui-only-nested-upload' },
 							],
 						},
 					],
@@ -188,6 +189,13 @@ describe('field controller persistence', () => {
 		expect(restore(filterCheckboxController, 'one,two', selectConfig)).toEqual(['one', 'two']);
 	});
 
+	test('annotation text keeps literal equals signs separate from case sensitivity and omits blank searches', () => {
+		const state = { value: 'c=1', caseSensitive: true };
+		expect(encode(annotationTextController, state, annotationConfig)).toBe('c=1;c=1');
+		expect(restore(annotationTextController, 'c=1;c=1', annotationConfig)).toEqual(state);
+		expect(encode(annotationTextController, { value: '', caseSensitive: true }, annotationConfig)).toBeNull();
+	});
+
 	test('annotation-select persistence restores comma-separated options', () => {
 		expect(restore(annotationSelectController, 'one,two', annotationConfig)).toEqual(['one', 'two']);
 	});
@@ -206,29 +214,36 @@ describe('field controller persistence', () => {
 
 	test('range persistence decodes compact bounds', () => {
 		const rangeConfig = { kind: 'field' as const, id: 'range', displayName: 'Range', metadataFieldId: 'range' };
-		expect(restore(filterRangeController, 'l=10;h=20;m=s', rangeConfig)).toEqual({ low: '10', high: '20', mode: 'strict' });
+		expect(restore(filterRangeController, '10:20', rangeConfig)).toEqual({ low: '10', high: '20', mode: 'strict' });
 	});
 
 	test('shared range persistence resolves configured modes per field', () => {
-		const metadataConfig = { kind: 'field' as const, id: 'metadata-range', displayName: 'Range', metadataFieldId: 'range', mode: 'permissive' as const };
+		const metadataConfig = { kind: 'field' as const, id: 'metadata-range', displayName: 'Range', fromField: 'from', toField: 'to', mode: 'permissive' as const };
 		const withinConfig = { kind: 'field' as const, id: 'within-range', displayName: 'Range', elementName: 's', attributeName: 'length', mode: 'permissive' as const };
 		const state = { low: '10', high: '', mode: 'permissive' as const };
 
-		expect(encode(filterRangeController, state, metadataConfig)).toBe('l=10;m=p');
-		expect(restore(filterRangeController, 'l=10;m=p', { ...metadataConfig, mode: undefined })).toEqual(state);
-		expect(encode(withinAttributeRangeController, state, withinConfig)).toBe('l=10;m=p');
-		expect(restore(withinAttributeRangeController, 'l=10;m=p', withinConfig)).toEqual(state);
-		expect(restore(filterRangeController, 'l=10;m=p', { ...metadataConfig, mode: 'strict' })).toEqual({ ...state, mode: 'strict' });
+		expect(encode(filterRangeController, state, metadataConfig)).toBe('10:;m=p');
+		expect(restore(filterRangeController, '10:;m=p', { ...metadataConfig, mode: undefined })).toEqual(state);
+		expect(encode(withinAttributeRangeController, state, withinConfig)).toBe('10:');
+		expect(restore(withinAttributeRangeController, '10:', withinConfig)).toEqual(state);
+		expect(restore(filterRangeController, '10:;m=p', { ...metadataConfig, mode: 'strict' })).toEqual({ ...state, mode: 'strict' });
 	});
 
-	test('range persistence rejects an unsupported root value', () => {
+	test('range persistence rejects a missing range separator', () => {
 		const rangeConfig = { kind: 'field' as const, id: 'range', displayName: 'Range', metadataFieldId: 'range' };
-		expect(() => restore(filterRangeController, '10;m=s', rangeConfig)).toThrow('Object contains an unsupported root value.');
+		expect(() => restore(filterRangeController, '10;m=s', rangeConfig)).toThrow('Expected two range bounds.');
 	});
 
+	test('dates preserve missing components and omit unused bounds and modes', () => {
+		const config = { kind: 'field' as const, id: 'date', displayName: 'Date', metadataFieldId: 'year', range: false };
+		const state = { startDate: { y: '2020', m: '', d: '10' }, endDate: { y: '2021', m: '01', d: '01' }, mode: 'permissive' as const };
+		expect(encode(filterDateController, state, config)).toBe('2020--10');
+		expect(restore(filterDateController, '2020--10', config)).toEqual({ startDate: state.startDate, endDate: { y: '', m: '', d: '' }, mode: 'strict' });
+		expect(encode(filterDateController, { ...state, startDate: { y: '', m: '', d: '' } }, config)).toBeNull();
+	});
 	test('date persistence decodes compact structured state', () => {
 		const dateConfig = { kind: 'field' as const, id: 'date', displayName: 'Date', metadataFieldId: 'date', range: true };
-		expect(restore(filterDateController, 's=2020-01-02;e=2021-03-04;m=p', dateConfig)).toEqual({
+		expect(restore(filterDateController, '2020-01-02:2021-03-04;m=p', dateConfig)).toEqual({
 			startDate: { y: '2020', m: '01', d: '02' },
 			endDate: { y: '2021', m: '03', d: '04' },
 			mode: 'permissive',
@@ -237,18 +252,18 @@ describe('field controller persistence', () => {
 
 	test('date persistence rejects unsupported modes', () => {
 		const dateConfig = { kind: 'field' as const, id: 'date', displayName: 'Date', metadataFieldId: 'date', range: true };
-		expect(() => restore(filterDateController, 's=2020;m=unknown', dateConfig)).toThrow("Cannot decode unmapped value 'unknown'.");
+		expect(() => restore(filterDateController, '2020:;m=unknown', dateConfig)).toThrow("Cannot decode unmapped value 'unknown'.");
 	});
 
 	test('date persistence rejects malformed dates', () => {
 		const dateConfig = { kind: 'field' as const, id: 'date', displayName: 'Date', metadataFieldId: 'date', range: true };
-		expect(() => restore(filterDateController, 's=2020-01-02-extra', dateConfig)).toThrow("Cannot restore date value '2020-01-02-extra' with more than three components.");
+		expect(() => restore(filterDateController, '2020-01-02-extra:', dateConfig)).toThrow("Cannot restore date value '2020-01-02-extra' with more than three components.");
 	});
 
 	test('part-of-speech persistence round-trips subannotation selections', () => {
 		const posState = { pos: ['VERB'], number: ['singular', 'plural'] };
-		expect(encode(annotationPosController, posState, {} as never)).toBe('pos:{VERB};number:{singular,plural}');
-		expect(restore(annotationPosController, 'pos:{VERB};number:{singular,plural}', {} as never)).toEqual(posState);
+		expect(encode(annotationPosController, posState, {} as never)).toBe('pos:VERB;number:singular,plural');
+		expect(restore(annotationPosController, 'pos:VERB;number:singular,plural', {} as never)).toEqual(posState);
 	});
 
 	test('within persistence decodes a configured element and attribute', () => {
@@ -257,7 +272,7 @@ describe('field controller persistence', () => {
 			id: 'within',
 			options: [{ value: 's', label: 'Sentence', attributes: [{ value: 'type', label: 'Type' }] }],
 		};
-		expect(restore(withinController, 'e=s;a={type:quote}', withinConfig)).toEqual({ element: 's', attributes: { type: 'quote' } });
+		expect(restore(withinController, 's;type=quote', withinConfig)).toEqual({ element: 's', attributes: { type: 'quote' } });
 	});
 
 	test('within persistence rejects unavailable elements', () => {
@@ -266,7 +281,7 @@ describe('field controller persistence', () => {
 			id: 'within',
 			options: [{ value: 's', label: 'Sentence', attributes: [{ value: 'type', label: 'Type' }] }],
 		};
-		expect(() => restore(withinController, 'e=removed', withinConfig)).toThrow("Cannot restore within element 'removed' because it is not available in the current form.");
+		expect(() => restore(withinController, 'removed', withinConfig)).toThrow("Cannot restore within element 'removed' because it is not available in the current form.");
 	});
 
 	test('within persistence rejects unavailable attributes', () => {
@@ -275,7 +290,27 @@ describe('field controller persistence', () => {
 			id: 'within',
 			options: [{ value: 's', label: 'Sentence', attributes: [{ value: 'type', label: 'Type' }] }],
 		};
-		expect(() => restore(withinController, 'e=s;a={removed:value}', withinConfig)).toThrow("Cannot restore within attribute 'removed' because it is not available for element 's'.");
+		expect(() => restore(withinController, 's;removed=value', withinConfig)).toThrow("Cannot restore within attribute 'removed' because it is not available for element 's'.");
+	});
+
+	test('keeps only populated builder tokens and attributes, preserving escaped values and order', () => {
+		const state = repeatState(1, 1, false);
+		const token = state.tokens[0];
+		const blank = queryBuilderController.createDefaultState(queryBuilderConfig, context).tokens[0];
+		const attr = token.rootAttributeGroup.entries[0];
+		if (!('annotationId' in attr)) throw new Error('Expected attribute');
+		token.rootAttributeGroup.entries = [{ id: 'nested', operator: '|', entries: [attr, ...blank.rootAttributeGroup.entries] }];
+		state.tokens.unshift(blank);
+		state.tokens.push({ ...token, rootAttributeGroup: { ...token.rootAttributeGroup, entries: [{ ...attr, annotationId: 'lemma', values: ['boat'] }] } });
+		expect(encode(queryBuilderController, state, queryBuilderConfig)).toBe('word=water,lemma=boat');
+		for (const values of [['a,b', 'x;y'], ['a&b'], ['{a},b;c=d&f'], ['a\\b', 'x,y']]) {
+			attr.values = values;
+			attr.caseSensitive = true;
+			const encoded = encode(queryBuilderController, state, queryBuilderConfig)!;
+			const restored = restore(queryBuilderController, encoded, queryBuilderConfig);
+			expect(compileQueryBuilderState(restored)).toEqual(compileQueryBuilderState(state));
+			expect(encode(queryBuilderController, restored, queryBuilderConfig)).toBe(encoded);
+		}
 	});
 
 	test('query-builder persistence restores semantic state with fresh ids and no uploaded UI values', () => {
@@ -307,7 +342,8 @@ describe('field controller persistence', () => {
 
 		expect(compileQueryBuilderState(restored)).toBe(cql);
 		expect(restoredProperties).toMatchObject({ minRepeats: min, maxRepeats: max, optional });
-		expect(encoded.includes('x=')).toBe(max !== null);
+		expect(encoded.includes('x=')).toBe(max !== 1);
+		expect(encoded.includes('x=*')).toBe(max === null);
 	});
 
 	test('query-builder restoration rejects annotations removed from the current form', () => {
@@ -385,6 +421,6 @@ describe('field controller persistence', () => {
 			range: true,
 		};
 
-		expect(() => restore(filterDateController, 's=2020;m=s;unexpected=value', dateConfig)).toThrow("Unsupported object key 'unexpected'.");
+		expect(() => restore(filterDateController, '2020:;m=s;unexpected=value', dateConfig)).toThrow("Unsupported object key 'unexpected'.");
 	});
 });

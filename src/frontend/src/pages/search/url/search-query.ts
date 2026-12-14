@@ -1,7 +1,7 @@
 import { parseQuery, type LocationQuery, type LocationQueryRaw } from 'vue-router';
 
 import { searchFormIds } from '@/customization-api/shared/form/ids';
-import { FORM_QUERY_PREFIX, FORM_SELECTOR_QUERY_KEY, formQueryCodec } from '@/features/form/model/persistence/query';
+import { collocationFieldValues, FORM_QUERY_PREFIX, FORM_SELECTOR_QUERY_KEY, formQueryCodec } from '@/features/form/model/persistence/query';
 import { COLLOCATION_STRING_PARAMS } from '@/features/form/model/types/blacklab-params';
 import type { ResultViewState, SharedResultSettings } from '@/pages/search/model/results/results-state';
 import { samplingParameters } from '@/pages/search/model/results/search-parameters';
@@ -169,6 +169,12 @@ export function writeSearchQuery({
 	}
 	for (const [key, value] of Object.entries(submitted?.form ?? {})) {
 		query[key] = typeof value === 'string' || value === null ? value : [...value];
+	}
+	if (params?.colltype && query[FORM_SELECTOR_QUERY_KEY]) {
+		for (const [key, value] of collocationFieldValues(params)) {
+			const name = formQueryCodec.key(key);
+			if (query[name] === value) delete query[name];
+		}
 	}
 	return query;
 }
