@@ -81,12 +81,15 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	const tabs = metadata.get(FORM_QUERY_KEYS.tabSelections);
 
 	const requestedId = selector?.[0];
+	const requested = definition.getForm(requestedId ?? '');
 	const selected =
-		definition.getForm(requestedId ?? '') ?? (overrideOptions.colltype ? getAllNodes(definition.getRoot(), 'form').find(node => node.target.supportedEndpoints.includes('collocations')) : undefined);
+		overrideOptions.colltype && !requested?.target.supportedEndpoints.includes('collocations')
+			? getAllNodes(definition.getRoot(), 'form').find(node => node.target.supportedEndpoints.includes('collocations'))
+			: requested;
 	const form = selected ?? definition.formsList[0];
 	if (!form) throw new Error('Cannot restore form state because the form builder has no form nodes.');
 	const issues: FormIssue[] = [];
-	if (selector && requestedId !== form.id) {
+	if (selector && !requested) {
 		issues.push({ severity: 'warning', message: requestedId ? `No current form accepts persisted selector '${requestedId}'.` : 'Persisted form selector has no value.' });
 	}
 
