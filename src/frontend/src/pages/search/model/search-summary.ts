@@ -1,28 +1,22 @@
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 
-import type { CompiledFormResult, FormOverrides, RestoredForm, SummaryEntry, SummaryType } from '@/features/form';
+import type { CompiledFormResult, FormOverrides, RestoredForm } from '@/features/form';
 import type { SubmittedSearch } from '@/pages/search/model/submitted-search';
 
 export type SearchSummary = { pattern?: string; filter?: string };
 
-const collocationSummaryTypes = ['patt', 'collpatt', 'context', 'within', 'group', 'reltype'] as const;
-
 export function summarizeCompiledForm(result: CompiledFormResult, overrides: FormOverrides = {}) {
-	const pattern = result.params.colltype
-		? result.summaries
-				.flatMap(entry => {
-					const type = collocationSummaryTypes.find(name => entry.summaryType.includes(name));
-					return type ? [`${entry.label}: ${overrides[type] ?? entry.value}`] : [];
-				})
-				.join(' · ')
-		: formatSummaryEntries(result.summaries, 'patt');
-	return { pattern: pattern || undefined, filter: formatSummaryEntries(result.summaries, 'filter') };
-}
-
-/** Return undefined when no field contributes, so callers can fall back to raw query text. */
-function formatSummaryEntries(entries: readonly SummaryEntry[], type: SummaryType): string | undefined {
-	const matching = entries.filter(entry => entry.summaryType.includes(type));
-	return matching.length ? matching.map(entry => `${entry.label}: ${entry.value}`).join(', ') : undefined;
+	function format(types: (keyof FormOverrides)[], separator = ', ') {
+		const entries = result.summaries.flatMap(entry => {
+			const type = types.find(name => entry.summaryType.includes(name));
+			return type ? [`${entry.label}: ${overrides[type] ?? entry.value}`] : [];
+		});
+		return entries.join(separator) || undefined;
+	}
+	return {
+		pattern: result.params.colltype ? format(['patt', 'collpatt', 'context', 'within', 'group', 'reltype'], ' · ') : (overrides.patt ?? format(['patt'])),
+		filter: overrides.filter ?? format(['filter']),
+	};
 }
 
 /** Summarize the submitted query; editable drafts and result controls are not inputs. */

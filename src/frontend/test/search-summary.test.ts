@@ -77,6 +77,7 @@ describe('new-form query summary selectors', () => {
 
 		expect(summary.pattern).toBe('Pattern only: pattern, Multi-type: shared');
 		expect(summary.filter).toBe('Filter only: filter, Multi-type: shared');
+		expect(summarizeCompiledForm(mixedSummaryForm(), { filter: 'year:1900' }).filter).toBe('year:1900');
 	});
 
 	test('combines the researcher-facing collocation settings', () => {

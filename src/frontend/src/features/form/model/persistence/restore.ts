@@ -1,12 +1,12 @@
-import type { FormOverrides, CompiledOutputs } from '@/features/form';
 import type { ParallelFieldConfig } from '@/features/form/fields/parallel-field';
 import type { FormBuilder } from '@/features/form/model/builder/form-shape-builder';
 import { compileFormNode } from '@/features/form/model/compile/form';
 import { expertQueryController, parallelController, restoreCanonicalPatternInParallelField } from '@/features/form/model/controllers';
 import { createDefaultFormState, type NewFormState } from '@/features/form/model/form-state';
 import { findPathToNode, isContainerNode, walkFormNodes } from '@/features/form/model/form-utils';
-import { FORM_QUERY_KEYS, formQueryCodec, submittedFormResult } from '@/features/form/model/persistence/query';
+import { FORM_QUERY_KEYS, formQueryCodec, resolveFormResult } from '@/features/form/model/persistence/query';
 import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
+import type { FormOverrides, CompiledOutputs } from '@/features/form/model/types/blacklab-params';
 import { restoreFieldState } from '@/features/form/model/types/form-controllers';
 import type { FormIssue } from '@/features/form/model/types/form-output';
 import type { CompiledFormResult } from '@/features/form/model/types/form-result';
@@ -75,7 +75,7 @@ function restoreTabSelections(definition: FormBuilder, tabs: string[] | undefine
 	return restored;
 }
 
-export function restoreForm(definition: FormBuilder, query: Record<string, unknown>, overrideOptions: FormOverrides = {}): RestoredForm {
+export function restoreForm(definition: FormBuilder, query: Record<string, unknown>, canonical: FormOverrides = {}): RestoredForm {
 	const { fields, metadata } = formQueryCodec.read(query);
 	const selector = metadata.get(FORM_QUERY_KEYS.formSelector);
 	const tabs = metadata.get(FORM_QUERY_KEYS.tabSelections);
@@ -83,7 +83,7 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	const requestedId = selector?.[0];
 	const requested = definition.getForm(requestedId ?? '');
 	const selected =
-		overrideOptions.colltype && !requested?.target.supportedEndpoints.includes('collocations') ? definition.formsList.find(node => node.target.supportedEndpoints.includes('collocations')) : requested;
+		canonical.colltype && !requested?.target.supportedEndpoints.includes('collocations') ? definition.formsList.find(node => node.target.supportedEndpoints.includes('collocations')) : requested;
 	const form = selected ?? definition.formsList[0];
 	if (!form) throw new Error('Cannot restore form state because the form builder has no form nodes.');
 	const issues: FormIssue[] = [];
@@ -103,7 +103,7 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 			continue;
 		}
 		try {
-			const payload = values ? (values.length === 1 ? values[0] : values) : field.controller.persistence.fromQuery?.(overrideOptions);
+			const payload = values ? (values.length === 1 ? values[0] : values) : field.controller.persistence.fromQuery?.(canonical);
 			if (payload == null) continue;
 			persistedFields.add(field);
 			state.state[field.id] = restoreFieldState(field, payload, definition.context);
@@ -116,7 +116,7 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	const restoredTab = restoreTabSelections(definition, tabs, state.uiState, issues);
 	for (const key of fields.keys()) issues.push({ severity: 'warning', message: `No current form field accepts persisted key '${key}'.` });
 
-	const fallback = !overrideOptions.colltype && !restoredField && !restoredTab && overrideOptions.patt ? findExpertFallback(definition, overrideOptions.patt, overrideOptions.searchfield) : null;
+	const fallback = !canonical.colltype && !restoredField && !restoredTab && canonical.patt ? findExpertFallback(definition, canonical.patt, canonical.searchfield) : null;
 	if (fallback) state.state[fallback.fieldId] = fallback.state;
 	const activeForm = fallback?.form ?? form;
 	const path = findPathToNode(definition.getRoot(), activeForm.id) ?? [];
@@ -124,11 +124,11 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 
 	const result = compileFormNode(activeForm, state, definition.context, activeForm === form ? schema : undefined);
 	const baseline: CompiledOutputs = result.params;
-	const unmatched = activeForm.target.queryOutputs.filter(key => overrideOptions[key] !== undefined && overrideOptions[key] !== baseline[key]);
-	state.rawOverrides = Object.fromEntries(unmatched.map(key => [key, overrideOptions[key]]));
+	const unmatched = activeForm.target.queryOutputs.filter(key => canonical[key] !== undefined && canonical[key] !== baseline[key]);
+	state.rawOverrides = Object.fromEntries(unmatched.map(key => [key, canonical[key]]));
 	result.issues.unshift(...issues);
 	return {
 		state: { ...state, issues: [...schema.issues, ...issues] },
-		submittedResult: !fallback && selected ? submittedFormResult(activeForm.target, result, state.rawOverrides) : null,
+		submittedResult: !fallback && selected ? resolveFormResult(activeForm.target, result, state.rawOverrides) : null,
 	};
 }
