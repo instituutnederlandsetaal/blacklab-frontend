@@ -1,7 +1,7 @@
 import { shallowReactive } from 'vue';
 
 import { createRenderedNodeProps } from '@/features/form/model/field-component-props';
-import type { FormNode, FormOverrides } from '@/features/form/model/types';
+import type { FormNode, FormOutputName, FormOverrides } from '@/features/form/model/types';
 import type { AnyVueComponent } from '@/types/helpers';
 
 import useUid from '@/shared/utils/uid';
@@ -22,12 +22,12 @@ type FormRenderingRuntime = {
 };
 
 /** Convert declarative form nodes into the component/props descriptors consumed by FormSystem. */
-export function renderFormNode(node: FormNode, runtime: FormRenderingRuntime): RenderableFormNode {
+export function renderFormNode(node: FormNode, runtime: FormRenderingRuntime, queryOutputs?: readonly FormOutputName[]): RenderableFormNode {
 	const idSuffix = useUid();
 
 	if (node.kind === 'container' || node.kind === 'form') {
 		const props = createRenderedNodeProps(node, ['component', 'children']) as Record<string, unknown>;
-		props.children = node.children.map(child => renderFormNode(child, runtime));
+		props.children = node.children.map(child => renderFormNode(child, runtime, node.kind === 'form' ? node.target.queryOutputs : queryOutputs));
 		return {
 			is: node.component ?? ContainerRenderer,
 			props: shallowReactive(props),
@@ -40,7 +40,7 @@ export function renderFormNode(node: FormNode, runtime: FormRenderingRuntime): R
 			htmlId: `${node.id}_${idSuffix}`,
 			// Embedded editors inherit the disabled state of the field that owns the output.
 			get disabled() {
-				return node.controller.outputs.some(output => output in runtime.state.rawOverrides.value);
+				return node.controller.outputs.some(output => queryOutputs?.includes(output) && output in runtime.state.rawOverrides.value);
 			},
 			get modelValue() {
 				return runtime.state.state.value[node.id];

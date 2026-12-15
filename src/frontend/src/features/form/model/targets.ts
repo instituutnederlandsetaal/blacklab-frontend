@@ -17,6 +17,8 @@ type BlackLabEndpointName = 'hits' | 'docs' | 'hits-grouped' | 'docs-grouped' | 
 
 export type FormTarget<Accepted extends readonly FormOutputName[], Params extends FormParams = FormParams> = {
 	readonly acceptedOutputs: Accepted;
+	/** Outputs owned by the query can be overridden when restoring a link. */
+	readonly queryOutputs: readonly (Accepted[number] & keyof FormOverrides)[];
 	readonly targetView?: ViewName;
 	readonly defaultResultPreset?: ResultPreset;
 	readonly supportedEndpoints: readonly BlackLabEndpointName[];
@@ -25,7 +27,8 @@ export type FormTarget<Accepted extends readonly FormOutputName[], Params extend
 
 export type AnyFormTarget = FormTarget<readonly FormOutputName[], FormParams>;
 
-export const SEARCH_OUTPUTS = ['patt', 'filter', 'searchfield', 'group', 'sort', 'withspans'] as const;
+const SEARCH_QUERY_OUTPUTS = [...SEARCH_STRING_PARAMS, 'withspans'] as const;
+export const SEARCH_OUTPUTS = [...SEARCH_QUERY_OUTPUTS, 'group', 'sort'] as const;
 export type SearchOutputName = (typeof SEARCH_OUTPUTS)[number];
 
 export type SearchTargetOptions = {
@@ -94,6 +97,7 @@ export function createSearchTarget(options: SearchTargetOptions = {}): FormTarge
 	const defaultSearchfield = options.defaultSearchfield?.trim() || undefined;
 	return {
 		acceptedOutputs: SEARCH_OUTPUTS,
+		queryOutputs: SEARCH_QUERY_OUTPUTS,
 		targetView: options.targetView,
 		supportedEndpoints: options.supportedEndpoints ?? ['hits', 'docs', 'hits-grouped', 'docs-grouped'],
 		compile(emissions, issues, overrides = {}) {
@@ -126,12 +130,14 @@ export const searchTarget = createSearchTarget();
 export const hitsSearchTarget = createSearchTarget({ targetView: 'hits', supportedEndpoints: ['hits', 'hits-grouped'], requiredOutputs: ['patt'] });
 export const docsSearchTarget = createSearchTarget({ targetView: 'docs', supportedEndpoints: ['docs', 'docs-grouped'] });
 
-export const COLLOCATION_OUTPUTS = ['patt', 'collpatt', 'filter', 'searchfield', 'colltype', 'context', 'within', 'reltype', 'group', 'scorertype', 'sort'] as const;
+const COLLOCATION_QUERY_OUTPUTS = [...COLLOCATION_STRING_PARAMS, 'colltype', 'context', 'group'] as const;
+export const COLLOCATION_OUTPUTS = [...COLLOCATION_QUERY_OUTPUTS, 'scorertype', 'sort'] as const;
 
 export function createCollocationTarget(defaultAnnotation: string): FormTarget<typeof COLLOCATION_OUTPUTS, CollocationParams> {
 	const defaultGroup = serializeHitGrouping(defaultAnnotation.trim());
 	return {
 		acceptedOutputs: COLLOCATION_OUTPUTS,
+		queryOutputs: COLLOCATION_QUERY_OUTPUTS,
 		targetView: 'hits',
 		defaultResultPreset: 'table',
 		supportedEndpoints: ['collocations'],

@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, test } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef, toRaw } from 'vue';
 
-import { annotationTextController, FormSystem, expertQueryController } from '@/features/form';
+import { annotationTextController, FormSystem, expertQueryController, createCollocationTarget } from '@/features/form';
 
 import { createSingleFormFixture, createNestedFormRuntime, type FormFixture } from './form-ui-fixtures';
 import { createTestBuilder, createTestRuntime } from './helpers';
@@ -211,7 +211,7 @@ describe('form rendering and reactive bindings', () => {
 describe('field override rendering', () => {
 	test.each(['patt', 'collpatt'] as const)('renderer disables a field when its %s output is overridden', async parameter => {
 		const builder = createTestBuilder();
-		builder.newForm('test', ContainerRenderer, {}).addChildren(builder.newField('query', { ...expertQueryController, outputs: [parameter] }, RawCqlField, {}));
+		builder.newForm('test', ContainerRenderer, { target: createCollocationTarget('word') }).addChildren(builder.newField('query', { ...expertQueryController, outputs: [parameter] }, RawCqlField, {}));
 		const runtime = createTestRuntime(builder);
 		const wrapper = mount(FormSystem, { props: { runtime } });
 		expect(wrapper.get('textarea').attributes('disabled')).toBeUndefined();

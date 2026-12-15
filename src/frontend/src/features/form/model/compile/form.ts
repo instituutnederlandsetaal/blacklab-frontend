@@ -30,15 +30,17 @@ export function compileFormWithOverrides(
 	const accepted = filterTargetEmissions(emissions, node.target.acceptedOutputs, collected.issues);
 	if (mode === 'restore') {
 		const baseline: CompiledOutputs = node.target.compile(accepted, []);
-		overrides = Object.fromEntries(
-			Object.entries(overrides).filter(([key, value]) => {
-				if (key === 'group' && typeof value === 'string') {
-					const hit = parseHitGrouping(value);
-					if (hit) return serializeHitGrouping(hit.annotation, hit.sensitive) !== baseline.group;
-				}
-				return value !== baseline[key as keyof FormOverrides];
-			}),
-		);
+		const unmatched: FormOverrides = {};
+		for (const key of node.target.queryOutputs) {
+			const value = overrides[key];
+			if (value === undefined || value === baseline[key]) continue;
+			if (key === 'group' && typeof value === 'string') {
+				const hit = parseHitGrouping(value);
+				if (hit && serializeHitGrouping(hit.annotation, hit.sensitive) === baseline.group) continue;
+			}
+			Object.assign(unmatched, { [key]: value });
+		}
+		overrides = unmatched;
 	}
 	const result: CompiledFormResult = {
 		...(node.target.defaultResultPreset !== undefined ? { resultPreset: node.target.defaultResultPreset } : {}),

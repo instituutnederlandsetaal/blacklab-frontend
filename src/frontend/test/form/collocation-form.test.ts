@@ -13,7 +13,7 @@ import { FormSystem, createCollocationTarget, type CollocationPatternOptions, ty
 import { submittedSearchFromResult } from '@/pages/search/model/submitted-search';
 import { writeSearchQuery, readSearchQuery } from '@/pages/search/url/search-query';
 
-import { annotation, createCorpus, createSearchFormFixture, readSearchFormState, type SearchFormFixture } from './search-form-fixture';
+import { annotation, createCorpus, createSearchFormFixture, readSearchFormState, selectRenderedForm, type SearchFormFixture } from './search-form-fixture';
 
 import { optionLabel } from '@/shared/options';
 
@@ -112,6 +112,21 @@ describe('Collocation form', () => {
 		expect(keyword.get('input[type=text]').attributes('disabled')).toBeUndefined();
 		expect(collocate.get('input[type=text]').attributes('disabled')).toBeDefined();
 		expect(collocate.get('input[type=checkbox]').attributes('disabled')).toBeDefined();
+	});
+
+	test('a raw collocation group locks both grouping controls but leaves Explore grouping editable', async () => {
+		const runtime = fixture.createRuntime();
+		const group = 'hit:lemma:i,hit:pos:s';
+		runtime.state.replaceState(readSearchFormState(runtime, { colltype: 'proximity', patt: '[word="ship"]', context: '5', group }));
+		const wrapper = mount(FormSystem, { props: { runtime } });
+		const context = wrapper.findAll('.blf-collocation-section')[2];
+		expect(context.get('.combobox button').attributes('disabled')).toBeDefined();
+		expect(context.get('input[type=checkbox]').attributes('disabled')).toBeDefined();
+
+		selectRenderedForm(runtime, ids.exploreForm('frequency'));
+		await nextTick();
+		expect(wrapper.get('.combobox button').attributes('disabled')).toBeUndefined();
+		expect(runtime.compile(ids.exploreForm('frequency')).params.group).toBe('hit:word');
 	});
 
 	test('compiles the collocation form with its shared filter region', () => {
