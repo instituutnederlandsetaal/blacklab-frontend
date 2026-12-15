@@ -72,12 +72,41 @@ describe('collocation controllers', () => {
 		expect(restored.issues.map(issue => issue.message)).toEqual([expect.stringContaining("Cannot restore collocation annotation 'missing'")]);
 	});
 
+	test('restores a canonical query into the expert editors without redundant field state', () => {
+		const patterns = { patt: '[lemma="ship"]', collpatt: '[pos="N.*"]' };
+		const restored = readSearchFormState(runtime, { colltype: 'proximity', ...patterns, context: '03:03' });
+		expect(restored.uiState[ids.root()]).toBe(ids.collocationsSection());
+		expect(restored.state[field('keyword')]).toMatchObject({ mode: 'expert', expert: patterns.patt });
+		expect(restored.state[field('collocate')]).toMatchObject({ enabled: true, pattern: { mode: 'expert', expert: patterns.collpatt } });
+		expect(restored.state[field('context')]).toEqual({ before: 3, after: 3 });
+		expect(restored.rawOverrides).toEqual({});
+		runtime.state.replaceState(restored);
+		const result = runtime.compile(form);
+		expect(result.params).toMatchObject({ ...patterns, colltype: 'proximity', context: 3 });
+		expect(result.encoded).toEqual({ 'f.form': form });
+	});
+
+	test('restores missing editor state alongside an explicit simple draft, even with a stale form selector', () => {
+		const state = readSearchFormState(runtime, { 'f.form': ids.searchForm('expert'), 'f.coll:keyword': 'word=ship', colltype: 'proximity', patt: '[word="ship"]', collpatt: '[]', context: '5' });
+		expect(state.uiState[ids.root()]).toBe(ids.collocationsSection());
+		expect(state.state[field('keyword')]).toMatchObject({ mode: 'simple', simple: { fieldState: { value: 'ship' } } });
+		expect(state.state[field('collocate')]).toMatchObject({ enabled: true, pattern: { mode: 'expert', expert: '[]' } });
+		expect(state.rawOverrides).toEqual({});
+	});
+
 	test('isolates a malformed keyword draft from other fields', () => {
-		const restored = readSearchFormState(runtime, { 'f.form': form, 'f.coll:keyword': 'invalid', 'f.coll:context': '0:4', 'f.coll:group': 'hit:lemma' });
+		const restored = readSearchFormState(runtime, { colltype: 'proximity', 'f.coll:keyword': 'invalid', context: '0:4', group: 'hit:lemma' });
 		expect(restored.state[field('keyword')]).toMatchObject({ mode: 'simple', expert: '' });
 		expect(restored.issues.map(issue => issue.message)).toEqual([expect.stringContaining('Expected a key and value.')]);
 		runtime.state.replaceState(restored);
 		expect(runtime.compile(form).params).toMatchObject({ context: '0:4', group: 'hit:lemma' });
+	});
+
+	test.each(['s', '0', undefined])('keeps context %s outside the token window editor', context => {
+		const restored = readSearchFormState(runtime, { colltype: 'proximity', patt: '[]', context });
+		expect(restored.rawOverrides).toEqual({ context: context === 's' ? 's' : 0 });
+		runtime.state.replaceState(restored);
+		expect(runtime.compile(form).params).toMatchObject({ patt: '[]', context: restored.rawOverrides.context });
 	});
 
 	test.each([
@@ -85,7 +114,7 @@ describe('collocation controllers', () => {
 		['hit:lemma:s', true],
 		['hit:lemma:i', false],
 	] as const)('restores %s as editable grouping', (group, sensitive) => {
-		const restored = readSearchFormState(runtime, { 'f.form': form, 'f.coll:keyword': 'word=ship', colltype: 'proximity', context: '5', group });
+		const restored = readSearchFormState(runtime, { colltype: 'proximity', patt: '[]', context: '5', group });
 		expect(restored.rawOverrides).toEqual({});
 		expect(restored.state[field('group')]).toEqual({ annotation: 'lemma', sensitive });
 		runtime.state.replaceState(restored);
@@ -95,7 +124,7 @@ describe('collocation controllers', () => {
 	});
 
 	test.each(['hit:lemma:i,hit:pos:s', 'hit:lemma:ci', 'hit:missing', 'hit:other%lemma:i'])('preserves %s until the raw grouping is cleared', group => {
-		const restored = readSearchFormState(runtime, { 'f.form': form, 'f.coll:keyword': 'word=ship', colltype: 'proximity', context: '5', group });
+		const restored = readSearchFormState(runtime, { colltype: 'proximity', patt: '[]', context: '5', group });
 		expect(restored.rawOverrides).toEqual({ group });
 		runtime.state.replaceState(restored);
 		expect(runtime.compile(form).params.group).toBe(group);

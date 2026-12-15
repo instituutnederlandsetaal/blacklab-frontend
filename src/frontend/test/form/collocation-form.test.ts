@@ -259,7 +259,7 @@ describe('Collocation form', () => {
 			const restored = readSearchFormState(replacementRuntime, {
 				'f.form': ids.collocationsForm(),
 				'f.coll:keyword': 'word=god',
-				'f.coll:within': 'p',
+				colltype: 'proximity',
 				within: 'p',
 			});
 			expect(restored.rawOverrides).not.toHaveProperty('within');
@@ -271,9 +271,8 @@ describe('Collocation form', () => {
 			replacementRuntime.state.state.value[ids.collocationsField('within')] = { element: null, attributes: {} };
 			const documentScope = replacementRuntime.compile(ids.collocationsForm());
 			expect(documentScope.params).not.toHaveProperty('within');
-			expect(readSearchFormState(replacementRuntime, { ...documentScope.encoded, patt: documentScope.params.patt, colltype: 'proximity' }).state[ids.collocationsField('within')]).toMatchObject({
-				element: null,
-			});
+			const reopened = readSearchFormState(replacementRuntime, { colltype: 'proximity', patt: documentScope.params.patt });
+			expect(reopened.state[ids.collocationsField('within')]).toMatchObject({ element: null });
 		} finally {
 			unregister();
 		}
