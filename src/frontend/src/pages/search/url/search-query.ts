@@ -8,6 +8,7 @@ import type { SubmittedQuery, SubmittedSearch } from '@/pages/search/model/submi
 import { isBLCollocationType } from '@/types/blacklabtypes';
 import { groupDisplayModes } from '@/types/group-display-mode';
 
+import { parseCollocationContext } from '@/shared/blacklab-query/collocation-context';
 import { queryString, queryNumber } from '@/shared/url/parameters';
 
 /** Read a stored history URL, retaining the original spelling of its result path, query and fragment. */
@@ -21,12 +22,6 @@ export function readSearchLink(href: string, origin: string) {
 	} catch {
 		return null;
 	}
-}
-
-function collocationContext(value: string) {
-	const sides = value.trim().split(':');
-	if (sides.length > 2 || sides.some(side => !/^\d+$/.test(side) || !Number.isSafeInteger(Number(side)))) return null;
-	return sides.length === 1 ? Number(sides[0]) : sides.map(Number).join(':');
 }
 
 function integer(value: number | null, minimum = 0) {
@@ -87,7 +82,9 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 	const group = take('group');
 	if (params.colltype) {
 		if (group) params.group = group;
-		if (context !== null) params.context = collocationContext(context);
+		// The endpoint treats an omitted window as zero, including for within-only searches.
+		if (context !== null) params.context = parseCollocationContext(context);
+		else if (params.colltype === 'proximity' && params.patt) params.context = 0;
 	}
 
 	const groupBy =

@@ -1,6 +1,8 @@
 import { isEffectiveCollocationParameters } from '@/pages/search/model/results/result-types';
 import type { BLSearchParameters } from '@/types/blacklabtypes';
 
+import { isTagContext } from '@/shared/blacklab-query/collocation-context';
+
 /**
  * CSV export and article highlighting require BCQL. BlackLab echoes the keyword
  * in summary.params.patt, so expand the pattern only for these two consumers.
@@ -8,8 +10,9 @@ import type { BLSearchParameters } from '@/types/blacklabtypes';
 export function hitsParameters(params: BLSearchParameters): BLSearchParameters {
 	if (!isEffectiveCollocationParameters(params) || !params.viewgroup) return params;
 	const { collpatt = '[]', patt, context, within, colltype: _colltype, reltype: _reltype, scorertype: _scorertype, ...shared } = params;
-	const [before, after = before] = String(context).split(':').map(Number);
-	const tag = Number.isNaN(before) ? context : within;
+	const tagContext = isTagContext(context);
+	const [before, after = before] = tagContext ? [0] : String(context).split(':').map(Number);
+	const tag = tagContext ? context : within;
 	// meet() measures the keyword's position relative to the collocate.
 	const offsets = before || after ? `,${-after || 1},${before || -1}` : tag ? '' : ',-1,1';
 	return {

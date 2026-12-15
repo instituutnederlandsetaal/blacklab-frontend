@@ -379,6 +379,6 @@ describe('collocation target compilation', () => {
 		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { context: null });
 
 		expect(params).toEqual({ patt: '[word="ship"]', colltype: 'proximity', group: 'hit:word:i' });
-		expect(issues).toEqual([{ severity: 'error', blocking: true, message: "Restored override 'context' must be a safe non-negative integer or before:after pair." }]);
+		expect(issues).toEqual([{ severity: 'error', blocking: true, message: "Restored override 'context' must be a token count, before:after pair or tag name." }]);
 	});
 });

@@ -268,6 +268,11 @@ describe('search URLs and browser history', () => {
 		expect(runtime.value.state.state.value.late).toEqual({ value: 'author', caseSensitive: false });
 	});
 
+	test('preserves a within-only collocation request without adding a five-token limit', async () => {
+		const { activeSearchParameters } = await setup(`${path}/hits?patt=[]&colltype=proximity&within=s`);
+		expect(activeSearchParameters.value).toMatchObject({ context: 0, within: 's' });
+	});
+
 	test('keeps canonical collocation grouping and group identity together across pagination', async () => {
 		const group = 'hit:lemma:s';
 		const viewgroup = 'cws:contents%lemma:s:Dog';

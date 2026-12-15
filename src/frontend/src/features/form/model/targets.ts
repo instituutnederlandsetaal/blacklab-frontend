@@ -1,5 +1,6 @@
 import {
 	COLLOCATION_STRING_PARAMS,
+	DEFAULT_COLLOCATION_WINDOW,
 	SEARCH_STRING_PARAMS,
 	type CollocationParams,
 	type CompiledOutputs,
@@ -9,6 +10,7 @@ import {
 } from '@/features/form/model/types/blacklab-params';
 import type { FormEmission, FormIssue, FormOutputName, ResultPreset } from '@/features/form/model/types/form-output';
 
+import { tokenWindow, isTagContext } from '@/shared/blacklab-query/collocation-context';
 import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
 import { serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
@@ -77,7 +79,7 @@ function compileEmissions(emissions: readonly FormEmission[], issues: FormIssue[
 			case 'context': {
 				const context = emission.value;
 				if (context === null) draft.context = null;
-				else if (draft.context !== null) draft.context = retainFirst(draft.context, typeof context === 'number' ? context : context.join(':'), 'context', issues);
+				else if (draft.context !== null) draft.context = retainFirst(draft.context, typeof context === 'number' ? context : tokenWindow(...context), 'context', issues);
 				break;
 			}
 			case 'group':
@@ -150,15 +152,15 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 				issues.push({
 					severity: 'error',
 					blocking: true,
-					message: overrides.context === null ? "Restored override 'context' must be a safe non-negative integer or before:after pair." : 'Invalid collocation context window.',
+					message: overrides.context === null ? "Restored override 'context' must be a token count, before:after pair or tag name." : 'Invalid collocation context window.',
 				});
 			}
 
 			draft.colltype = overrides.colltype ?? draft.colltype ?? 'proximity';
-			if (draft.colltype === 'proximity' && draft.context === undefined) draft.context = 5;
-
 			if (!draft.patt) issues.push({ severity: 'error', blocking: true, message: "Required output 'patt' is missing." });
 			if (draft.colltype === 'proximity') {
+				if (draft.context === undefined) draft.context = DEFAULT_COLLOCATION_WINDOW;
+				if (draft.within && isTagContext(draft.context)) issues.push({ severity: 'error', blocking: true, message: 'A tag context cannot be combined with a within element.' });
 				if (draft.reltype) {
 					issues.push({ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." });
 					draft.reltype = undefined;

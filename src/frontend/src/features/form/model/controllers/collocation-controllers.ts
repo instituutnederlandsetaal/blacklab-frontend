@@ -2,11 +2,16 @@ import type { CollocationContextState } from '@/features/form/fields/collocation
 import type { CollocationGroupingDefinition, CollocationGroupingOptions, CollocationGroupingState } from '@/features/form/fields/collocation-grouping-field';
 import type { WithinFieldDefinition, WithinFieldState } from '@/features/form/fields/within-field';
 import type { FieldDefinition } from '@/features/form/model/field-component-props';
+import { DEFAULT_COLLOCATION_WINDOW } from '@/features/form/model/types/blacklab-params';
 import { defineFieldController, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
 import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 import { findOption, optionLabel } from '@/shared/options';
 import { array, number, scalar } from '@/shared/persistence-codec';
+
+function defaultWindow() {
+	return { before: DEFAULT_COLLOCATION_WINDOW, after: DEFAULT_COLLOCATION_WINDOW };
+}
 
 function validContext({ before, after }: CollocationContextState) {
 	return Number.isSafeInteger(before) && before >= 0 && Number.isSafeInteger(after) && after >= 0 && before + after > 0;
@@ -14,7 +19,7 @@ function validContext({ before, after }: CollocationContextState) {
 
 export const collocationContextController = defineFieldController<'collocation-context', FieldDefinition<CollocationContextState>>({
 	kind: 'collocation-context',
-	createDefaultState: () => ({ before: 5, after: 5 }),
+	createDefaultState: defaultWindow,
 	persistence: {
 		key: () => 'coll:context',
 		codec: array(number(), ':')
@@ -23,7 +28,7 @@ export const collocationContextController = defineFieldController<'collocation-c
 				encode: ({ before, after }) => (before === after ? [before] : [before, after]),
 				decode: ([before, after = before]) => ({ before, after }),
 			})
-			.default({ before: 5, after: 5 })
+			.default(defaultWindow)
 			.refine(value => validContext(value) || 'Collocation distances must be non-negative safe integers with at least one token in context.'),
 	},
 	outputs: ['context'],

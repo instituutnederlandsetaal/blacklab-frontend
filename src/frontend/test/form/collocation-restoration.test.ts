@@ -60,3 +60,26 @@ test('keeps an explicit simple keyword draft while restoring only the missing co
 	expect(state.state[field('collocate')]).toMatchObject({ enabled: true, pattern: { mode: 'expert', expert: '[lemma="sea"]' } });
 	expect(state.rawOverrides).toEqual({});
 });
+
+test('restores a symmetric window into editable distances', () => {
+	const runtime = fixture.createRuntime();
+	const state = readSearchFormState(runtime, { colltype: 'proximity', patt: '[]', context: '03:03' });
+	expect(state.rawOverrides).toEqual({});
+	expect(state.state[field('context')]).toEqual({ before: 3, after: 3 });
+});
+
+test.each(['s', '0', undefined])('preserves context %s outside the token window editor', context => {
+	const runtime = fixture.createRuntime();
+	const state = readSearchFormState(runtime, { colltype: 'proximity', patt: '[]', context });
+	expect(state.issues).toEqual([]);
+	expect(state.rawOverrides).toEqual({ context: context === 's' ? 's' : 0 });
+	runtime.state.replaceState(state);
+	expect(runtime.compile(ids.collocationsForm()).params).toMatchObject({ patt: '[]', context: state.rawOverrides.context });
+});
+
+test('a tag context conflicts with a separate within restriction', () => {
+	const runtime = fixture.createRuntime();
+	const state = readSearchFormState(runtime, { colltype: 'proximity', patt: '[]', context: 's', within: 'p' });
+	runtime.state.replaceState(state);
+	expect(runtime.compile(ids.collocationsForm()).issues).toContainEqual(expect.objectContaining({ blocking: true, message: expect.stringContaining('tag context') }));
+});

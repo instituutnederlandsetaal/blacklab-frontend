@@ -10,7 +10,7 @@ export type BLCollocationOptions = {
 	collpatt?: string;
 	/** Proximity-based or relation-based collocations. */
 	colltype?: BLCollocationType;
-	/** Symmetric window size or `before:after` window (proximity only). */
+	/** Symmetric window, `before:after` pair, or enclosing tag (proximity only). */
 	context?: number | string;
 	/** Name of an XML element that must contain the keyword and collocate (proximity only). */
 	within?: string;

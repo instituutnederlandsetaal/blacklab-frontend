@@ -1,5 +1,6 @@
 import type { BLCollocationOptions, BLCollocationScorer, BLCollocationType } from '@/types/blacklabtypes';
 
+export const DEFAULT_COLLOCATION_WINDOW = 5;
 export const SEARCH_STRING_PARAMS = ['patt', 'filter', 'searchfield'] as const;
 export const COLLOCATION_STRING_PARAMS = [...SEARCH_STRING_PARAMS, 'collpatt', 'within', 'reltype'] as const;
 
