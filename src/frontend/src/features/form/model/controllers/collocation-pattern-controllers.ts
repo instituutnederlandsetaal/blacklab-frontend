@@ -3,6 +3,7 @@ import type { CollocateDefinition, CollocationPatternDefinition, CollocationPatt
 import { simplePatternField } from '@/features/form/fields/collocation-pattern-field';
 import { queryBuilderPersistenceCodec } from '@/features/form/model/controllers/query-builder-controller';
 import { expertQueryPersistenceCodec, expertQueryToPattern } from '@/features/form/model/controllers/raw-cql-query-controller';
+import { COLLOCATION_EXPERT_PREFIX } from '@/features/form/model/persistence/query';
 import { annotationValueCodec } from '@/features/form/model/persistence/shared-field-codecs';
 import { defineFieldController, encodeFieldState, gatherPattern, restoreFieldState, type FieldPersistenceContext, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 
@@ -39,7 +40,7 @@ const pattern = new PersistenceCodec<CollocationPatternState, PatternContext>({
 		const { config, runtime } = context;
 		if (state.mode === 'expert') {
 			const value = expertQueryPersistenceCodec.encode(state.expert, context);
-			return value == null ? null : 'e:' + value;
+			return value == null ? null : COLLOCATION_EXPERT_PREFIX + value;
 		}
 		if (state.mode === 'advanced') {
 			const value = queryBuilderPersistenceCodec.encode(state.advanced, context);
@@ -53,7 +54,7 @@ const pattern = new PersistenceCodec<CollocationPatternState, PatternContext>({
 	decode(payload, context) {
 		const state = defaultPattern(context);
 		if (payload == null) return state;
-		if (payload.startsWith('e:')) return { ...state, mode: 'expert', expert: expertQueryPersistenceCodec.decode(payload.slice(2), context) };
+		if (payload.startsWith(COLLOCATION_EXPERT_PREFIX)) return { ...state, mode: 'expert', expert: expertQueryPersistenceCodec.decode(payload.slice(COLLOCATION_EXPERT_PREFIX.length), context) };
 		if (payload.startsWith('a:')) return { ...state, mode: 'advanced', advanced: queryBuilderPersistenceCodec.decode(payload.slice(2), context) };
 		const { key: annotationId, value } = annotationValueCodec.decode(payload, context);
 		const field = simplePatternField(context.config, annotationId);
