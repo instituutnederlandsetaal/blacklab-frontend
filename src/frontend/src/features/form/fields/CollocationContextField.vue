@@ -8,7 +8,7 @@
 					class="form-control"
 					type="number"
 					min="0"
-					:max="Number.MAX_SAFE_INTEGER"
+					:max="MAX_COLLOCATION_DISTANCE"
 					step="1"
 					required
 					:disabled
@@ -25,6 +25,8 @@
 import type { FieldComponentProps } from '../model/field-component-props';
 import type { CollocationContextState } from './collocation-context-field';
 import { useFieldPresentation } from './field-presentation';
+
+import { MAX_COLLOCATION_DISTANCE } from '@/shared/blacklab-query/collocation-context';
 
 const props = defineProps<FieldComponentProps<CollocationContextState>>();
 const state = defineModel<CollocationContextState>({ required: true });

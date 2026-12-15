@@ -49,7 +49,8 @@ describe('form output acceptance', () => {
 		expect(isValidEmission({ name: 'colltype', value: 'unknown' })).toBe(false);
 		expect(isValidEmission({ name: 'context', value: -1 })).toBe(false);
 		expect(isValidEmission({ name: 'context', value: [3] })).toBe(false);
-		expect(isValidEmission({ name: 'context', value: Number.MAX_SAFE_INTEGER + 1 })).toBe(false);
+		expect(isValidEmission({ name: 'context', value: 2_147_483_648 })).toBe(false);
+		expect(isValidEmission({ name: 'context', value: '3:2147483648' })).toBe(false);
 		expect(isValidEmission({ name: 'annotation', value: 'word' })).toBe(false);
 	});
 

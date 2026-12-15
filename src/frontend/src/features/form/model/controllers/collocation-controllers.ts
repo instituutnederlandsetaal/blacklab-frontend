@@ -5,7 +5,7 @@ import type { FieldDefinition } from '@/features/form/model/field-component-prop
 import { DEFAULT_COLLOCATION_WINDOW } from '@/features/form/model/types/blacklab-params';
 import { defineFieldController, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
-import { isTagContext, tokenWindow } from '@/shared/blacklab-query/collocation-context';
+import { isContextDistance, isTagContext, tokenWindow } from '@/shared/blacklab-query/collocation-context';
 import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 import { findOption, optionLabel } from '@/shared/options';
 import { array, number, scalar } from '@/shared/persistence-codec';
@@ -15,7 +15,7 @@ function defaultWindow() {
 }
 
 function validContext({ before, after }: CollocationContextState) {
-	return Number.isSafeInteger(before) && before >= 0 && Number.isSafeInteger(after) && after >= 0 && before + after > 0;
+	return isContextDistance(before) && isContextDistance(after) && before + after > 0;
 }
 
 export const collocationContextController = defineFieldController<'collocation-context', FieldDefinition<CollocationContextState>>({
@@ -31,7 +31,7 @@ export const collocationContextController = defineFieldController<'collocation-c
 				decode: ([before, after = before]) => ({ before, after }),
 			})
 			.default(defaultWindow)
-			.refine(value => validContext(value) || 'Collocation distances must be non-negative safe integers with at least one token in context.'),
+			.refine(value => validContext(value) || 'Collocation distances must be non-negative 32-bit integers with at least one token in context.'),
 	},
 	outputs: ['context'],
 	collect(_config, _runtime, state, emit) {
