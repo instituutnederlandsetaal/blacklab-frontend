@@ -1,21 +1,22 @@
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 
-import type { CompiledFormResult, RestoredForm, SummaryEntry, SummaryType } from '@/features/form';
+import type { CompiledFormResult, FormOverrides, RestoredForm, SummaryEntry, SummaryType } from '@/features/form';
 import type { SubmittedSearch } from '@/pages/search/model/submitted-search';
 
 export type SearchSummary = { pattern?: string; filter?: string };
 
-export function summarizeCompiledForm(result: CompiledFormResult) {
-	return {
-		pattern:
-			result.params.colltype !== undefined
-				? result.summaries
-						.filter(entry => entry.summaryType.some(type => ['patt', 'collpatt', 'context', 'within', 'group'].includes(type)))
-						.map(entry => `${entry.label}: ${entry.value}`)
-						.join(' · ') || undefined
-				: formatSummaryEntries(result.summaries, 'patt'),
-		filter: formatSummaryEntries(result.summaries, 'filter'),
-	};
+const collocationSummaryTypes = ['patt', 'collpatt', 'context', 'within', 'group', 'reltype'] as const;
+
+export function summarizeCompiledForm(result: CompiledFormResult, overrides: FormOverrides = {}) {
+	const pattern = result.params.colltype
+		? result.summaries
+				.flatMap(entry => {
+					const type = collocationSummaryTypes.find(name => entry.summaryType.includes(name));
+					return type ? [`${entry.label}: ${overrides[type] ?? entry.value}`] : [];
+				})
+				.join(' · ')
+		: formatSummaryEntries(result.summaries, 'patt');
+	return { pattern: pattern || undefined, filter: formatSummaryEntries(result.summaries, 'filter') };
 }
 
 /** Return undefined when no field contributes, so callers can fall back to raw query text. */
@@ -29,7 +30,7 @@ export function createSearchSummary(submittedInput: MaybeRefOrGetter<SubmittedSe
 	return computed<SearchSummary>(() => {
 		const params = toValue(submittedInput)?.params;
 		const compiled = restored.value?.submittedResult;
-		const summary = compiled && summarizeCompiledForm(compiled);
+		const summary = compiled && summarizeCompiledForm(compiled, restored.value?.state.rawOverrides);
 		return { pattern: summary?.pattern || params?.patt || undefined, filter: summary?.filter || params?.filter || undefined };
 	});
 }
