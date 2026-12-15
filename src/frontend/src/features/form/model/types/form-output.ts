@@ -64,6 +64,8 @@ export type FormIssue = {
 	severity: 'warning' | 'error';
 	/** Only blocking issues prevent the compiled query from replacing the current search. */
 	blocking?: boolean;
+	/** Localized feedback for errors not already explained by a field. */
+	messageKey?: string;
 	message: string;
 };
 

@@ -333,7 +333,7 @@ describe('collocation target compilation', () => {
 		const issues: FormIssue[] = [];
 
 		expect(target.compile([], issues)).toEqual({ colltype: 'proximity', context: 5, group: 'hit:word:i' });
-		expect(issues).toEqual([{ severity: 'error', blocking: true, message: "Required output 'patt' is missing." }]);
+		expect(issues).toEqual([{ severity: 'error', blocking: true, messageKey: 'collocations.keywordRequired', message: "Required output 'patt' is missing." }]);
 	});
 
 	test('rejects proximity relation parameters without disabling an otherwise valid proximity query', () => {
@@ -358,7 +358,7 @@ describe('collocation target compilation', () => {
 
 		expect(params).toEqual({ patt: '[word="ship"]', colltype, reltype: 'aligns', group: 'hit:word:i' });
 		expect(issues).toEqual([
-			{ severity: 'error', blocking: true, message: `Collocation type '${colltype}' is not supported yet.` },
+			{ severity: 'error', blocking: true, messageKey: 'collocations.unsupportedType', message: `Collocation type '${colltype}' is not supported yet.` },
 			{ severity: 'error', message: "Output 'context' is not valid for relation collocations; ignoring it." },
 			{ severity: 'error', message: "Output 'within' is not valid for relation collocations; ignoring it." },
 		]);
@@ -370,7 +370,7 @@ describe('collocation target compilation', () => {
 		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { colltype: 'reltargets' });
 
 		expect(params).toEqual({ patt: '[word="ship"]', colltype: 'reltargets', group: 'hit:word:i' });
-		expect(issues).toEqual([{ severity: 'error', blocking: true, message: "Collocation type 'reltargets' is not supported yet." }]);
+		expect(issues).toEqual([{ severity: 'error', blocking: true, messageKey: 'collocations.unsupportedType', message: "Collocation type 'reltargets' is not supported yet." }]);
 	});
 
 	test('rejects an invalid restored context without substituting the proximity default', () => {
@@ -379,6 +379,8 @@ describe('collocation target compilation', () => {
 		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { context: null });
 
 		expect(params).toEqual({ patt: '[word="ship"]', colltype: 'proximity', group: 'hit:word:i' });
-		expect(issues).toEqual([{ severity: 'error', blocking: true, message: "Restored override 'context' must be a token count, before:after pair or tag name." }]);
+		expect(issues).toEqual([
+			{ severity: 'error', blocking: true, messageKey: 'collocations.invalidContext', message: "Restored override 'context' must be a token count, before:after pair or tag name." },
+		]);
 	});
 });

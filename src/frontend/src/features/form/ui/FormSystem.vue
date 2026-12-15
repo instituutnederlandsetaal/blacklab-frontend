@@ -1,5 +1,5 @@
 <template>
-	<div class="blf-form-system">
+	<div class="blf-form-system" @input="feedback = undefined" @click.capture="feedback = undefined">
 		<section v-if="activeOverrides.length">
 			<div v-for="override in activeOverrides" :key="override.parameter" class="blf-raw-override">
 				<strong>{{ override.label }}</strong>
@@ -7,14 +7,17 @@
 				<button type="button" class="btn btn-xs btn-default" @click="props.runtime.clearRawOverride(override.parameter)">Clear</button>
 			</div>
 		</section>
-		<Component :is="renderTree.is" v-bind="renderTree.props" :key="runtimeKey" @submit="emit('submit', $event)" @reset="emit('reset')">
-			<template #actions><slot name="actions" /></template>
+		<Component :is="renderTree.is" v-bind="renderTree.props" :key="runtimeKey" @submit="submit" @reset="reset">
+			<template #actions>
+				<slot name="actions" />
+				<p v-if="messageKey" role="alert" class="text-danger">{{ $t(messageKey) }}</p>
+			</template>
 		</Component>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { computed, toRef } from 'vue';
+import { computed, ref, toRef } from 'vue';
 
 import type { FormRuntime } from '@/features/form/model/form-runtime';
 import type { CompiledFormResult } from '@/features/form/model/types/form-result';
@@ -31,6 +34,20 @@ const emit = defineEmits<{
 }>();
 
 provideFormSystemRuntime(toRef(props, 'runtime'));
+
+const feedback = ref<{ key: string; draft: Record<string, unknown> }>();
+const messageKey = computed(() => (feedback.value?.draft === props.runtime.state.state.value ? feedback.value.key : undefined));
+
+function submit(snapshot: CompiledFormResult) {
+	const key = snapshot.issues.find(issue => issue.blocking && issue.messageKey)?.messageKey;
+	feedback.value = key ? { key, draft: props.runtime.state.state.value } : undefined;
+	emit('submit', snapshot);
+}
+
+function reset() {
+	feedback.value = undefined;
+	emit('reset');
+}
 
 const runtimeKey = computed(() => Symbol(`form runtime ${props.runtime.definition.getRoot().id}`));
 

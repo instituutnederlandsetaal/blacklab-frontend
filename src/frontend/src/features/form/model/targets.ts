@@ -152,21 +152,23 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 				issues.push({
 					severity: 'error',
 					blocking: true,
-					message: overrides.context === null ? "Restored override 'context' must be a token count, before:after pair or tag name." : 'Invalid collocation context window.',
+					messageKey: overrides.context !== undefined ? 'collocations.invalidContext' : undefined,
+					message: overrides.context !== undefined ? "Restored override 'context' must be a token count, before:after pair or tag name." : 'Invalid collocation context window.',
 				});
 			}
 
 			draft.colltype = overrides.colltype ?? draft.colltype ?? 'proximity';
-			if (!draft.patt) issues.push({ severity: 'error', blocking: true, message: "Required output 'patt' is missing." });
+			if (!draft.patt) issues.push({ severity: 'error', blocking: true, messageKey: 'collocations.keywordRequired', message: "Required output 'patt' is missing." });
 			if (draft.colltype === 'proximity') {
 				if (draft.context === undefined) draft.context = DEFAULT_COLLOCATION_WINDOW;
-				if (draft.within && isTagContext(draft.context)) issues.push({ severity: 'error', blocking: true, message: 'A tag context cannot be combined with a within element.' });
+				if (draft.within && isTagContext(draft.context))
+					issues.push({ severity: 'error', blocking: true, messageKey: 'collocations.conflictingContext', message: 'A tag context cannot be combined with a within element.' });
 				if (draft.reltype) {
 					issues.push({ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." });
 					draft.reltype = undefined;
 				}
 			} else {
-				issues.push({ severity: 'error', blocking: true, message: `Collocation type '${draft.colltype}' is not supported yet.` });
+				issues.push({ severity: 'error', blocking: true, messageKey: 'collocations.unsupportedType', message: `Collocation type '${draft.colltype}' is not supported yet.` });
 				if (draft.context != null) issues.push({ severity: 'error', message: "Output 'context' is not valid for relation collocations; ignoring it." });
 				if (draft.within) issues.push({ severity: 'error', message: "Output 'within' is not valid for relation collocations; ignoring it." });
 				draft.context = undefined;
