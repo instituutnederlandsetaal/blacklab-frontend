@@ -100,5 +100,7 @@ describe('new-form query summary selectors', () => {
 		expect(summary.pattern).toBe('Word: ship · Collocate: Any collocate · Window: L5/R5 · Annotation: word');
 		const raw = summarizeCompiledForm(form, { group: 'hit:lemma:i,hit:pos:s', context: 's' });
 		expect(raw.pattern).toContain('Window: s · Annotation: hit:lemma:i,hit:pos:s');
+		form.summaries = form.summaries.filter(entry => !entry.summaryType.includes('patt'));
+		expect(summarizeCompiledForm(form, { patt: '[lemma="boat"]', within: 'p' }).pattern).toContain('patt: [lemma="boat"] · Collocate: Any collocate · Window: L5/R5 · within: p');
 	});
 });

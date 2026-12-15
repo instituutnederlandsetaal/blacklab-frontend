@@ -7,9 +7,11 @@ export type SearchSummary = { pattern?: string; filter?: string };
 
 export function summarizeCompiledForm(result: CompiledFormResult, overrides: FormOverrides = {}) {
 	function format(types: (keyof FormOverrides)[], separator = ', ') {
-		const entries = result.summaries.flatMap(entry => {
-			const type = types.find(name => entry.summaryType.includes(name));
-			return type ? [`${entry.label}: ${overrides[type] ?? entry.value}`] : [];
+		const entries = types.flatMap(type => {
+			const summaries = result.summaries.filter(entry => entry.summaryType.includes(type));
+			const raw = overrides[type];
+			if (raw !== undefined) return [`${summaries[0]?.label ?? type}: ${raw}`];
+			return summaries.map(entry => `${entry.label}: ${entry.value}`);
 		});
 		return entries.join(separator) || undefined;
 	}
