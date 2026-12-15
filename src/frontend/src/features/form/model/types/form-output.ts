@@ -1,18 +1,8 @@
 import { isBLCollocationType, type BLCollocationScorer, type BLCollocationType } from '@/types/blacklabtypes';
 import type { GroupDisplayMode } from '@/types/group-display-mode';
 
+import { parseCollocationContext } from '@/shared/blacklab-query/collocation-context';
 import { isCqlPatternNode, isLuceneNode, type CqlPatternNode, type LuceneNode } from '@/shared/blacklab-query/nodes';
-
-/** An explicit null prevents an invalid window from falling back to the target default. */
-type CollocationContext = null | number | readonly [number, number];
-
-function isSafeNonNegativeInteger(value: unknown): value is number {
-	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
-
-function isCollocationContext(value: unknown): value is CollocationContext {
-	return value === null || isSafeNonNegativeInteger(value) || (Array.isArray(value) && value.length === 2 && value.every(isSafeNonNegativeInteger));
-}
 
 type FormOutputValues = {
 	searchfield: string;
@@ -25,7 +15,8 @@ type FormOutputValues = {
 	filter: LuceneNode;
 	group: readonly string[] | null;
 	sort: readonly string[] | null;
-	context: CollocationContext;
+	/** A field can signal an invalid window explicitly, preventing the default from taking its place. */
+	context: string | number | null;
 	scorertype: BLCollocationScorer;
 };
 
@@ -50,7 +41,7 @@ const OUTPUT_VALIDATORS: Record<FormOutputName, (value: unknown) => boolean> = {
 	withspans: value => value === true,
 	colltype: isBLCollocationType,
 	scorertype: value => typeof value === 'string',
-	context: isCollocationContext,
+	context: value => value === null || parseCollocationContext(value) !== null,
 	within: value => typeof value === 'string',
 	reltype: value => typeof value === 'string',
 };

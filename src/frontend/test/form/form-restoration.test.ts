@@ -167,13 +167,13 @@ describe('form persistence and restoration', () => {
 		expect(changed.state.rawOverrides).toEqual({ patt: '[word="water"]', context: 6 });
 		expect(changed.submittedResult).toMatchObject({ params: { patt: '[word="water"]', context: 6 } });
 
-		const invalid = restoreForm(builder, { 'f.form': form.id }, { patt: '[word="water"]', colltype: 'proximity', context: null });
-		expect(invalid.state.rawOverrides).toEqual({ patt: '[word="water"]', context: null });
+		const invalid = restoreForm(builder, { 'f.form': form.id }, { patt: '[word="water"]', colltype: 'proximity', context: '-1' });
+		expect(invalid.state.rawOverrides).toEqual({ patt: '[word="water"]', context: '-1' });
 		expect(invalid.submittedResult?.params.patt).toBe('[word="water"]');
 		expect(invalid.submittedResult?.issues).toContainEqual({
 			severity: 'error',
 			blocking: 'collocations.invalidContext',
-			message: "Restored override 'context' must be a token count, before:after pair or tag name.",
+			message: 'Invalid collocation context window.',
 		});
 	});
 

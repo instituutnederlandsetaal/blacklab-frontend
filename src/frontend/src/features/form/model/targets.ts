@@ -1,16 +1,7 @@
-import {
-	COLLOCATION_STRING_PARAMS,
-	DEFAULT_COLLOCATION_WINDOW,
-	SEARCH_STRING_PARAMS,
-	type CollocationParams,
-	type CompiledOutputs,
-	type FormOverrides,
-	type FormParams,
-	type SearchParams,
-} from '@/features/form/model/types/blacklab-params';
+import { DEFAULT_COLLOCATION_WINDOW, type CollocationParams, type CompiledOutputs, type FormOverrides, type FormParams, type SearchParams } from '@/features/form/model/types/blacklab-params';
 import type { FormEmission, FormIssue, FormOutputName, ResultPreset } from '@/features/form/model/types/form-output';
 
-import { tokenWindow, isTagContext, parseCollocationContext } from '@/shared/blacklab-query/collocation-context';
+import { isTagContext, parseCollocationContext } from '@/shared/blacklab-query/collocation-context';
 import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
 import { serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
@@ -29,7 +20,8 @@ export type FormTarget<Accepted extends readonly FormOutputName[], Params extend
 
 export type AnyFormTarget = FormTarget<readonly FormOutputName[], FormParams>;
 
-const SEARCH_QUERY_OUTPUTS = [...SEARCH_STRING_PARAMS, 'withspans'] as const;
+const SHARED_OUTPUTS = ['patt', 'filter', 'searchfield'] as const;
+const SEARCH_QUERY_OUTPUTS = [...SHARED_OUTPUTS, 'withspans'] as const;
 export const SEARCH_OUTPUTS = [...SEARCH_QUERY_OUTPUTS, 'group', 'sort'] as const;
 export type SearchOutputName = (typeof SEARCH_OUTPUTS)[number];
 
@@ -40,58 +32,47 @@ export type SearchTargetOptions = {
 	defaultSearchfield?: string;
 };
 
-function retainFirst<T>(current: T | undefined, candidate: T | null | undefined, output: FormOutputName, issues: FormIssue[]): T | undefined {
-	if (candidate == null) return current;
-	if (current === undefined) return candidate;
-	issues.push({ severity: 'warning', message: `Ignoring repeated non-empty output '${output}'.` });
-	return current;
-}
+type Draft = Omit<CompiledOutputs, 'context'> & { context?: number | string | null };
 
-function applyStringOverrides(draft: CompiledOutputs, overrides: Readonly<FormOverrides>, keys: readonly (typeof COLLOCATION_STRING_PARAMS)[number][], issues: FormIssue[]): void {
-	for (const key of keys) {
+function compileEmissions<E extends FormEmission>(
+	emissions: readonly E[],
+	issues: FormIssue[],
+	overrides: Readonly<FormOverrides>,
+	queryOutputs: readonly (keyof FormOverrides & E['name'])[],
+): Pick<Draft, E['name']> {
+	const params: Draft = {};
+	for (const { name, value } of emissions) {
+		if (name === 'group' || name === 'sort') {
+			params[name] = [params[name], ...(value ?? []).map(item => item.trim())].filter(Boolean).join(',') || null;
+			continue;
+		}
+		if (name === 'withspans') {
+			params.withspans = true;
+			continue;
+		}
+		if (name === 'context' && value === null) {
+			params.context = null;
+			continue;
+		}
+		let scalar;
+		if (name === 'patt' || name === 'collpatt') scalar = compileCql(value);
+		else if (name === 'filter') scalar = compileFilter(value);
+		else scalar = typeof value === 'string' ? value.trim() : value;
+		if (scalar == null || scalar === '') continue;
+		if (name in params) issues.push({ severity: 'warning', message: `Ignoring repeated non-empty output '${name}'.` });
+		else Object.assign(params, { [name]: scalar });
+	}
+	for (const key of queryOutputs) {
 		const value = overrides[key];
 		if (value === undefined) continue;
-		draft[key] = value.trim() || undefined;
-		if (!draft[key]) issues.push({ severity: 'warning', message: `Restored override '${key}' is empty after normalization; ignoring it.` });
-	}
-}
-
-function compileEmissions(emissions: readonly FormEmission[], issues: FormIssue[]): CompiledOutputs {
-	const draft: CompiledOutputs = {};
-	for (const emission of emissions) {
-		switch (emission.name) {
-			case 'patt':
-			case 'collpatt':
-				draft[emission.name] = retainFirst(draft[emission.name], compileCql(emission.value), emission.name, issues);
-				break;
-			case 'filter':
-				draft.filter = retainFirst(draft.filter, compileFilter(emission.value), 'filter', issues);
-				break;
-			case 'searchfield':
-			case 'within':
-			case 'reltype':
-			case 'scorertype':
-				draft[emission.name] = retainFirst(draft[emission.name], emission.value.trim() || undefined, emission.name, issues);
-				break;
-			case 'colltype':
-				draft.colltype = retainFirst(draft.colltype, emission.value, 'colltype', issues);
-				break;
-			case 'context': {
-				const context = emission.value;
-				if (context === null) draft.context = null;
-				else if (draft.context !== null) draft.context = retainFirst(draft.context, typeof context === 'number' ? context : tokenWindow(...context), 'context', issues);
-				break;
-			}
-			case 'group':
-			case 'sort':
-				draft[emission.name] = [draft[emission.name], ...(emission.value?.map(item => item.trim()) ?? [])].filter(Boolean).join(',') || null;
-				break;
-			case 'withspans':
-				draft.withspans = true;
-				break;
+		const normalized = typeof value === 'string' ? value.trim() : value;
+		if (normalized !== '') Object.assign(params, { [key]: normalized });
+		else {
+			delete params[key];
+			issues.push({ severity: 'warning', message: `Restored override '${key}' is empty after normalization; ignoring it.` });
 		}
 	}
-	return draft;
+	return params;
 }
 
 export function createSearchTarget(options: SearchTargetOptions = {}): FormTarget<typeof SEARCH_OUTPUTS, SearchParams> {
@@ -103,25 +84,10 @@ export function createSearchTarget(options: SearchTargetOptions = {}): FormTarge
 		targetView: options.targetView,
 		supportedEndpoints: options.supportedEndpoints ?? ['hits', 'docs', 'hits-grouped', 'docs-grouped'],
 		compile(emissions, issues, overrides = {}) {
-			const draft = compileEmissions(emissions, issues);
-
-			applyStringOverrides(draft, overrides, SEARCH_STRING_PARAMS, issues);
-			draft.withspans = overrides.withspans ?? draft.withspans;
-			draft.searchfield ??= defaultSearchfield;
-			const params: SearchParams = {
-				...(draft.group !== undefined ? { group: draft.group } : {}),
-				...(draft.sort !== undefined ? { sort: draft.sort } : {}),
-				...(draft.withspans !== undefined ? { withspans: draft.withspans } : {}),
-			};
-			for (const key of SEARCH_STRING_PARAMS) {
-				if (draft[key] !== undefined) params[key] = draft[key];
-			}
+			const params = compileEmissions(emissions, issues, overrides, SEARCH_QUERY_OUTPUTS);
+			if (defaultSearchfield) params.searchfield ??= defaultSearchfield;
 			for (const output of requiredOutputs) {
-				if (output in params) continue;
-				issues.push({
-					severity: 'error',
-					message: `Required output '${output}' is missing.`,
-				});
+				if (!(output in params)) issues.push({ severity: 'error', message: `Required output '${output}' is missing.` });
 			}
 			return params;
 		},
@@ -132,7 +98,7 @@ export const searchTarget = createSearchTarget();
 export const hitsSearchTarget = createSearchTarget({ targetView: 'hits', supportedEndpoints: ['hits', 'hits-grouped'], requiredOutputs: ['patt'] });
 export const docsSearchTarget = createSearchTarget({ targetView: 'docs', supportedEndpoints: ['docs', 'docs-grouped'] });
 
-const COLLOCATION_QUERY_OUTPUTS = [...COLLOCATION_STRING_PARAMS, 'colltype', 'context', 'group'] as const;
+const COLLOCATION_QUERY_OUTPUTS = [...SHARED_OUTPUTS, 'collpatt', 'within', 'reltype', 'colltype', 'context', 'group'] as const;
 export const COLLOCATION_OUTPUTS = [...COLLOCATION_QUERY_OUTPUTS, 'scorertype', 'sort'] as const;
 
 export function createCollocationTarget(defaultAnnotation: string): FormTarget<typeof COLLOCATION_OUTPUTS, CollocationParams> {
@@ -144,43 +110,20 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 		defaultResultPreset: 'table',
 		supportedEndpoints: ['collocations'],
 		compile(emissions, issues, overrides = {}) {
-			const draft = compileEmissions(emissions, issues);
-
-			applyStringOverrides(draft, overrides, COLLOCATION_STRING_PARAMS, issues);
-			if (overrides.context !== undefined) draft.context = parseCollocationContext(overrides.context);
-			if (draft.context === null) {
-				issues.push({
-					severity: 'error',
-					blocking: overrides.context !== undefined ? 'collocations.invalidContext' : true,
-					message: overrides.context !== undefined ? "Restored override 'context' must be a token count, before:after pair or tag name." : 'Invalid collocation context window.',
-				});
+			const { colltype = 'proximity', group, context = DEFAULT_COLLOCATION_WINDOW, within, reltype, ...shared } = compileEmissions(emissions, issues, overrides, COLLOCATION_QUERY_OUTPUTS);
+			const params: CollocationParams = { ...shared, colltype, group: group ?? defaultGroup };
+			if (!params.patt) issues.push({ severity: 'error', blocking: 'collocations.keywordRequired', message: "Required output 'patt' is missing." });
+			if (colltype !== 'proximity') {
+				issues.push({ severity: 'error', blocking: 'collocations.unsupportedType', message: `Collocation type '${colltype}' is not supported yet.` });
+				if (reltype) params.reltype = reltype;
+				return params;
 			}
-
-			draft.colltype = overrides.colltype ?? draft.colltype ?? 'proximity';
-			if (!draft.patt) issues.push({ severity: 'error', blocking: 'collocations.keywordRequired', message: "Required output 'patt' is missing." });
-			if (draft.colltype === 'proximity') {
-				if (draft.context === undefined) draft.context = DEFAULT_COLLOCATION_WINDOW;
-				if (draft.within && isTagContext(draft.context))
-					issues.push({ severity: 'error', blocking: 'collocations.conflictingContext', message: 'A tag context cannot be combined with a within element.' });
-				if (draft.reltype) {
-					issues.push({ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." });
-					draft.reltype = undefined;
-				}
-			} else {
-				issues.push({ severity: 'error', blocking: 'collocations.unsupportedType', message: `Collocation type '${draft.colltype}' is not supported yet.` });
-				if (draft.context != null) issues.push({ severity: 'error', message: "Output 'context' is not valid for relation collocations; ignoring it." });
-				if (draft.within) issues.push({ severity: 'error', message: "Output 'within' is not valid for relation collocations; ignoring it." });
-				draft.context = undefined;
-				draft.within = undefined;
-			}
-
-			const params: CollocationParams = { colltype: draft.colltype, group: overrides.group ?? draft.group ?? defaultGroup };
-			for (const key of COLLOCATION_STRING_PARAMS) {
-				if (draft[key] !== undefined) params[key] = draft[key];
-			}
-			if (draft.context != null) params.context = draft.context;
-			if (draft.scorertype) params.scorertype = draft.scorertype;
-			if (draft.sort !== undefined) params.sort = draft.sort;
+			if (reltype) issues.push({ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." });
+			if (within) params.within = within;
+			const window = parseCollocationContext(context);
+			if (window === null) issues.push({ severity: 'error', blocking: context === null ? true : 'collocations.invalidContext', message: 'Invalid collocation context window.' });
+			else if (within && isTagContext(window)) issues.push({ severity: 'error', blocking: 'collocations.conflictingContext', message: 'A tag context cannot be combined with a within element.' });
+			else params.context = window;
 			return params;
 		},
 	};

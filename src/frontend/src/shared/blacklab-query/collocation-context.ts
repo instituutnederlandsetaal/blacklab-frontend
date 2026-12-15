@@ -3,9 +3,9 @@ export function tokenWindow(before: number, after = before) {
 	return before === after ? before : `${before}:${after}`;
 }
 
-export function parseCollocationContext(value: number | string | null | undefined) {
-	if (value == null) return null;
+export function parseCollocationContext(value: unknown) {
 	if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
+	if (typeof value !== 'string') return null;
 	const input = value.trim();
 	if (/^\d+(?::\d+)?$/.test(input)) {
 		const [before, after = before] = input.split(':').map(Number);

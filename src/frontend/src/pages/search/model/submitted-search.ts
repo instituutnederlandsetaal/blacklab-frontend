@@ -2,7 +2,7 @@ import { shallowReadonly, shallowRef, type Ref } from 'vue';
 
 import type { CompiledFormResult, FormOverrides, FormRuntime } from '@/features/form';
 import { restoreForm } from '@/features/form/model/persistence/restore';
-import type { BLCollocationType } from '@/types/blacklabtypes';
+import type { BLCollocationQuery, BLCollocationType } from '@/types/blacklabtypes';
 
 import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
@@ -14,16 +14,7 @@ type SharedQuery = {
 	pattgapdata?: string;
 };
 
-type SubmittedCollocations = SharedQuery & {
-	colltype: BLCollocationType;
-	collpatt?: string;
-	context?: number | string | null;
-	within?: string;
-	reltype?: string;
-	group?: string;
-};
-
-export type SubmittedQuery = (SharedQuery & { colltype?: never }) | SubmittedCollocations;
+export type SubmittedQuery = SharedQuery & ({ colltype?: never } | (BLCollocationQuery & { colltype: BLCollocationType; group?: string }));
 
 export type SubmittedSearch = {
 	readonly params: Readonly<SubmittedQuery>;

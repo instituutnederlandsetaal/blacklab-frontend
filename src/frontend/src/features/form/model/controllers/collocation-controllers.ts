@@ -5,7 +5,7 @@ import type { FieldDefinition } from '@/features/form/model/field-component-prop
 import { DEFAULT_COLLOCATION_WINDOW } from '@/features/form/model/types/blacklab-params';
 import { defineFieldController, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
-import { isTagContext } from '@/shared/blacklab-query/collocation-context';
+import { isTagContext, tokenWindow } from '@/shared/blacklab-query/collocation-context';
 import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 import { findOption, optionLabel } from '@/shared/options';
 import { array, number, scalar } from '@/shared/persistence-codec';
@@ -36,7 +36,7 @@ export const collocationContextController = defineFieldController<'collocation-c
 	outputs: ['context'],
 	collect(_config, _runtime, state, emit) {
 		const { before, after } = state;
-		emit('context', validContext(state) ? (before === after ? before : [before, after]) : null);
+		emit('context', validContext(state) ? tokenWindow(before, after) : null);
 	},
 	summarize(_config, runtime, { before, after }, emit) {
 		emit({ label: runtime.translate.$t('collocations.context'), value: `L${before}/R${after}` });

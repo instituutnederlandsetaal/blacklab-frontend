@@ -5,7 +5,7 @@ export type BLCollocationScorer = (string & {}) | 'coll-dice' | 'coll-salience';
 /**
  * Parameters specific to BlackLab's collocations endpoint.
  */
-export type BLCollocationOptions = {
+export type BLCollocationQuery = {
 	/** Optional BCQL pattern restricting which collocates are considered. */
 	collpatt?: string;
 	/** Proximity-based or relation-based collocations. */
@@ -16,6 +16,9 @@ export type BLCollocationOptions = {
 	within?: string;
 	/** Relation type or regular expression (relation-based only). */
 	reltype?: string;
+};
+
+export type BLCollocationOptions = BLCollocationQuery & {
 	/** Hit-group scorer id. */
 	scorertype?: BLCollocationScorer;
 };
