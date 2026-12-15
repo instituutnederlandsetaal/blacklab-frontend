@@ -1,7 +1,7 @@
 import type { BLCollocationOptions, BLCollocationQuery, BLCollocationType } from '@/types/blacklabtypes';
 
 import { parseCollocationContext } from '@/shared/blacklab-query/collocation-context';
-import { normalizeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
+import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
 export const DEFAULT_COLLOCATION_WINDOW = 5;
 
@@ -17,7 +17,10 @@ export type FormOverrides = Query & BLCollocationQuery & { group?: string };
 export type CompiledOutputs = Query & Presets & BLCollocationOptions;
 
 function comparableValue(query: CompiledOutputs, key: keyof FormOverrides) {
-	if (key === 'group') return normalizeHitGrouping(query.group);
+	if (key === 'group' && query.group) {
+		const hit = parseHitGrouping(query.group);
+		if (hit && hit.fieldName === undefined) return serializeHitGrouping(hit.annotation, hit.sensitive);
+	}
 	if (key === 'context') return parseCollocationContext(query.context) ?? query.context;
 	return query[key];
 }

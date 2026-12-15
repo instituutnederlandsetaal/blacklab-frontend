@@ -14,8 +14,3 @@ export function parseHitGrouping(value: string) {
 	const annotation = match && parseGroupingAnnotation(match[1]);
 	if (annotation) return { ...annotation, sensitive: match[2] !== 'i' };
 }
-
-export function normalizeHitGrouping(value: string | null | undefined) {
-	const hit = value && parseHitGrouping(value);
-	return hit && hit.fieldName === undefined ? serializeHitGrouping(hit.annotation, hit.sensitive) : value;
-}
