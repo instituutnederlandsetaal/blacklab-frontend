@@ -11,7 +11,7 @@ import { searchFormIds } from '@/customization-api/shared/form/ids';
 import type { CompiledFormResult } from '@/features/form';
 import { createSearchFormSession } from '@/pages/search/model/form/search-form-session';
 import { ResultsState, resultsStateKey } from '@/pages/search/model/results/results-state';
-import { restoreSubmittedForm, submittedSearchFromResult } from '@/pages/search/model/submitted-search';
+import { submittedSearchFromResult } from '@/pages/search/model/submitted-search';
 import { createSubmittedSearch } from '@/pages/search/model/submitted-search';
 
 import { createCorpus, createSearchFormFixture, selectRenderedForm } from './search-form-fixture';
@@ -131,20 +131,6 @@ describe('search form submission', () => {
 		await wrapper.get('form').trigger('reset');
 		expect(submitted.value).toBeUndefined();
 		expect(results.selectedViewName).toBeNull();
-	});
-
-	test('regression: submitting a restored pattern drops orphaned collocation parameters', async () => {
-		const { wrapper, runtime, submitted, results } = mountSearchForm();
-		const restored = restoreSubmittedForm(runtime, {
-			form: { 'f.form': searchFormIds.searchForm('simple') },
-			params: { patt: '[word="restored"]', collpatt: '[lemma="ignored"]' },
-		});
-		runtime.state.replaceState(restored.state);
-		await nextTick();
-		await wrapper.get('form').trigger('submit');
-		expect(results.selectedViewName).toBe('hits');
-		expect(submitted.value?.params.patt).toBe('[word="restored"]');
-		expect(submitted.value?.params).not.toHaveProperty('collpatt');
 	});
 });
 

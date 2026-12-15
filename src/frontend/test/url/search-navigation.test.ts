@@ -268,6 +268,16 @@ describe('search URLs and browser history', () => {
 		expect(runtime.value.state.state.value.late).toEqual({ value: 'author', caseSensitive: false });
 	});
 
+	test('keeps canonical collocation grouping and group identity together across pagination', async () => {
+		const group = 'hit:lemma:s';
+		const viewgroup = 'cws:contents%lemma:s:Dog';
+		const query = new URLSearchParams({ patt: pattern, colltype: 'proximity', context: '3:4', group, viewgroup });
+		const { sync, activeSearchParameters } = await setup(`${path}/hits?${query}`);
+		expect(activeSearchParameters.value).toMatchObject({ group, viewgroup });
+		await sync.run(() => results.view('hits').setRange({ first: 20, number: 20 }));
+		expect(Object.fromEntries(new URL(window.location.href).searchParams)).toMatchObject({ group, viewgroup, first: '20' });
+	});
+
 	test('replacing a form discards its draft without submitting or changing collocation controls', async () => {
 		const { runtime, sync, searchForm, activeSearchParameters } = await setup(path);
 		runtime.value = form({ collocations: true, withField: true });

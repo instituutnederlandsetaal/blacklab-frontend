@@ -2,7 +2,6 @@ import { parseQuery, type LocationQuery, type LocationQueryRaw } from 'vue-route
 
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import { collocationFieldValues, FORM_QUERY_PREFIX, FORM_SELECTOR_QUERY_KEY, formQueryCodec } from '@/features/form/model/persistence/query';
-import { COLLOCATION_STRING_PARAMS } from '@/features/form/model/types/blacklab-params';
 import { initialViewState, type ResultViewState, type SharedResultSettings } from '@/pages/search/model/results/results-state';
 import { samplingParameters } from '@/pages/search/model/results/search-parameters';
 import type { SubmittedQuery, SubmittedSearch } from '@/pages/search/model/submitted-search';
@@ -70,20 +69,23 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 		return value;
 	}
 
-	const params: SubmittedQuery = {};
+	const colltype = take('colltype');
+	const collocations = isBLCollocationType(colltype);
+	const params: SubmittedQuery = collocations ? { colltype } : {};
 	const aliases: Record<string, string[]> = { patt: ['query'], searchfield: ['searchField', 'field'] };
-	for (const key of [...COLLOCATION_STRING_PARAMS, 'pattgapdata'] as const) {
+	for (const key of ['patt', 'filter', 'searchfield', 'pattgapdata'] as const) {
 		const value = take(key, ...(aliases[key] ?? []));
 		if (value !== null) params[key] = value;
 	}
 	const withspans = take('withspans');
 	if (withspans === 'true' || withspans === 'false') params.withspans = withspans === 'true';
-	const colltype = take('colltype');
+	for (const key of ['collpatt', 'within', 'reltype'] as const) {
+		const value = take(key);
+		if (params.colltype && value !== null) params[key] = value;
+	}
 	const context = take('context');
 	const group = take('group');
-	const collocations = isBLCollocationType(colltype);
-	if (collocations) {
-		params.colltype = colltype;
+	if (params.colltype) {
 		if (group) params.group = group;
 		if (context !== null) params.context = collocationContext(context);
 	}
@@ -153,11 +155,9 @@ export function writeSearchQuery({
 	const controls = view && {
 		first: view.first,
 		number: view.number,
-		group: params?.colltype ? params.group : view.groupBy.join(','),
+		...(params?.colltype ? { scorertype: view.collocationScorer } : { group: view.groupBy.join(','), context: global.context }),
 		sort: view.sort,
 		viewgroup: view.viewGroup,
-		context: params?.colltype ? params.context : global.context,
-		scorertype: params?.colltype ? view.collocationScorer : undefined,
 		...samplingParameters(global),
 		resultViewCustomState: view.customState != null ? JSON.stringify(view.customState) : undefined,
 		groupDisplayMode: view.groupDisplayMode,

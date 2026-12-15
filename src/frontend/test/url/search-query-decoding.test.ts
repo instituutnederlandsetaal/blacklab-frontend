@@ -28,6 +28,12 @@ describe('search query decoding', () => {
 		});
 	});
 
+	test('discards orphaned collocation settings on ordinary searches', () => {
+		const { submitted, extras } = readSearchQuery({ patt: '[]', collpatt: '[]', reltype: 'obj', within: 's', group: 'hit:word' }, 20);
+		expect(submitted.params).toEqual({ patt: '[]' });
+		expect(extras).toEqual({});
+	});
+
 	test('leaves omitted request defaults out of decoded inputs', () => {
 		const { submitted, view } = readSearchQuery({ patt: '[]', first: '7', number: '33' }, 20);
 		expect(submitted.params.searchfield).toBeUndefined();

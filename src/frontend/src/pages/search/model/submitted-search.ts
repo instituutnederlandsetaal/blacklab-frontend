@@ -4,19 +4,24 @@ import type { CompiledFormResult, FormOverrides, FormRuntime } from '@/features/
 import { restoreForm } from '@/features/form/model/persistence/restore';
 import type { BLCollocationType } from '@/types/blacklabtypes';
 
-export type SubmittedQuery = {
+type SharedQuery = {
 	patt?: string;
 	filter?: string;
 	searchfield?: string;
 	withspans?: boolean;
 	pattgapdata?: string;
-	colltype?: BLCollocationType;
+};
+
+type SubmittedCollocations = SharedQuery & {
+	colltype: BLCollocationType;
 	collpatt?: string;
 	context?: number | string | null;
 	within?: string;
 	reltype?: string;
 	group?: string;
 };
+
+export type SubmittedQuery = (SharedQuery & { colltype?: never }) | SubmittedCollocations;
 
 export type SubmittedSearch = {
 	readonly params: Readonly<SubmittedQuery>;
