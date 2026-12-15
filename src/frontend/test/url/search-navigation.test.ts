@@ -290,6 +290,20 @@ describe('search URLs and browser history', () => {
 		expect(Object.fromEntries(new URL(window.location.href).searchParams)).toMatchObject({ group, viewgroup, first: '20' });
 	});
 
+	test('collocation controls stay with hits when reopening the inactive documents tab', async () => {
+		const { router, sync, searchForm } = await setup(`${path}/hits?patt=[]&colltype=proximity&scorertype=coll-salience&first=40`);
+		await sync.run(() => results.selectView('docs'));
+		const link = router.currentRoute.value.fullPath;
+		await router.push(path);
+		await router.push(link);
+		expect(results.selectedViewName).toBe('docs');
+		await sync.run(() => results.selectView('hits'));
+		expect(results.parameters.value).toMatchObject({ first: 40, scorertype: 'coll-salience', sort: 'score' });
+
+		await sync.run(() => searchForm.submit({ ...submittedQuery(), params: { filter: 'author:Austen' } }));
+		expect(results.parameters.value?.sort).toBeUndefined();
+	});
+
 	test('replacing a form discards its draft without submitting or changing collocation controls', async () => {
 		const { runtime, sync, searchForm, activeSearchParameters } = await setup(path);
 		runtime.value = form({ collocations: true, withField: true });

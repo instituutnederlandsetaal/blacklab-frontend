@@ -2,7 +2,7 @@ import { watch } from 'vue';
 import { isNavigationFailure, NavigationFailureType, type RouteLocationNormalized, type RouteLocationResolved, type Router } from 'vue-router';
 
 import type { ResultsState } from '@/pages/search/model/results/results-state';
-import type { SubmittedSearchState } from '@/pages/search/model/submitted-search';
+import type { SubmittedSearch, SubmittedSearchState } from '@/pages/search/model/submitted-search';
 
 import { readSearchQuery, writeSearchQuery } from './search-query';
 
@@ -21,6 +21,11 @@ type SearchPage = {
 	results: ResultsState;
 	onResultsUrl: (href: string) => void;
 };
+
+// Collocation controls belong to hits even when the link opens an inactive tab.
+function controlsView(selected: string | null, submitted?: SubmittedSearch) {
+	return selected && submitted?.params.colltype ? 'hits' : selected;
+}
 
 /** Connect one mounted search page to browser navigation. */
 export function createSearchNavigation(router: Router, { corpus, search, results, onResultsUrl }: SearchPage) {
@@ -47,14 +52,17 @@ export function createSearchNavigation(router: Router, { corpus, search, results
 		}
 
 		const { submitted, view, global, extras } = readSearchQuery(route.query, results.settings.pageSize);
-		results.restore(global, (typeof route.params.results === 'string' && route.params.results) || null, view);
+		const selected = (typeof route.params.results === 'string' && route.params.results) || null;
+		results.restore(global, selected, view, controlsView(selected, submitted));
 		search.replace(submitted);
 
 		// Start observing after the read so opening a link preserves its original spelling.
 		stopEdits = watch(
 			() => {
-				const view = results.selectedView?.state;
-				const query = writeSearchQuery({ submitted: search.current.value, global: results.settings, view, extras });
+				const submitted = search.current.value;
+				const name = controlsView(results.selectedViewName, submitted);
+				const view = name ? results.view(name).state : undefined;
+				const query = writeSearchQuery({ submitted, global: results.settings, view, extras });
 				return router.resolve({ name: 'search', params: { corpus, results: results.selectedViewName ?? '' }, query, hash: route.hash });
 			},
 			(to, from) => {

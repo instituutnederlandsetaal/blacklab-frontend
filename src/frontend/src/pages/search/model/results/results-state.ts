@@ -112,10 +112,10 @@ export class ResultsState {
 		return name;
 	}
 
-	restore(settings: SharedResultSettings, viewName: string | null, state: ResultViewState) {
+	restore(settings: SharedResultSettings, viewName: string | null, state: ResultViewState, controlsView = viewName) {
 		this.resetAllViews();
 		this.replaceSettings(settings);
-		if (viewName) this.view(viewName).replace(state);
+		if (controlsView) this.view(controlsView).replace(state);
 		this.selectView(viewName);
 	}
 
