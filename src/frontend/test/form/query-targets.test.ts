@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { compileFormNode } from '@/features/form/model/compile/form';
+import { createFormSubmission } from '@/features/form/model/compile/form';
 import { createDefaultFormState } from '@/features/form/model/form-state';
 import { COLLOCATION_OUTPUTS, createCollocationTarget, createSearchTarget, docsSearchTarget, hitsSearchTarget, searchTarget, type SearchOutputName } from '@/features/form/model/targets';
 import type { FieldController } from '@/features/form/model/types/form-controllers';
@@ -31,7 +31,7 @@ describe('form output acceptance', () => {
 				}),
 			);
 		});
-		return compileFormNode(form, createDefaultFormState(context, form), context);
+		return createFormSubmission(form, createDefaultFormState(context, form), context);
 	}
 
 	test('validates collocation discriminators and safe context shapes at the form boundary', () => {

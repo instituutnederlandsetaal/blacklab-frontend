@@ -30,7 +30,6 @@ export const collocationContextController = defineFieldController<'collocation-c
 				encode: ({ before, after }) => (before === after ? [before] : [before, after]),
 				decode: ([before, after = before]) => ({ before, after }),
 			})
-			.default(defaultWindow)
 			.refine(value => validContext(value) || 'Collocation distances must be non-negative 32-bit integers with at least one token in context.'),
 	},
 	outputs: ['context'],
@@ -51,7 +50,6 @@ export const collocationWithinController = defineFieldController<'collocation-wi
 		// An omitted boundary in a submitted search means document scope, even on a corpus that defaults to sentences.
 		fromQuery: ({ within, patt }) => within ?? (patt ? '' : undefined),
 		codec: scalar<FieldPersistenceContext<WithinFieldDefinition['nodeProps'] & { defaultElement: string | null }>>()
-			.default(({ config }) => config.defaultElement ?? '')
 			.transform<WithinFieldState>({
 				encode: state => state.element ?? '',
 				decode: element => ({ element: element || null, attributes: {} }),
@@ -77,16 +75,14 @@ export const collocationGroupingController = defineFieldController<'collocation-
 	persistence: {
 		key: () => 'coll:group',
 		fromQuery: ({ group }) => group ?? undefined,
-		codec: scalar<FieldPersistenceContext<CollocationGroupingOptions>>()
-			.transform<CollocationGroupingState>({
-				encode: ({ annotation, sensitive }) => serializeHitGrouping(annotation, sensitive),
-				decode(value, { config }) {
-					const group = parseHitGrouping(value);
-					// The original property remains a raw override if this editor cannot reproduce it.
-					return group && !group.annotation.includes('%') && findOption(config.options, group.annotation) ? group : defaultGrouping(config);
-				},
-			})
-			.default(({ config }) => defaultGrouping(config)),
+		codec: scalar<FieldPersistenceContext<CollocationGroupingOptions>>().transform<CollocationGroupingState>({
+			encode: ({ annotation, sensitive }) => serializeHitGrouping(annotation, sensitive),
+			decode(value, { config }) {
+				const group = parseHitGrouping(value);
+				// The original property remains a raw override if this editor cannot reproduce it.
+				return group && !group.annotation.includes('%') && findOption(config.options, group.annotation) ? group : defaultGrouping(config);
+			},
+		}),
 	},
 	outputs: ['group'],
 	collect(_config, _runtime, { annotation, sensitive }, emit) {

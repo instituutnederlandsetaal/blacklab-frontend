@@ -1,10 +1,8 @@
 import type { FormBuilder } from '@/features/form/model/builder/form-shape-builder';
-import { compileFormNode, compileFormSummary, createSummaryFieldVisitor } from '@/features/form/model/compile';
+import { applyQueryOverrides, createFormSubmission, compileFormSummary, createSummaryFieldVisitor } from '@/features/form/model/compile';
 import createFormState, { createDefaultFormState } from '@/features/form/model/form-state';
 import type { CompiledFormResult, CompiledFormSummary } from '@/features/form/model/types/form-result';
 import { renderFormNode } from '@/features/form/ui/renderable-graph';
-
-import { resolveFormResult } from './persistence/query';
 
 /**
  * A reactive form session for one static definition.
@@ -31,9 +29,7 @@ export class FormRuntime {
 	public compile(formId: string): CompiledFormResult {
 		const form = this.definition.getForm(formId);
 		if (!form) throw new Error(`Cannot compile unknown form '${formId}'.`);
-		const state = this.state.getReactiveState();
-		const result = compileFormNode(form, state, this.definition.context);
-		return resolveFormResult(form.target, result, state.rawOverrides);
+		return createFormSubmission(form, this.state.getReactiveState(), this.definition.context);
 	}
 
 	/** Compile the live projection, recollecting only fields whose reactive dependencies changed. */
@@ -42,7 +38,7 @@ export class FormRuntime {
 		if (!form) throw new Error(`Cannot compile summary for unknown form '${formId}'.`);
 		const state = this.state.getReactiveState();
 		const summary = compileFormSummary(form, state, this.definition.context, this.summaryFieldVisitor);
-		return resolveFormResult(form.target, summary, state.rawOverrides);
+		return { ...summary, params: applyQueryOverrides(form.target, summary.params, state.rawOverrides) };
 	}
 
 	public reset() {

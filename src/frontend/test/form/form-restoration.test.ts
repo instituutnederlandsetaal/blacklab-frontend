@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	compileFormNode,
+	createFormSubmission,
 	createCollocationTarget,
 	createDefaultFormState,
 	createFormFieldNode,
@@ -85,7 +86,7 @@ describe('form persistence and restoration', () => {
 		const state = createDefaultFormState(fixture.definition.context, fixture.definition.getRoot());
 		state.state[fixture.field.id] = { value: 'water' };
 
-		const encoded = compileFormNode(fixture.form, state, fixture.definition.context).encoded;
+		const encoded = createFormSubmission(fixture.form, state, fixture.definition.context).encoded;
 
 		expect(encoded).toEqual({
 			'f.form': 'search.extended',
@@ -263,7 +264,7 @@ describe('form persistence and restoration', () => {
 		const state = createDefaultFormState(builder.context, form);
 		state.state[field.id] = { value: 'water' };
 
-		expect(compileFormNode(form, state, builder.context).issues).toContainEqual({ severity: 'error', message });
+		expect(createFormSubmission(form, state, builder.context).issues).toContainEqual({ severity: 'error', message });
 
 		const restored = restoreFormState(builder, { 'f.form': form.id, 'f.unknown': 'water' });
 		expect(restored.issues).toContainEqual({ severity: 'error', message });
@@ -287,7 +288,7 @@ describe('form persistence and restoration', () => {
 		const state = createDefaultFormState(builder.context, form);
 		state.state[field.id] = { value: 'water' };
 
-		const compiled = compileFormNode(form, state, builder.context);
+		const compiled = createFormSubmission(form, state, builder.context);
 
 		expect(compiled.params.patt).toBe('[word="water"]');
 		expect(compiled.resultPreset).toBe('table');
@@ -461,7 +462,7 @@ describe('form persistence and restoration', () => {
 		const state = createDefaultFormState(context, definition.getRoot());
 		state.uiState[filters.id] = newspapers.id;
 
-		const encoded = compileFormNode(form, state, context).encoded;
+		const encoded = createFormSubmission(form, state, context).encoded;
 
 		expect(encoded['f.tab']).toEqual(['search.extended.filters:search.extended.filters.newspapers']);
 
@@ -469,7 +470,7 @@ describe('form persistence and restoration', () => {
 
 		expect(restored.uiState[filters.id]).toBe(newspapers.id);
 		expect(restored.rawOverrides).toEqual({});
-		expect(compileFormNode(form, restored, context)).toMatchObject({
+		expect(createFormSubmission(form, restored, context)).toMatchObject({
 			params: { filter: 'category:(newspaper)' },
 			encoded: {
 				'f.tab': ['search.extended.filters:search.extended.filters.newspapers'],
@@ -593,7 +594,7 @@ describe('form persistence and restoration', () => {
 		state.state[first.id] = { value: 'water' };
 		state.state[second.id] = { value: 'fire' };
 
-		const compiledIssue = compileFormNode(form, state, builder.context).issues.find(issue => issue.message.includes(second.id))!;
+		const compiledIssue = createFormSubmission(form, state, builder.context).issues.find(issue => issue.message.includes(second.id))!;
 		expect(compiledIssue).toEqual({ severity: 'error', message: `Duplicate form persistence key 'word' for '${second.id}' and '${first.id}'.` });
 
 		const restored = restoreFormState(builder, { 'f.form': form.id, 'f.word': 'water' });

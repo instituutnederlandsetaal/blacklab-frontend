@@ -2,10 +2,8 @@ import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 
 import type { NewFormState } from '@/features/form/model/form-state';
 import { isContainerNode } from '@/features/form/model/form-utils';
-import { FORM_QUERY_KEYS, FORM_SELECTOR_QUERY_KEY, formQueryCodec } from '@/features/form/model/persistence/query';
 import type { FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import { isFormOutputName, isValidEmission, type Emit, type FormEmission, type FormIssue, type FormOutputName, type ResultPreset, type SummaryEntry } from '@/features/form/model/types/form-output';
-import type { ScopedFormQuery } from '@/features/form/model/types/form-result';
 import type { FormBoundaryNode, FormContainerLikeNode, FormFieldNode, FormNode, QueryCombineMode } from '@/features/form/model/types/form-shape';
 
 import { combineCqlPatterns } from '@/shared/blacklab-query/compile';
@@ -125,14 +123,12 @@ function gather(runtime: FormRuntimeContext, formState?: NewFormState): GatherCo
 }
 
 export function collectFormValues(node: FormBoundaryNode, formState: NewFormState, runtime: FormRuntimeContext) {
-	const encoded: ScopedFormQuery = { [FORM_SELECTOR_QUERY_KEY]: node.id };
 	const tabs = new Set<string>();
 	const context = gather(runtime, formState);
 	context.submission = { tabs };
 	visitNode(node, context, emission => context.values.emissions.push(emission));
-	if (tabs.size) encoded[formQueryCodec.key(FORM_QUERY_KEYS.tabSelections)] = [...tabs];
 	const { resultPreset } = context.submission;
-	return { ...context.values, encoded, ...(resultPreset !== undefined ? { resultPreset } : {}) };
+	return { ...context.values, tabs, ...(resultPreset !== undefined ? { resultPreset } : {}) };
 }
 
 export function collectFormSummaryValues(node: FormBoundaryNode, formState: NewFormState, runtime: FormRuntimeContext, fieldVisitor?: FormFieldVisitor): GatheredValues {

@@ -132,6 +132,24 @@ describe('collocation controllers', () => {
 		expect(runtime.compile(form).params.group).toBe('hit:word:i');
 	});
 
+	test('keeps the editor drafts behind overrides across resubmission and reload', () => {
+		const restored = readSearchFormState(runtime, {
+			colltype: 'proximity',
+			patt: '[]',
+			group: 'hit:lemma:i',
+			context: 's',
+			'f.coll:keyword': 'e:[word="ship"]',
+			'f.coll:group': 'hit:word:i',
+			'f.coll:context': '4:3',
+		});
+		runtime.state.replaceState(restored);
+		const submitted = submittedSearchFromResult(runtime.compile(form));
+		runtime.state.replaceState(restoreSubmittedForm(runtime, submitted).state);
+		expect(runtime.state.rawOverrides.value).toEqual({ patt: '[]', group: 'hit:lemma:i', context: 's' });
+		for (const key of ['patt', 'group', 'context']) runtime.clearRawOverride(key);
+		expect(runtime.compile(form).params).toMatchObject({ patt: '[word="ship"]', group: 'hit:word:i', context: '4:3' });
+	});
+
 	test.each([
 		{ before: -1, after: 5 },
 		{ before: 3.5, after: 5 },
