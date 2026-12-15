@@ -6,7 +6,7 @@ import { createDefaultFormState, type NewFormState } from '@/features/form/model
 import { findPathToNode, getAllNodes, isContainerNode, walkFormNodes } from '@/features/form/model/form-utils';
 import { FORM_QUERY_KEYS, formQueryCodec } from '@/features/form/model/persistence/query';
 import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
-import type { FormOverrides, CompiledOutputs } from '@/features/form/model/types/blacklab-params';
+import { queryOverrides, type FormOverrides } from '@/features/form/model/types/blacklab-params';
 import { restoreFieldState } from '@/features/form/model/types/form-controllers';
 import type { FormIssue } from '@/features/form/model/types/form-output';
 import type { CompiledFormResult } from '@/features/form/model/types/form-result';
@@ -128,9 +128,7 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	for (let i = 1; i < path.length; i++) state.uiState[path[i - 1]] = path[i];
 
 	const result = compileFormNode(activeForm, state, definition.context);
-	const baseline: CompiledOutputs = result.params;
-	const unmatched = activeForm.target.queryOutputs.filter(key => canonical[key] !== undefined && canonical[key] !== baseline[key]);
-	state.rawOverrides = Object.fromEntries(unmatched.map(key => [key, canonical[key]]));
+	state.rawOverrides = queryOverrides(activeForm.target.queryOutputs, result.params, canonical);
 	result.issues.unshift(...issues);
 	return {
 		state: { ...state, issues: [...schema.issues, ...issues] },

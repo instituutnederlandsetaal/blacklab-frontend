@@ -4,8 +4,6 @@ import type { CompiledFormResult, FormOverrides, FormRuntime } from '@/features/
 import { restoreForm } from '@/features/form/model/persistence/restore';
 import type { BLCollocationQuery, BLCollocationType } from '@/types/blacklabtypes';
 
-import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
-
 type SharedQuery = {
 	patt?: string;
 	filter?: string;
@@ -47,12 +45,10 @@ export function createSubmittedSearch(): SubmittedSearchState {
 /** Restore the editable form from the submitted snapshot. Result controls stay in their stores. */
 export function restoreSubmittedForm(runtime: FormRuntime, submitted: SubmittedSearch) {
 	const { withspans, pattgapdata: _gap, ...params } = submitted.params;
-	const overrides: FormOverrides = params;
-	if (withspans) overrides.withspans = true;
-	const hit = overrides.group && parseHitGrouping(overrides.group);
-	if (hit) overrides.group = serializeHitGrouping(hit.annotation, hit.sensitive);
-	if (runtime.definition.context.corpus.isParallelCorpus === false) delete overrides.searchfield;
-	return restoreForm(runtime.definition, submitted.form, overrides);
+	const canonical: FormOverrides = params;
+	if (withspans) canonical.withspans = true;
+	if (runtime.definition.context.corpus.isParallelCorpus === false) delete canonical.searchfield;
+	return restoreForm(runtime.definition, submitted.form, canonical);
 }
 
 /** Collocation grouping defines the query. Ordinary grouping only presets the selected view. */

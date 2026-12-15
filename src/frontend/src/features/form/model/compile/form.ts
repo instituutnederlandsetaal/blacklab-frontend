@@ -1,8 +1,7 @@
 import type { NewFormState } from '@/features/form/model/form-state';
 import { encodeFormQuery } from '@/features/form/model/persistence/query';
 import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
-import type { AnyFormTarget } from '@/features/form/model/targets';
-import type { FormOverrides, FormParams } from '@/features/form/model/types/blacklab-params';
+import { applyQueryOverrides } from '@/features/form/model/types/blacklab-params';
 import type { FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import type { FormEmission, FormIssue, FormOutputName } from '@/features/form/model/types/form-output';
 import type { CompiledFormResult, CompiledFormSummary } from '@/features/form/model/types/form-result';
@@ -38,15 +37,6 @@ export function compileFormSummary(node: FormBoundaryNode, state: NewFormState, 
 	return { params: node.target.compile(accepted, collected.issues), summaries: collected.summaries };
 }
 
-/** Only query outputs can replace compiled values. Result presets come from the current form. */
-export function applyQueryOverrides(target: AnyFormTarget, compiled: FormParams, overrides: FormOverrides): FormParams {
-	const params = { ...compiled };
-	for (const key of target.queryOutputs) {
-		if (overrides[key] !== undefined) Object.assign(params, { [key]: overrides[key] });
-	}
-	return params;
-}
-
 export function createFormSubmission(
 	node: FormBoundaryNode,
 	state: NewFormState,
@@ -55,7 +45,7 @@ export function createFormSubmission(
 	schema = resolvePersistenceSchema(node, context),
 ): CompiledFormResult {
 	const { tabs, ...result } = compiled;
-	result.params = applyQueryOverrides(node.target, result.params, state.rawOverrides);
+	result.params = applyQueryOverrides(node.target.queryOutputs, result.params, state.rawOverrides);
 	for (const output of node.target.requiredOutputs ?? []) {
 		if (!(output in result.params)) result.issues.push({ severity: 'error', message: `Required output '${output}' is missing.` });
 	}

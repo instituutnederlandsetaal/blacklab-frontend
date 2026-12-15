@@ -123,7 +123,7 @@ describe('collocation controllers', () => {
 		expect(result.summaries).toContainEqual({ label: 'collocations.annotation', value: sensitive ? 'lemma (collocations.sensitive)' : 'lemma', summaryType: ['group'] });
 	});
 
-	test.each(['hit:lemma:i,hit:pos:s', 'hit:lemma:ci', 'hit:missing', 'hit:other%lemma:i'])('preserves %s until the raw grouping is cleared', group => {
+	test.each(['hit:lemma:i,hit:pos:s', 'hit:lemma:ci', 'hit:missing:s', 'hit:other%lemma:s'])('preserves %s until the raw grouping is cleared', group => {
 		const restored = readSearchFormState(runtime, { colltype: 'proximity', patt: '[]', context: '5', group });
 		expect(restored.rawOverrides).toEqual({ group });
 		runtime.state.replaceState(restored);

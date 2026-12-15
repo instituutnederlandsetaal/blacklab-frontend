@@ -80,7 +80,8 @@ export const collocationGroupingController = defineFieldController<'collocation-
 			decode(value, { config }) {
 				const group = parseHitGrouping(value);
 				// The original property remains a raw override if this editor cannot reproduce it.
-				return group && !group.annotation.includes('%') && findOption(config.options, group.annotation) ? group : defaultGrouping(config);
+				if (!group || group.fieldName !== undefined || !findOption(config.options, group.annotation)) return defaultGrouping(config);
+				return { annotation: group.annotation, sensitive: group.sensitive };
 			},
 		}),
 	},

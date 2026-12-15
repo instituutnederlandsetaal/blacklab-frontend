@@ -1,6 +1,6 @@
 import type { BLSearchResult } from '@/types/blacklabtypes';
 
-import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
+import { parseGroupingAnnotation, parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
 /** Group by some tokens at a fixed position in the hit. */
 export type ContextPositional = {
@@ -148,12 +148,6 @@ function isSupportedSensitivity(sensitivity: string | undefined) {
 	return sensitivity === undefined || sensitivity === 's' || sensitivity === 'i';
 }
 
-function parseAnnotation(name: string) {
-	const [fieldName, annotation, extra] = name.includes('%') ? name.split('%') : [undefined, name];
-	if (!annotation || extra !== undefined) return;
-	return { fieldName, annotation };
-}
-
 /** Keep the original BlackLab property whenever the editor cannot represent it in full. */
 function parseCriterium(criterium: string, results?: BLSearchResult): SortingOrGroupingCriterium {
 	const custom: GroupByCustom = { type: 'custom', value: criterium };
@@ -183,7 +177,7 @@ function parseCriterium(criterium: string, results?: BLSearchResult): SortingOrG
 			if (!name || !label || extra !== undefined || !isSupportedSensitivity(sensitivity)) return custom;
 			if (relation !== undefined && relation !== 'source' && relation !== 'target' && relation !== 'full') return custom;
 
-			const parsed = parseAnnotation(name);
+			const parsed = parseGroupingAnnotation(name);
 			if (!parsed) return custom;
 			return {
 				type: 'context',
@@ -195,9 +189,7 @@ function parseCriterium(criterium: string, results?: BLSearchResult): SortingOrG
 		}
 		case 'hit': {
 			const hit = parseHitGrouping(criterium);
-			if (!hit) return custom;
-			const annotation = parseAnnotation(hit.annotation);
-			return annotation ? groupByHit({ ...annotation, caseSensitive: hit.sensitive }) : custom;
+			return hit ? groupByHit({ ...hit, caseSensitive: hit.sensitive }) : custom;
 		}
 		case 'left':
 		case 'before':
@@ -209,7 +201,7 @@ function parseCriterium(criterium: string, results?: BLSearchResult): SortingOrG
 			const [name, sensitivity, spec, extra] = parts;
 			if (!name || extra !== undefined || !isSupportedSensitivity(sensitivity)) return custom;
 
-			const annotation = parseAnnotation(name);
+			const annotation = parseGroupingAnnotation(name);
 			const context = parsePosition(type, spec);
 			if (!annotation || !context) return custom;
 			return { type: 'context', ...annotation, context, caseSensitive: sensitivity !== 'i' };
