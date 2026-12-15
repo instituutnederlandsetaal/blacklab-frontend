@@ -56,7 +56,7 @@ Then reference it with:
 
 The package declares its supported Vue version as a peer dependency. Vue's own types, including their CSS dependencies, remain in that package; the customization declaration imports them without copying them. These imports are only used by the editor and type checker. No separate `/// <reference types="vue" />` is needed, and the browser script continues to use the host's `frontend.vue`.
 
-Types referenced by the API are available as named exports, including `Option`, `OptGroup`, and `Options`. Use them to annotate variables:
+The declaration exports the callback types, built-in field props and state, and option types such as `Option`, `OptGroup`, and `Options`. Use these named exports to annotate variables in your script.
 
 ```js
 /** @type {import('@instituutnederlandsetaal/blacklab-frontend-customization-api').OptGroup} */

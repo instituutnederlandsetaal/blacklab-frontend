@@ -1,14 +1,4 @@
-/**
- * EXTERNAL CUSTOMIZATION API
- *
- * This is the only entry point exposed to corpus customization scripts. The
- * declaration build bundles the frontend types into one file, retaining Vue
- * as an external type dependency. Frontend-only implementation belongs in
- * ../internal or ../shared and must not be exported here.
- * Referenced types are exported automatically; mark implementation-only
- * aliases with @internal or prefix their names with an underscore.
- */
-
+// Define new script APIs here. Re-export shared types explicitly for scripts that import them by name.
 import type { DefineSetupFnComponent, computed, defineAsyncComponent, defineComponent, h, ref } from 'vue';
 
 import type { CheckboxFieldComponentProps } from '@/features/form/fields/generic/checkbox-field';
@@ -41,19 +31,49 @@ import type { AnyVueComponent, NoExtraProperties } from '@/types/helpers';
 
 import type { QueryCombineMode } from '@/shared/blacklab-query/nodes';
 
+export type { CqlAttributeData, CqlAttributeGroupData, CqlGroupEntry, CqlQueryBuilderData, CqlQueryBuilderOptions, CqlTokenData } from '@/features/cql-query-builder/model';
 export type { CheckboxFieldComponentProps, CheckboxFieldState } from '@/features/form/fields/generic/checkbox-field';
-export type { DateFieldComponentProps, DateFieldState } from '@/features/form/fields/generic/date-field';
+export type { DateFieldComponentProps, DateFieldState, DateValue } from '@/features/form/fields/generic/date-field';
 export type { RadioFieldComponentProps, RadioFieldState } from '@/features/form/fields/generic/radio-field';
 export type { RangeFieldComponentProps, RangeFieldState } from '@/features/form/fields/generic/range-field';
-export type { SelectFieldComponentProps, SelectFieldState } from '@/features/form/fields/generic/select-field';
+export type { RangeModeOption } from '@/features/form/fields/generic/range-mode';
+export type { SelectFieldComponentProps, SelectFieldState, SingleSelectFieldState } from '@/features/form/fields/generic/select-field';
 export type { TextFieldComponentProps, TextFieldState } from '@/features/form/fields/generic/text-field';
 export type { QueryBuilderFieldComponentProps, QueryBuilderFieldState } from '@/features/form/fields/query-builder-field';
 export type { RawCqlQueryFieldComponentProps, RawCqlQueryFieldState } from '@/features/form/fields/raw-cql-field';
-export type { WithinFieldComponentProps, WithinFieldState } from '@/features/form/fields/within-field';
+export type { WithinFieldComponentProps, WithinFieldOption, WithinFieldState } from '@/features/form/fields/within-field';
 export type { FieldComponentProps } from '@/features/form/model/field-component-props';
 export type { FieldController } from '@/features/form/model/types/form-controllers';
-// Give the dropdown option its public name rather than a generated name that avoids DOM's Option.
-export type { Option } from '@/shared/options';
+export type { OptGroup, Option, Options, OptionText, SimpleOption } from '@/shared/options';
+
+/** Functions available through the global `frontend` object. */
+export interface BlackLabFrontendCustomizationApi {
+	/** Use the host Vue runtime when defining custom components; do not require clients to use a second Vue runtime. */
+	readonly vue: {
+		defineComponent: typeof defineComponent;
+		defineAsyncComponent: typeof defineAsyncComponent;
+		h: typeof h;
+		ref: typeof ref;
+		computed: typeof computed;
+		/** Load Vue's template compiler on demand. Await inside an async component loader before returning a component with a template. */
+		loadCompiler(): Promise<void>;
+	};
+	/** Register a form customization. Returns a function that removes it. */
+	customizeSearchForm(customization: SearchFormCustomization): () => void;
+	/** Register request/result customizations for the corpus that loaded the script. */
+	customizeSearchResults(customization: SearchResultsCustomization): () => void;
+	/** @deprecated Use the typed form and result customization APIs instead. */
+	customize(callback: (legacyCustomizationApi: any) => void): void;
+}
+
+declare global {
+	/** Customization functions exposed to corpus scripts. */
+	var frontend: BlackLabFrontendCustomizationApi;
+	interface Window {
+		/** Customization functions exposed to corpus scripts. */
+		frontend: BlackLabFrontendCustomizationApi;
+	}
+}
 
 /** Public props and update event of a built-in field, without SFC implementation details. */
 export type SearchFormFieldComponent<Props extends { modelValue: unknown }> = DefineSetupFnComponent<Props, { 'update:modelValue': (value: Props['modelValue']) => any }>;
@@ -68,15 +88,12 @@ export type ExploreFormMode = 'corpora' | 'ngram' | 'frequency';
 export type SearchFormSection = 'search' | 'explore' | 'collocations';
 
 /** Visual styles supported by form fields. */
-/** @materialize */
-export type SearchFormFieldPresentation = { [Key in keyof FieldPresentation]: FieldPresentation[Key] };
+export type SearchFormFieldPresentation = FieldPresentation;
 
 /** Visual styles supported by form containers. */
-/** @materialize */
-export type SearchFormContainerPresentation = { [Key in keyof ContainerPresentation]: ContainerPresentation[Key] };
+export type SearchFormContainerPresentation = ContainerPresentation;
 
 /** Text shown in the form, supplied directly or through a function. */
-/** @materialize */
 export type SearchFormText = FormValue<string>;
 
 /** One selectable value in a form control. */
@@ -113,23 +130,18 @@ export type NormalizedIndex = DeepReadonly<InternalNormalizedIndex>;
 export type Corpus = DeepReadonly<InternalCorpus>;
 
 /** An annotation available in the current corpus. */
-/** @materialize */
 export type SearchFormAnnotation = Corpus['allAnnotations'][number];
 
 /** An annotated field available in the current corpus. */
-/** @materialize */
 export type SearchFormAnnotatedField = Corpus['allAnnotatedFields'][number];
 
 /** A metadata field available in the current corpus. */
-/** @materialize */
 export type SearchFormMetadataField = Corpus['allMetadataFields'][number];
 
 /** A configured group of annotations. */
-/** @materialize */
 export type SearchFormAnnotationGroup = Corpus['annotationGroups'][number];
 
 /** A configured group of metadata fields. */
-/** @materialize */
 export type SearchFormMetadataGroup = Corpus['metadataGroups'][number];
 
 /** Relation and XML element information for the current corpus. */
@@ -137,11 +149,9 @@ export type CorpusRelationInfo = Corpus['relations'];
 type CorpusSpan = NonNullable<CorpusRelationInfo['spans']>[string];
 
 /** An attribute of an XML element, including its known values. */
-/** @materialize */
 export type CorpusSpanAttribute = NonNullable<CorpusSpan['attributes']>[string];
 
 /** Kinds of item that can appear in a search form. */
-/** @materialize */
 export type SearchFormNodeKind = FormNodeKind;
 
 /** Prevent plain objects from masquerading as nodes created by this API. */
@@ -278,7 +288,6 @@ export type SearchFormWithinTarget = {
 	defaultDescription?: string;
 };
 /** `strict` requires a stored range to fall fully inside the entered range; `permissive` also accepts partial overlap. */
-/** @materialize */
 export type SearchFormRangeMode = RangeMode;
 
 /** Text accepted by a range input. */
@@ -692,7 +701,6 @@ export type SearchFormContainerNodeOptions = ContainerBehavior &
 	};
 
 /** How child queries are joined: all (`and`), any (`or`), or adjacent pattern fields in order (`sequence`). */
-/** @materialize */
 export type SearchFormCombineMode = QueryCombineMode;
 
 /**
@@ -801,7 +809,6 @@ export type SearchResultHighlightSection =
 	  });
 
 /** Match information returned by BlackLab for a hit. */
-/** @materialize */
 export type SearchResultMatchInfo = DeepReadonly<BLMatchInfo>;
 
 /** Match information describing a token span. */
@@ -817,15 +824,12 @@ export type SearchResultMatchInfoRelation = Extract<SearchResultMatchInfo, { rea
 export type SearchResultMatchInfoList = Extract<SearchResultMatchInfo, { readonly type: 'list' }>;
 
 /** Tokens before, inside, or after a hit. */
-/** @materialize */
 export type SearchResultSnippetPart = DeepReadonly<BLHitSnippetPart>;
 
 /** One hit returned by BlackLab, including its surrounding context. */
-/** @materialize */
 export type SearchResultHit = DeepReadonly<BLHitInContext>;
 
 /** Metadata and result information for one document. */
-/** @materialize */
 export type SearchResultDocument = DeepReadonly<Omit<BLDoc, 'docInfo'> & BLDocInfo>;
 
 /** Basic information about the annotated field containing a hit. */
@@ -841,11 +845,9 @@ export type SearchResultAnnotatedField = {
 };
 
 /** Counts and progress information for search results. */
-/** @materialize */
 export type SearchResultStats = DeepReadonly<BLSearchResultsStatsV5>;
 
 /** BlackLab's summary of a search request and its results. */
-/** @materialize */
 export type SearchResultSummary = DeepReadonly<BLSearchSummaryV5>;
 
 type SearchResultOverviewBase = {
@@ -861,7 +863,6 @@ type SearchResultOverviewBase = {
 };
 
 /** One group of hits returned by BlackLab. */
-/** @materialize */
 export type SearchResultHitGroup = DeepReadonly<BLHitGroup>;
 
 /** Search summary plus the hits, documents, or hit groups loaded on the current result page. */
@@ -943,32 +944,3 @@ export type SearchResultsCustomization = {
 	/** Changes the choices shown in the group menu. Return null to keep them unchanged. */
 	customizeGrouping?: (group: SearchFormOptionGroup, translate: SearchFormTranslate) => SearchFormOptionGroup | null;
 };
-
-/** Functions available through the global `frontend` object. */
-export interface BlackLabFrontendCustomizationApi {
-	/** Use the host Vue runtime when defining custom components; do not require clients to use a second Vue runtime. */
-	readonly vue: {
-		defineComponent: typeof defineComponent;
-		defineAsyncComponent: typeof defineAsyncComponent;
-		h: typeof h;
-		ref: typeof ref;
-		computed: typeof computed;
-		/** Load Vue's template compiler on demand. Await inside an async component loader before returning a component with a template. */
-		loadCompiler(): Promise<void>;
-	};
-	/** Register a form customization. Returns a function that removes it. */
-	customizeSearchForm(customization: SearchFormCustomization): () => void;
-	/** Register request/result customizations for the corpus that loaded the script. */
-	customizeSearchResults(customization: SearchResultsCustomization): () => void;
-	/** @deprecated Use the typed form and result customization APIs instead. */
-	customize(callback: (legacyCustomizationApi: any) => void): void;
-}
-
-declare global {
-	/** Customization functions exposed to corpus scripts. */
-	var frontend: BlackLabFrontendCustomizationApi;
-	interface Window {
-		/** Customization functions exposed to corpus scripts. */
-		frontend: BlackLabFrontendCustomizationApi;
-	}
-}

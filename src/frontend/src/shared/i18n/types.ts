@@ -46,7 +46,3 @@ export type Translate = {
 	/** Align works with spans, TODO check if these shouldn't use the same function? */
 	$tAlignByDisplayName: (alignBy: Option) => string;
 };
-
-declare module 'vue' {
-	interface ComponentCustomProperties extends Translate {}
-}

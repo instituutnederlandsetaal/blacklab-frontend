@@ -8,5 +8,5 @@
 		"strict": true,
 		"types": []
 	},
-	"files": ["consumer.js", "edges-results-consumer.js"]
+	"files": ["consumer.js", "edges-results-consumer.js", "typescript-consumer.ts"]
 }

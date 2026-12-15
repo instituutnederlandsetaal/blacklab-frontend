@@ -5,10 +5,10 @@
 /** @type {typeof import('vue').h} */
 const render = frontend.vue.h;
 
-// @ts-expect-error aliases marked @internal are not public types
+// @ts-expect-error the public entry point doesn't export the field prop mapper
 void (/** @type {import('../../dist/customization-api/index.d.ts').DefineFieldComponentProps<{}>} */ ({}));
-// @ts-expect-error underscore-prefixed implementation aliases are not public types
-void (/** @type {import('../../dist/customization-api/index.d.ts')._CqlAnnotationNode} */ ({}));
+// @ts-expect-error using a type in a public signature doesn't export it
+void (/** @type {import('../../dist/customization-api/index.d.ts').DeepReadonly<{}>} */ ({}));
 
 frontend.customizeSearchForm({
 	configure(form) {
@@ -22,6 +22,12 @@ frontend.customizeSearchForm({
 		if (annotatedField?.isParallel) void annotatedField.prefix;
 		// @ts-expect-error corpus data is deeply readonly for client scripts
 		form.corpus.displayName = 'Changed';
+
+		form.filterMetadataFields(field => {
+			// @ts-expect-error metadata values are also read-only
+			if (field.values?.length) field.values[0].label = 'Changed';
+			return field.uiType === 'select' && !!field.values?.length;
+		});
 
 		form.setSimpleAnnotation('lemma');
 		form.setExtendedAnnotations(['word', 'lemma']);

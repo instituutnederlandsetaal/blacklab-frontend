@@ -63,6 +63,8 @@ frontend.customizeSearchResults({
 	highlightStyle: () => 'blink',
 	hitInfoColumn: {
 		content(context) {
+			// @ts-expect-error scripts can read the metadata but cannot append values
+			context.document.metadata.bookId.push('extra');
 			// @ts-expect-error document metadata is normalized; the legacy docInfo shape is not exposed
 			return context.document.docInfo.metadata.bookId[0];
 		},

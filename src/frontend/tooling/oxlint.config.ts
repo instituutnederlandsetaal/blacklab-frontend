@@ -40,7 +40,8 @@ const getCrossLayerOverrides = (): OxlintOverride[] =>
 	}));
 
 const config: OxlintConfig = {
-	ignorePatterns: ['storybook-static/**', 'dist/**', 'tmp-types/**', 'blf-schema.json'],
+	// The external consumer fixtures need dist and are checked by test:customization-api.
+	ignorePatterns: ['storybook-static/**', 'dist/**', 'tmp-types/**', 'blf-schema.json', 'customization-api/**'],
 	// Plugins contain sets of rules/extensions that will be loaded/become available.
 	// They're generally grouped by type of check they perform, e.g. 'typescript' for rules that involve typescript-specific things, 'vue' for rules specific to Vue files, etc.
 	// the 'oxc' plugin is sort of the standard library of rules.
@@ -75,7 +76,7 @@ const config: OxlintConfig = {
 			},
 		},
 		{
-			files: ['*.js', 'lint-rules/**/*', 'customization-api/**/*'],
+			files: ['*.js', 'lint-rules/**/*'],
 			rules: {
 				'eslint/no-console': 'off',
 			},

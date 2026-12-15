@@ -16,7 +16,8 @@ cp "$notes" "$artifacts/RELEASE_NOTES.md"
 
 if [[ -d src/frontend/src/customization-api ]]; then
     api=./src/frontend/dist/customization-api
-    [[ "$(npm pkg get version --prefix "$api")" == "\"$version\"" ]] || { echo "Customization API package must be version $version" >&2; exit 1; }
+    node src/frontend/tooling/write-customization-api-package.js
+    [[ "$(node -p "require('$api/package.json').version")" == "$version" ]] || { echo "Customization API package must be version $version" >&2; exit 1; }
     cp "$api/index.d.ts" "$artifacts/blacklab-frontend-customization-api-$version.d.ts"
     tarball=$(npm pack "$api" --silent --pack-destination "$artifacts")
     mv "$artifacts/$tarball" "$artifacts/blacklab-frontend-customization-api-$version.tgz"

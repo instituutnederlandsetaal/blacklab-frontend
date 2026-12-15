@@ -2,10 +2,10 @@
 	"extends": "./tsconfig.app.json",
 	"compilerOptions": {
 		"noEmit": false,
-		"noCheck": false,
+		"noEmitOnError": true,
 		"declaration": true,
 		"emitDeclarationOnly": true,
-		"outDir": "./dist/customization-api",
+		"outDir": "./tmp-types",
 		"rootDir": "./src",
 		"types": []
 	},

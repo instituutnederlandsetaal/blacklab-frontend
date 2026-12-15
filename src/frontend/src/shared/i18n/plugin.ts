@@ -3,6 +3,10 @@ import type { ObjectPlugin } from 'vue';
 import { provideTranslate, useI18n } from './translate';
 import type { Translate } from './types';
 
+declare module 'vue' {
+	interface ComponentCustomProperties extends Translate {}
+}
+
 export type I18nPluginParts = {
 	translate: Translate;
 };
