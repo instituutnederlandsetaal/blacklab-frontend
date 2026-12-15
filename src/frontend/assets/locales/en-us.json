@@ -164,7 +164,7 @@
 		"before": "Tokens before",
 		"after": "Tokens after",
 		"keywordRequired": "Enter a keyword or pattern to find collocates.",
-		"invalidContext": "Clear the invalid context above and enter the number of tokens before and after the keyword.",
+		"invalidContext": "Enter a valid context window or clear the restored context.",
 		"conflictingContext": "Clear the restored context or remove the separate element restriction.",
 		"unsupportedType": "Only proximity searches are available. Reset the form to start a proximity search.",
 		"contextRequired": "The context must include at least one token before or after the keyword.",

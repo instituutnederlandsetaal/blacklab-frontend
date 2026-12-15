@@ -35,8 +35,7 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 
 	function submit(snapshot: CompiledFormResult) {
 		const { params, targetView, resultPreset } = snapshot;
-		const request = params.colltype && collocationRequest(params);
-		submissionError.value = typeof request === 'string' ? request : undefined;
+		submissionError.value = params.colltype && collocationRequest(params).error;
 		if (submissionError.value) return snapshot;
 		const name = params.colltype !== undefined ? 'hits' : (targetView ?? (params.patt ? 'hits' : 'docs'));
 		results.resetRanges();
@@ -70,13 +69,13 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 	const stop = watch(
 		[draftSource, () => toValue(customizationsReady)],
 		async ([target, ready], _, onCleanup) => {
+			submissionError.value = undefined;
 			if (!target) {
 				appliedSource.value = null;
 				return;
 			}
 			if (!ready || target === appliedSource.value) return;
 
-			submissionError.value = undefined;
 			let active = true;
 			onCleanup(() => (active = false));
 			setup ??= Promise.resolve()

@@ -48,8 +48,8 @@ export function searchParametersFromState({
 		...(viewgroup ? { viewgroup } : {}),
 	};
 	if (params.colltype) {
-		const request = collocationRequest(params);
-		if (typeof request === 'string') return undefined;
+		const { params: request } = collocationRequest(params);
+		if (!request) return undefined;
 		return {
 			...shared,
 			...request,

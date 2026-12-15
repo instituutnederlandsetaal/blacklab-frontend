@@ -164,7 +164,7 @@
 		"before": "前置 token 数",
 		"after": "后置 token 数",
 		"keywordRequired": "请输入关键词或模式以查找搭配词。",
-		"invalidContext": "请清除上方无效的上下文，并输入关键词前后的 token 数。",
+		"invalidContext": "请输入有效的上下文范围，或清除已恢复的上下文。",
 		"conflictingContext": "请清除恢复的上下文或移除单独的元素限制。",
 		"unsupportedType": "目前仅支持邻近搜索。请重置表单以开始邻近搜索。",
 		"contextRequired": "上下文必须在关键词前后至少包含一个 token。",

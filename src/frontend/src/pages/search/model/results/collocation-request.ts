@@ -5,12 +5,12 @@ import { isTagContext, parseCollocationContext } from '@/shared/blacklab-query/c
 
 // Direct links and form submissions must be executable under the same conditions.
 export function collocationRequest({ colltype, patt, context, within }: BLCollocationQuery & { patt?: string }) {
-	if (colltype !== 'proximity') return 'collocations.unsupportedType';
-	if (!patt) return 'collocations.keywordRequired';
+	if (colltype !== 'proximity') return { error: 'collocations.unsupportedType' };
+	if (!patt?.trim()) return { error: 'collocations.keywordRequired' };
 	const window = parseCollocationContext(context);
-	if (window == null) return 'collocations.invalidContext';
-	if (within && isTagContext(window)) return 'collocations.conflictingContext';
-	return { colltype, patt, context: window } as const;
+	if (window == null) return { error: 'collocations.invalidContext' };
+	if (within && isTagContext(window)) return { error: 'collocations.conflictingContext' };
+	return { params: { colltype, patt, context: window } } as const;
 }
 
 /**
