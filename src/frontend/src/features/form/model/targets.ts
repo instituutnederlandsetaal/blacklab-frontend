@@ -1,4 +1,4 @@
-import { DEFAULT_COLLOCATION_WINDOW, type CollocationParams, type CompiledOutputs, type FormOverrides, type FormParams, type SearchParams } from '@/features/form/model/types/blacklab-params';
+import { DEFAULT_COLLOCATION_WINDOW, type CollocationParams, type CompiledParams, type FormOverrides, type FormParams, type SearchParams } from '@/features/form/model/types/blacklab-params';
 import type { FormEmission, FormIssue, FormOutputName, ResultPreset } from '@/features/form/model/types/form-output';
 
 import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
@@ -7,35 +7,23 @@ import { serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 export type ViewName = 'hits' | 'docs';
 type BlackLabEndpointName = 'hits' | 'docs' | 'hits-grouped' | 'docs-grouped' | 'collocations';
 
-export type FormTarget<Accepted extends readonly FormOutputName[], Params extends FormParams = FormParams> = {
-	readonly acceptedOutputs: Accepted;
-	/** Outputs owned by the query can be overridden when restoring a link. */
-	readonly queryOutputs: readonly (Accepted[number] & keyof FormOverrides)[];
-	readonly requiredOutputs?: readonly Accepted[number][];
+export type FormTarget<FieldOutputs extends readonly FormOutputName[], Params extends FormParams = FormParams> = {
+	readonly acceptedFieldOutputs: FieldOutputs;
+	/** A restored link can override these compiled parameters when the fields cannot reproduce them. */
+	readonly overridableParams: readonly (FieldOutputs[number] & keyof FormOverrides)[];
 	readonly targetView?: ViewName;
 	readonly defaultResultPreset?: ResultPreset;
 	readonly supportedEndpoints: readonly BlackLabEndpointName[];
-	compile(emissions: readonly FormEmission<Accepted[number]>[], issues: FormIssue[]): Params;
+	/** Report issues with the draft and keep usable parameters for restoration and submission. */
+	compile(emissions: readonly FormEmission<FieldOutputs[number]>[], issues: FormIssue[]): Params;
 };
 
 export type AnyFormTarget = FormTarget<readonly FormOutputName[], FormParams>;
 
-const SHARED_OUTPUTS = ['patt', 'filter', 'searchfield'] as const;
-const SEARCH_QUERY_OUTPUTS = [...SHARED_OUTPUTS, 'withspans'] as const;
-export const SEARCH_OUTPUTS = [...SEARCH_QUERY_OUTPUTS, 'group', 'sort'] as const;
-export type SearchOutputName = (typeof SEARCH_OUTPUTS)[number];
+type DraftParams = Omit<CompiledParams, 'context'> & { context?: number | string | null };
 
-export type SearchTargetOptions = {
-	targetView?: ViewName;
-	supportedEndpoints?: readonly Exclude<BlackLabEndpointName, 'collocations'>[];
-	requiredOutputs?: readonly SearchOutputName[];
-	defaultSearchfield?: string;
-};
-
-type Draft = Omit<CompiledOutputs, 'context'> & { context?: number | string | null };
-
-function compileEmissions<E extends FormEmission>(emissions: readonly E[], issues: FormIssue[]): Pick<Draft, E['name']> {
-	const params: Draft = {};
+function compileEmissions<E extends FormEmission>(emissions: readonly E[], issues: FormIssue[]): Pick<DraftParams, E['name']> {
+	const params: DraftParams = {};
 	for (const { name, value } of emissions) {
 		if (name === 'group' || name === 'sort') {
 			params[name] = [params[name], ...(value ?? []).map(item => item.trim())].filter(Boolean).join(',') || null;
@@ -60,34 +48,45 @@ function compileEmissions<E extends FormEmission>(emissions: readonly E[], issue
 	return params;
 }
 
-export function createSearchTarget(options: SearchTargetOptions = {}): FormTarget<typeof SEARCH_OUTPUTS, SearchParams> {
-	const defaultSearchfield = options.defaultSearchfield?.trim() || undefined;
+const SHARED_OVERRIDABLE_PARAMS = ['patt', 'filter', 'searchfield'] as const;
+
+const SEARCH_OVERRIDABLE_PARAMS = [...SHARED_OVERRIDABLE_PARAMS, 'withspans'] as const;
+export const SEARCH_FIELD_OUTPUTS = [...SEARCH_OVERRIDABLE_PARAMS, 'group', 'sort'] as const;
+
+const COLLOCATION_OVERRIDABLE_PARAMS = [...SHARED_OVERRIDABLE_PARAMS, 'collpatt', 'within', 'reltype', 'colltype', 'context', 'group'] as const;
+export const COLLOCATION_FIELD_OUTPUTS = [...COLLOCATION_OVERRIDABLE_PARAMS, 'scorertype', 'sort'] as const;
+
+export type SearchTargetOptions = {
+	targetView?: ViewName;
+	supportedEndpoints?: readonly Exclude<BlackLabEndpointName, 'collocations'>[];
+	defaultSearchfield?: string;
+};
+
+export function createSearchTarget({ targetView, supportedEndpoints, defaultSearchfield }: SearchTargetOptions = {}): FormTarget<typeof SEARCH_FIELD_OUTPUTS, SearchParams> {
+	const searchfield = defaultSearchfield?.trim();
 	return {
-		acceptedOutputs: SEARCH_OUTPUTS,
-		queryOutputs: SEARCH_QUERY_OUTPUTS,
-		requiredOutputs: options.requiredOutputs,
-		targetView: options.targetView,
-		supportedEndpoints: options.supportedEndpoints ?? ['hits', 'docs', 'hits-grouped', 'docs-grouped'],
+		acceptedFieldOutputs: SEARCH_FIELD_OUTPUTS,
+		overridableParams: SEARCH_OVERRIDABLE_PARAMS,
+		targetView,
+		supportedEndpoints: supportedEndpoints ?? ['hits', 'docs', 'hits-grouped', 'docs-grouped'],
 		compile(emissions, issues) {
 			const params = compileEmissions(emissions, issues);
-			if (defaultSearchfield) params.searchfield ??= defaultSearchfield;
+			if (targetView === 'hits' && !params.patt) issues.push({ severity: 'error', message: 'A hits search requires a pattern.' });
+			if (searchfield) params.searchfield ??= searchfield;
 			return params;
 		},
 	};
 }
 
 export const searchTarget = createSearchTarget();
-export const hitsSearchTarget = createSearchTarget({ targetView: 'hits', supportedEndpoints: ['hits', 'hits-grouped'], requiredOutputs: ['patt'] });
+export const hitsSearchTarget = createSearchTarget({ targetView: 'hits', supportedEndpoints: ['hits', 'hits-grouped'] });
 export const docsSearchTarget = createSearchTarget({ targetView: 'docs', supportedEndpoints: ['docs', 'docs-grouped'] });
 
-const COLLOCATION_QUERY_OUTPUTS = [...SHARED_OUTPUTS, 'collpatt', 'within', 'reltype', 'colltype', 'context', 'group'] as const;
-export const COLLOCATION_OUTPUTS = [...COLLOCATION_QUERY_OUTPUTS, 'scorertype', 'sort'] as const;
-
-export function createCollocationTarget(defaultAnnotation: string): FormTarget<typeof COLLOCATION_OUTPUTS, CollocationParams> {
+export function createCollocationTarget(defaultAnnotation: string): FormTarget<typeof COLLOCATION_FIELD_OUTPUTS, CollocationParams> {
 	const defaultGroup = serializeHitGrouping(defaultAnnotation.trim());
 	return {
-		acceptedOutputs: COLLOCATION_OUTPUTS,
-		queryOutputs: COLLOCATION_QUERY_OUTPUTS,
+		acceptedFieldOutputs: COLLOCATION_FIELD_OUTPUTS,
+		overridableParams: COLLOCATION_OVERRIDABLE_PARAMS,
 		targetView: 'hits',
 		defaultResultPreset: 'table',
 		supportedEndpoints: ['collocations'],

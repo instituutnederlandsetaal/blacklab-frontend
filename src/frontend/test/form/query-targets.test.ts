@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { createFormSubmission } from '@/features/form/model/compile/form';
 import { createDefaultFormState } from '@/features/form/model/form-state';
-import { COLLOCATION_OUTPUTS, createCollocationTarget, createSearchTarget, docsSearchTarget, hitsSearchTarget, searchTarget, type SearchOutputName } from '@/features/form/model/targets';
+import { COLLOCATION_FIELD_OUTPUTS, createCollocationTarget, createSearchTarget, docsSearchTarget, hitsSearchTarget, searchTarget } from '@/features/form/model/targets';
 import type { FieldController } from '@/features/form/model/types/form-controllers';
 import { isValidEmission, type FormEmission, type FormIssue, type FormOutputName } from '@/features/form/model/types/form-output';
 
@@ -139,15 +139,14 @@ describe('form output acceptance', () => {
 	});
 });
 
-describe('search target compilation', () => {
-	function emission<Name extends FormOutputName>(name: Name, value: FormEmission<Name>['value']): FormEmission<Name> {
-		return { name, value } as FormEmission<Name>;
-	}
+function emission<Name extends FormOutputName>(name: Name, value: FormEmission<Name>['value']): FormEmission<Name> {
+	return { name, value } as FormEmission<Name>;
+}
 
+describe('search target compilation', () => {
 	test('normalizes values, concatenates group and sort, and keeps first valid scalar values', () => {
-		const target = createSearchTarget();
 		const issues: FormIssue[] = [];
-		const params = target.compile(
+		const params = searchTarget.compile(
 			[
 				emission('searchfield', '   '),
 				emission('searchfield', ' contents '),
@@ -161,7 +160,7 @@ describe('search target compilation', () => {
 				emission('sort', []),
 				emission('sort', [' field:title ', '-hit:word']),
 				emission('withspans', true),
-			] as FormEmission<(typeof target.acceptedOutputs)[number]>[],
+			],
 			issues,
 		);
 
@@ -180,18 +179,16 @@ describe('search target compilation', () => {
 	});
 
 	test('writes null only for present empty group and sort outputs', () => {
-		const target = createSearchTarget();
 		const issues: FormIssue[] = [];
 
-		expect(target.compile([emission('group', null), emission('sort', ['  '])] as FormEmission<SearchOutputName>[], issues)).toEqual({ group: null, sort: null });
+		expect(searchTarget.compile([emission('group', null), emission('sort', ['  '])], issues)).toEqual({ group: null, sort: null });
 		expect(issues).toEqual([]);
 	});
 
 	test('treats repeated withspans as the same idempotent request', () => {
-		const target = createSearchTarget();
 		const issues: FormIssue[] = [];
 
-		expect(target.compile([emission('withspans', true), emission('withspans', true)] as FormEmission<SearchOutputName>[], issues)).toEqual({ withspans: true });
+		expect(searchTarget.compile([emission('withspans', true), emission('withspans', true)], issues)).toEqual({ withspans: true });
 		expect(issues).toEqual([]);
 	});
 
@@ -208,17 +205,13 @@ describe('search target compilation', () => {
 });
 
 describe('collocation target compilation', () => {
-	function emission<Name extends FormOutputName>(name: Name, value: FormEmission<Name>['value']): FormEmission<Name> {
-		return { name, value } as FormEmission<Name>;
-	}
-
 	test('declares its exact grouped endpoint contract and applies explicit defaults', () => {
 		const target = createCollocationTarget(' lemma ');
 		const issues: FormIssue[] = [];
-		const params = target.compile([emission('patt', rawCql(' [word="ship"] '))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues);
+		const params = target.compile([emission('patt', rawCql(' [word="ship"] '))], issues);
 
 		expect(target).toMatchObject({
-			acceptedOutputs: COLLOCATION_OUTPUTS,
+			acceptedFieldOutputs: COLLOCATION_FIELD_OUTPUTS,
 			targetView: 'hits',
 			supportedEndpoints: ['collocations'],
 		});
@@ -245,7 +238,7 @@ describe('collocation target compilation', () => {
 				emission('group', ['hit:lemma:i', 'hit:pos:s']),
 				emission('scorertype', 'coll-salience'),
 				emission('sort', [' -size ', 'identity']),
-			] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[],
+			],
 			issues,
 		);
 
@@ -267,7 +260,7 @@ describe('collocation target compilation', () => {
 	test('retains zero before later context conflicts', () => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
-		const params = target.compile([emission('patt', rawCql('[word="ship"]')), emission('context', 0), emission('context', 2)] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues);
+		const params = target.compile([emission('patt', rawCql('[word="ship"]')), emission('context', 0), emission('context', 2)], issues);
 
 		expect(params).toMatchObject({ context: 0 });
 		expect(issues).toEqual([{ severity: 'warning', message: "Ignoring repeated non-empty output 'context'." }]);
@@ -276,10 +269,7 @@ describe('collocation target compilation', () => {
 	test('keeps endpoint within separate from a CQL within wrapper', () => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
-		const params = target.compile(
-			[emission('patt', { type: 'and', children: [rawCql('[word="ship"]'), within('article')] }), emission('within', 's')] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[],
-			issues,
-		);
+		const params = target.compile([emission('patt', { type: 'and', children: [rawCql('[word="ship"]'), within('article')] }), emission('within', 's')], issues);
 
 		expect(params.patt).toContain('within <article/>');
 		expect(params.within).toBe('s');
@@ -289,7 +279,7 @@ describe('collocation target compilation', () => {
 	test('rejects proximity relation parameters without disabling an otherwise valid proximity query', () => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
-		const params = target.compile([emission('patt', rawCql('[word="ship"]')), emission('reltype', 'aligns')] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues);
+		const params = target.compile([emission('patt', rawCql('[word="ship"]')), emission('reltype', 'aligns')], issues);
 
 		expect(params).toMatchObject({ patt: '[word="ship"]', colltype: 'proximity', context: 5 });
 		expect(params).not.toHaveProperty('reltype');
@@ -299,12 +289,7 @@ describe('collocation target compilation', () => {
 	test.each(['relsources', 'reltargets'] as const)('compiles %s with the keyword and relation filter', colltype => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
-		const params = target.compile(
-			[emission('patt', rawCql('[word="ship"]')), emission('colltype', colltype), emission('context', 3), emission('within', 's'), emission('reltype', 'aligns')] as FormEmission<
-				(typeof COLLOCATION_OUTPUTS)[number]
-			>[],
-			issues,
-		);
+		const params = target.compile([emission('patt', rawCql('[word="ship"]')), emission('colltype', colltype), emission('context', 3), emission('within', 's'), emission('reltype', 'aligns')], issues);
 
 		expect(params).toEqual({ patt: '[word="ship"]', colltype, reltype: 'aligns', group: 'hit:word:i' });
 		expect(issues).toEqual([]);

@@ -147,14 +147,18 @@ describe('form persistence and restoration', () => {
 		]);
 	});
 
-	test('checks required outputs after applying the restored query', () => {
+	test('a restored pattern completes a hits query while preserving the draft error and filter', () => {
 		const builder = createTestBuilder();
-		const form = builder.newForm('search.hits', ContainerRenderer, { target: hitsSearchTarget });
-		expect(restoreForm(builder, { 'f.form': form.id }).submittedResult?.issues).toEqual([{ severity: 'error', message: "Required output 'patt' is missing." }]);
-		const restored = restoreForm(builder, { 'f.form': form.id }, { patt: '[word="water"]' });
+		const word = builder.newField('word', testTextController, TestTextField, { annotationId: 'word', displayName: 'Word' });
+		const author = builder.newField('author', filterTextController, TextField, { displayName: 'Author', metadataFieldId: 'author' });
+		const form = builder.newForm('search.hits', ContainerRenderer, { target: hitsSearchTarget }).addChildren(word, author);
+		const restored = restoreForm(builder, { 'f.form': form.id, 'f.author': 'Austen' }, { patt: '[word="water"]' });
 
 		expect(restored.state.rawOverrides).toEqual({ patt: '[word="water"]' });
-		expect(restored.submittedResult).toMatchObject({ params: { patt: '[word="water"]' }, issues: [] });
+		expect(restored.submittedResult).toMatchObject({
+			params: { patt: '[word="water"]', filter: 'author:(Austen)' },
+			issues: [{ severity: 'error', message: 'A hits search requires a pattern.' }],
+		});
 	});
 
 	test('opens the replacement collocation form when a customization detaches the original', () => {

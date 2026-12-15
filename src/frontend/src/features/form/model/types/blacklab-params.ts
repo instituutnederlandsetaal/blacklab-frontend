@@ -14,9 +14,9 @@ export type CollocationParams = Query & BLCollocationOptions & { colltype: BLCol
 export type FormParams = SearchParams | CollocationParams;
 
 export type FormOverrides = Query & BLCollocationQuery & { group?: string };
-export type CompiledOutputs = Query & Presets & BLCollocationOptions;
+export type CompiledParams = Query & Presets & BLCollocationOptions;
 
-function comparableValue(query: CompiledOutputs, key: keyof FormOverrides) {
+function comparableValue(query: CompiledParams, key: keyof FormOverrides) {
 	if (key === 'group' && query.group) {
 		const hit = parseHitGrouping(query.group);
 		if (hit && hit.fieldName === undefined) return serializeHitGrouping(hit.annotation, hit.sensitive);
@@ -26,15 +26,15 @@ function comparableValue(query: CompiledOutputs, key: keyof FormOverrides) {
 }
 
 /** Compare equivalent spellings without rewriting any value the form cannot reproduce. */
-export function queryOverrides(keys: readonly (keyof FormOverrides)[], compiled: CompiledOutputs, canonical: FormOverrides): FormOverrides {
-	const unmatched = keys.filter(key => canonical[key] !== undefined && comparableValue(compiled, key) !== comparableValue(canonical, key));
+export function queryOverrides(overridableParams: readonly (keyof FormOverrides)[], compiled: CompiledParams, canonical: FormOverrides): FormOverrides {
+	const unmatched = overridableParams.filter(key => canonical[key] !== undefined && comparableValue(compiled, key) !== comparableValue(canonical, key));
 	return Object.fromEntries(unmatched.map(key => [key, canonical[key]]));
 }
 
-/** Only query outputs can replace compiled values. Result presets come from the current form. */
-export function applyQueryOverrides(keys: readonly (keyof FormOverrides)[], compiled: FormParams, overrides: FormOverrides): FormParams {
+/** Restoring query parameters preserves the current form’s result presets. */
+export function applyQueryOverrides(overridableParams: readonly (keyof FormOverrides)[], compiled: FormParams, overrides: FormOverrides): FormParams {
 	const params = { ...compiled };
-	for (const key of keys) {
+	for (const key of overridableParams) {
 		if (overrides[key] !== undefined) Object.assign(params, { [key]: overrides[key] });
 	}
 	return params;

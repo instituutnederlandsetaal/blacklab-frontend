@@ -1,7 +1,6 @@
 import type { FormBuilder } from '@/features/form/model/builder/form-shape-builder';
 import { createFormSubmission, compileFormSummary, createSummaryFieldVisitor } from '@/features/form/model/compile';
 import createFormState, { createDefaultFormState } from '@/features/form/model/form-state';
-import { applyQueryOverrides } from '@/features/form/model/types/blacklab-params';
 import type { CompiledFormResult, CompiledFormSummary } from '@/features/form/model/types/form-result';
 import { renderFormNode } from '@/features/form/ui/renderable-graph';
 
@@ -37,9 +36,7 @@ export class FormRuntime {
 	public compileSummary(formId: string): CompiledFormSummary {
 		const form = this.definition.getForm(formId);
 		if (!form) throw new Error(`Cannot compile summary for unknown form '${formId}'.`);
-		const state = this.state.getReactiveState();
-		const summary = compileFormSummary(form, state, this.definition.context, this.summaryFieldVisitor);
-		return { ...summary, params: applyQueryOverrides(form.target.queryOutputs, summary.params, state.rawOverrides) };
+		return compileFormSummary(form, this.state.getReactiveState(), this.definition.context, this.summaryFieldVisitor);
 	}
 
 	public reset() {

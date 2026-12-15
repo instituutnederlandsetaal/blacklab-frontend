@@ -128,7 +128,7 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	for (let i = 1; i < path.length; i++) state.uiState[path[i - 1]] = path[i];
 
 	const result = compileFormNode(activeForm, state, definition.context);
-	state.rawOverrides = queryOverrides(activeForm.target.queryOutputs, result.params, canonical);
+	state.rawOverrides = queryOverrides(activeForm.target.overridableParams, result.params, canonical);
 	result.issues.unshift(...issues);
 	return {
 		state: { ...state, issues: [...schema.issues, ...issues] },
