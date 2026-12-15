@@ -172,8 +172,7 @@ describe('form persistence and restoration', () => {
 		expect(invalid.submittedResult?.params.patt).toBe('[word="water"]');
 		expect(invalid.submittedResult?.issues).toContainEqual({
 			severity: 'error',
-			blocking: true,
-			messageKey: 'collocations.invalidContext',
+			blocking: 'collocations.invalidContext',
 			message: "Restored override 'context' must be a token count, before:after pair or tag name.",
 		});
 	});

@@ -35,12 +35,13 @@
 			<button class="btn btn-primary btn-lg" type="submit">{{ $t(`queryForm.search`) }}</button>
 			<button class="btn btn-default btn-lg" type="reset">{{ $t(`queryForm.reset`) }}</button>
 			<slot name="actions" />
+			<p v-if="showErrors && error" role="alert" class="text-danger">{{ $t(error) }}</p>
 		</div>
 	</component>
 </template>
 
 <script setup lang="ts">
-import { computed, toRef, toValue } from 'vue';
+import { computed, ref, toRef, toValue } from 'vue';
 
 import { hasEmissions } from '@/features/form/model/compile';
 import { provideParentForm, useFormSystemRuntime } from '@/features/form/model/form-runtime-injection';
@@ -94,12 +95,19 @@ if (props.kind === 'form') {
 	provideParentForm(toRef(props, 'id'));
 }
 
+const showErrors = ref(false);
+const compiled = computed(() => runtime.value.compile(props.id));
+const error = computed(() => compiled.value.issues.map(issue => issue.blocking).find(key => typeof key === 'string'));
+
 function submit() {
-	if (props.kind === 'form') emit('submit', runtime.value.compile(props.id));
+	if (props.kind !== 'form') return;
+	showErrors.value = !!error.value;
+	emit('submit', compiled.value);
 }
 
 function reset() {
 	if (props.kind !== 'form') return;
+	showErrors.value = false;
 	runtime.value.reset();
 	emit('reset');
 }

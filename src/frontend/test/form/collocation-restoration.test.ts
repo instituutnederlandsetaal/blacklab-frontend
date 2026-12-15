@@ -81,7 +81,7 @@ test('a tag context conflicts with a separate within restriction', () => {
 	const runtime = fixture.createRuntime();
 	const state = readSearchFormState(runtime, { colltype: 'proximity', patt: '[]', context: 's', within: 'p' });
 	runtime.state.replaceState(state);
-	expect(runtime.compile(ids.collocationsForm()).issues).toContainEqual(expect.objectContaining({ blocking: true, message: expect.stringContaining('tag context') }));
+	expect(runtime.compile(ids.collocationsForm()).issues).toContainEqual(expect.objectContaining({ blocking: 'collocations.conflictingContext' }));
 });
 
 test('a stale ordinary form selector cannot change the operation on resubmission', () => {

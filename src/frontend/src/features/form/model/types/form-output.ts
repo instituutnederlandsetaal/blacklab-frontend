@@ -62,10 +62,8 @@ export function isValidEmission(emission: { name: unknown; value: unknown }): em
 
 export type FormIssue = {
 	severity: 'warning' | 'error';
-	/** Only blocking issues prevent the compiled query from replacing the current search. */
-	blocking?: boolean;
-	/** Localized feedback for errors not already explained by a field. */
-	messageKey?: string;
+	/** A translation key blocks submission with an alert. Use true for inline field errors. */
+	blocking?: string | true;
 	message: string;
 };
 
