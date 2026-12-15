@@ -83,7 +83,8 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 	if (params.colltype) {
 		if (group) params.group = group;
 		// The endpoint treats an omitted window as zero, including for within-only searches.
-		if (context !== null) params.context = parseCollocationContext(context);
+		// Retain malformed text so a URL rewrite cannot turn a blocked request into a valid search.
+		if (context !== null) params.context = parseCollocationContext(context) ?? context;
 		else if (params.colltype === 'proximity' && params.patt) params.context = 0;
 	}
 

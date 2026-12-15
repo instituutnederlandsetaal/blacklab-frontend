@@ -65,7 +65,7 @@ describe('search query decoding', () => {
 		expect(readSubmittedSearch({ colltype: 'proximity', context: '5' }).params).toEqual({ colltype: 'proximity', context: 5 });
 		expect(readSubmittedSearch({ colltype: 'proximity', context: '03:04' }).params).toEqual({ colltype: 'proximity', context: '3:4' });
 		expect(readSubmittedSearch({ colltype: 'proximity', context: '0' }).params).toEqual({ colltype: 'proximity', context: 0 });
-		expect(readSubmittedSearch({ colltype: 'proximity', context: '-1' }).params).toEqual({ colltype: 'proximity', context: null });
+		expect(readSubmittedSearch({ colltype: 'proximity', context: '-1' }).params).toEqual({ colltype: 'proximity', context: '-1' });
 		expect(readSubmittedSearch({ colltype: 'invalid', context: '3:4' }).params).toEqual({});
 		expect(readSubmittedSearch({ context: '5' }).params).toEqual({});
 	});

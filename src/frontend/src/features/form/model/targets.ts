@@ -10,7 +10,7 @@ import {
 } from '@/features/form/model/types/blacklab-params';
 import type { FormEmission, FormIssue, FormOutputName, ResultPreset } from '@/features/form/model/types/form-output';
 
-import { tokenWindow, isTagContext } from '@/shared/blacklab-query/collocation-context';
+import { tokenWindow, isTagContext, parseCollocationContext } from '@/shared/blacklab-query/collocation-context';
 import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
 import { serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
@@ -147,7 +147,7 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 			const draft = compileEmissions(emissions, issues);
 
 			applyStringOverrides(draft, overrides, COLLOCATION_STRING_PARAMS, issues);
-			if (overrides.context !== undefined) draft.context = overrides.context;
+			if (overrides.context !== undefined) draft.context = parseCollocationContext(overrides.context);
 			if (draft.context === null) {
 				issues.push({
 					severity: 'error',

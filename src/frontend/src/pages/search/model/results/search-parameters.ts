@@ -4,7 +4,7 @@ import type { ResultSettings, ResultViewState, SharedResultSettings } from '@/pa
 import type { SubmittedSearch } from '@/pages/search/model/submitted-search';
 import type { Corpus } from '@/types/apptypes';
 
-import { isTagContext } from '@/shared/blacklab-query/collocation-context';
+import { isTagContext, parseCollocationContext } from '@/shared/blacklab-query/collocation-context';
 import { serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
 export function samplingParameters({ sampleMode, sampleSize, sampleSeed }: SharedResultSettings) {
@@ -47,13 +47,14 @@ export function searchParametersFromState({
 		...(viewgroup ? { viewgroup } : {}),
 	};
 	if (params.colltype) {
-		if (params.colltype !== 'proximity' || !params.patt || params.context == null || (params.within && isTagContext(params.context))) return undefined;
+		const context = parseCollocationContext(params.context);
+		if (params.colltype !== 'proximity' || !params.patt || context == null || (params.within && isTagContext(context))) return undefined;
 		return {
 			...shared,
 			patt: params.patt,
 			colltype: params.colltype,
 			collpatt: params.collpatt,
-			context: params.context,
+			context,
 			within: params.within,
 			reltype: params.reltype,
 			group: params.group ?? serializeHitGrouping(corpus.firstMainAnnotation.id),

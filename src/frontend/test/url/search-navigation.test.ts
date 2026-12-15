@@ -268,6 +268,13 @@ describe('search URLs and browser history', () => {
 		expect(runtime.value.state.state.value.late).toEqual({ value: 'author', caseSensitive: false });
 	});
 
+	test('keeps an invalid context blocked across URL edits', async () => {
+		const { sync, activeSearchParameters } = await setup(`${path}/hits?patt=[]&colltype=proximity&context=-1`);
+		expect(activeSearchParameters.value).toBeUndefined();
+		await sync.run(() => results.selectView('docs'));
+		expect(new URL(window.location.href).searchParams.get('context')).toBe('-1');
+	});
+
 	test('preserves a within-only collocation request without adding a five-token limit', async () => {
 		const { activeSearchParameters } = await setup(`${path}/hits?patt=[]&colltype=proximity&within=s`);
 		expect(activeSearchParameters.value).toMatchObject({ context: 0, within: 's' });
