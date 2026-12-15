@@ -5,6 +5,7 @@ import { parseGroupBy, parseSortBy, serializeSortByOrGroupBy } from '@/pages/sea
 test('round-trips Explore groups and aliases without changing sensitivity', () => {
 	for (const [input, canonical] of [
 		['hit:lemma', 'hit:lemma'],
+		['hit:contents__nl%lemma:s', 'hit:contents__nl%lemma'],
 		['context:word:i:H', 'hit:word:i'],
 		['context:word:s:B', 'before:word'],
 		['right:contents__nl%lemma', 'after:contents__nl%lemma'],

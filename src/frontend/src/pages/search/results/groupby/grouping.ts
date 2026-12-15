@@ -1,5 +1,7 @@
 import type { BLSearchResult } from '@/types/blacklabtypes';
 
+import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
+
 /** Group by some tokens at a fixed position in the hit. */
 export type ContextPositional = {
 	type: 'positional';
@@ -84,9 +86,8 @@ function determineRelationPartField(results: BLSearchResult | undefined, label: 
 	return (relationPart === 'target' ? matchInfo?.targetField : matchInfo?.fieldName) ?? fallbackField ?? pattern?.fieldName;
 }
 
-const positionBySection = { hit: 'H', before: 'B', after: 'A' } as const;
+const positionBySection = { before: 'B', after: 'A' } as const;
 const sectionByPosition = {
-	[positionBySection.hit]: 'hit',
 	[positionBySection.before]: 'before',
 	[positionBySection.after]: 'after',
 } as const;
@@ -136,10 +137,10 @@ function parsePosition(type: string, spec?: string): ContextPositional | undefin
 	}
 
 	const section = type === 'left' ? 'before' : type === 'right' ? 'after' : type;
-	if (section !== 'hit' && section !== 'before' && section !== 'after') return;
+	if (section !== 'before' && section !== 'after') return;
 	const position = positionBySection[section];
 	if (spec === undefined) return { type: 'positional', position, whichTokens: 'all', start: 1, end: 1 };
-	if (section !== 'hit' && /^[1-9]\d*$/.test(spec)) return { type: 'positional', position, whichTokens: 'specific', start: 1, end: Number(spec) };
+	if (/^[1-9]\d*$/.test(spec)) return { type: 'positional', position, whichTokens: 'specific', start: 1, end: Number(spec) };
 }
 
 // The frontend treats case- and diacritics sensitivity together (can't toggle one or the other independently), so preserve BlackLab's mixed modes (ci and di) as custom criteria.
@@ -192,7 +193,12 @@ function parseCriterium(criterium: string, results?: BLSearchResult): SortingOrG
 				context: { type: 'label', label, relation },
 			};
 		}
-		case 'hit':
+		case 'hit': {
+			const hit = parseHitGrouping(criterium);
+			if (!hit) return custom;
+			const annotation = parseAnnotation(hit.annotation);
+			return annotation ? groupByHit({ ...annotation, caseSensitive: hit.sensitive }) : custom;
+		}
 		case 'left':
 		case 'before':
 		case 'right':
@@ -269,8 +275,9 @@ export function serializeSortByOrGroupBy(groupBy: GroupBy | SortBy | GroupBy[] |
 				let spec: string = position;
 				if (whichTokens === 'first') spec += '1-1';
 				if (whichTokens === 'specific') spec += `${start}-${end}`;
-				if (spec === 'H' || spec === 'B' || spec === 'A') {
-					// BlackLab defaults to sensitive matching for hit, before and after properties.
+				if (spec === 'H' && annotation) return serializeHitGrouping(annotation, g.caseSensitive);
+				if (spec === 'B' || spec === 'A') {
+					// BlackLab defaults to sensitive matching for before and after properties.
 					return `${sectionByPosition[spec]}:${annotation}${g.caseSensitive ? '' : ':i'}`;
 				}
 				return `context:${annotation}:${sensitivity}:${spec}`;
