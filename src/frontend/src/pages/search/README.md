@@ -36,9 +36,11 @@ Eligibility belongs to the view. Every registered view stays selectable. A collo
 
 ## Collocation queries
 
-For regular searches the view owns grouping and snippet context. For collocations, `group` defines the collocate and `context` defines the search window. Both belong to the submitted query and its history identity. Keep them unchanged when opening a `viewgroup`. The form may preset `scorertype` and `sort`, which the user can then change in the results. The search session checks the effective query before replacing the current results.
+For regular searches the view owns grouping and snippet context. For collocations, `group` defines the collocate and `context` defines the search window. Both belong to the submitted query and its history identity, including when opening a `viewgroup`. The form may preset `scorertype` and `sort`. The hits view owns those controls even when a link opens the inactive documents tab.
 
-Restoration selects a form by `colltype` and opens `patt` and `collpatt` in its Expert editors unless the link includes editor state. It compiles the fields once and retains any query parameters the form could not reproduce. These override the corresponding outputs after compilation until cleared. The grouping field edits a single hit annotation. Other properties, including compound groups, remain raw overrides until cleared. New searches default to a five-token window. For imported proximity queries, an omitted window has BlackLab's zero-context semantics, so a `within` restriction can cover the entire element.
+Restoration selects a form by `colltype` and opens `patt` and `collpatt` in its Expert editors unless the link includes editor state. It compiles the fields once and compares the outputs with the submitted query. Differences such as compound groups disable the corresponding fields and override their outputs until cleared. Submission saves any editor state the final query cannot reproduce, so clearing an override after reloading reveals the same draft.
+
+The search session checks the effective query before replacing the current results. New searches default to a five-token window. For imported proximity queries, an omitted window has BlackLab's zero-context semantics, so a `within` restriction can cover the entire element.
 
 ## Pagination
 
