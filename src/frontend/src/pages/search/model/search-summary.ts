@@ -10,7 +10,7 @@ export function summarizeCompiledForm(result: CompiledFormResult) {
 		pattern:
 			result.params.colltype !== undefined
 				? result.summaries
-						.filter(entry => entry.summaryType.some(type => ['patt', 'collpatt', 'context', 'within', 'annotation'].includes(type)))
+						.filter(entry => entry.summaryType.some(type => ['patt', 'collpatt', 'context', 'within', 'group'].includes(type)))
 						.map(entry => `${entry.label}: ${entry.value}`)
 						.join(' · ') || undefined
 				: formatSummaryEntries(result.summaries, 'patt'),

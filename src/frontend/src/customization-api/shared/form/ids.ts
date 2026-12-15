@@ -50,7 +50,7 @@ export const searchFormIds = {
 	collocationsForm: () => id('collocations-form'),
 	collocationsControls: () => id('collocations-controls'),
 	collocationsGroup: (group: 'keyword' | 'collocate' | 'context') => id('collocations-group', group),
-	collocationsField: (field: 'keyword' | 'collocate' | 'context' | 'within' | 'annotation' | 'sensitive') => id('collocations-field', field),
+	collocationsField: (field: 'keyword' | 'collocate' | 'context' | 'within' | 'group') => id('collocations-field', field),
 
 	withinField: () => id('within-field'),
 	sharedFiltersRegion: () => id('shared-filters-region'),

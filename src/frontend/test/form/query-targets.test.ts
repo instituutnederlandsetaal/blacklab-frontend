@@ -39,8 +39,8 @@ describe('form output acceptance', () => {
 		expect(isValidEmission({ name: 'colltype', value: 'proximity' })).toBe(true);
 		expect(isValidEmission({ name: 'context', value: 0 })).toBe(true);
 		expect(isValidEmission({ name: 'context', value: [3, 4] })).toBe(true);
-		expect(isValidEmission({ name: 'sensitive', value: false })).toBe(true);
-		for (const name of ['within', 'reltype', 'annotation'] as const) {
+		expect(isValidEmission({ name: 'sensitive', value: false })).toBe(false);
+		for (const name of ['within', 'reltype'] as const) {
 			expect(isValidEmission({ name, value: 'value' })).toBe(true);
 			expect(isValidEmission({ name, value: 1 })).toBe(false);
 		}
@@ -50,7 +50,7 @@ describe('form output acceptance', () => {
 		expect(isValidEmission({ name: 'context', value: -1 })).toBe(false);
 		expect(isValidEmission({ name: 'context', value: [3] })).toBe(false);
 		expect(isValidEmission({ name: 'context', value: [3, Number.MAX_SAFE_INTEGER + 1] })).toBe(false);
-		expect(isValidEmission({ name: 'sensitive', value: 'false' })).toBe(false);
+		expect(isValidEmission({ name: 'annotation', value: 'word' })).toBe(false);
 	});
 
 	test('reports unknown, undeclared, malformed, and unsupported values while retaining unrelated valid outputs', () => {
@@ -264,13 +264,11 @@ describe('collocation target compilation', () => {
 			targetView: 'hits',
 			supportedEndpoints: ['collocations'],
 		});
-		expect(COLLOCATION_OUTPUTS).not.toContain('group');
 		expect(params).toEqual({
 			patt: '[word="ship"]',
 			colltype: 'proximity',
 			context: 5,
-			annotation: 'lemma',
-			sensitive: false,
+			group: 'hit:lemma:i',
 		});
 		expect(issues).toEqual([]);
 	});
@@ -286,8 +284,7 @@ describe('collocation target compilation', () => {
 				emission('searchfield', ' contents__en '),
 				emission('context', [3, 4]),
 				emission('within', ' s '),
-				emission('annotation', ' lemma '),
-				emission('sensitive', true),
+				emission('group', ['hit:lemma:i', 'hit:pos:s']),
 				emission('scorertype', 'coll-salience'),
 				emission('sort', [' -size ', 'identity']),
 			] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[],
@@ -302,29 +299,20 @@ describe('collocation target compilation', () => {
 			colltype: 'proximity',
 			context: '3:4',
 			within: 's',
-			annotation: 'lemma',
-			sensitive: true,
+			group: 'hit:lemma:i,hit:pos:s',
 			scorertype: 'coll-salience',
 			sort: '-size,identity',
 		});
 		expect(issues).toEqual([]);
 	});
 
-	test('retains zero and false scalar values before later conflicts', () => {
+	test('retains zero before later context conflicts', () => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
-		const params = target.compile(
-			[emission('patt', rawCql('[word="ship"]')), emission('context', 0), emission('context', 2), emission('sensitive', false), emission('sensitive', true)] as FormEmission<
-				(typeof COLLOCATION_OUTPUTS)[number]
-			>[],
-			issues,
-		);
+		const params = target.compile([emission('patt', rawCql('[word="ship"]')), emission('context', 0), emission('context', 2)] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues);
 
-		expect(params).toMatchObject({ context: 0, sensitive: false });
-		expect(issues).toEqual([
-			{ severity: 'warning', message: "Ignoring repeated non-empty output 'context'." },
-			{ severity: 'warning', message: "Ignoring repeated non-empty output 'sensitive'." },
-		]);
+		expect(params).toMatchObject({ context: 0 });
+		expect(issues).toEqual([{ severity: 'warning', message: "Ignoring repeated non-empty output 'context'." }]);
 	});
 
 	test('keeps endpoint within separate from a CQL within wrapper', () => {
@@ -344,7 +332,7 @@ describe('collocation target compilation', () => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
 
-		expect(target.compile([], issues)).toEqual({ colltype: 'proximity', context: 5, annotation: 'word', sensitive: false });
+		expect(target.compile([], issues)).toEqual({ colltype: 'proximity', context: 5, group: 'hit:word:i' });
 		expect(issues).toEqual([{ severity: 'error', message: "Required output 'patt' is missing." }]);
 	});
 
@@ -368,7 +356,7 @@ describe('collocation target compilation', () => {
 			issues,
 		);
 
-		expect(params).toEqual({ colltype, reltype: 'aligns', annotation: 'word', sensitive: false });
+		expect(params).toEqual({ colltype, reltype: 'aligns', group: 'hit:word:i' });
 		expect(issues).toEqual([
 			{ severity: 'error', message: `Collocation type '${colltype}' is not supported yet.` },
 			{ severity: 'error', message: "Output 'context' is not valid for relation collocations; ignoring it." },
@@ -381,7 +369,7 @@ describe('collocation target compilation', () => {
 		const issues: FormIssue[] = [];
 		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { colltype: 'reltargets' });
 
-		expect(params).toEqual({ colltype: 'reltargets', annotation: 'word', sensitive: false });
+		expect(params).toEqual({ colltype: 'reltargets', group: 'hit:word:i' });
 		expect(issues).toEqual([{ severity: 'error', message: "Collocation type 'reltargets' is not supported yet." }]);
 	});
 
@@ -390,7 +378,7 @@ describe('collocation target compilation', () => {
 		const issues: FormIssue[] = [];
 		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { context: null });
 
-		expect(params).toEqual({ colltype: 'proximity', annotation: 'word', sensitive: false });
+		expect(params).toEqual({ colltype: 'proximity', group: 'hit:word:i' });
 		expect(issues).toEqual([{ severity: 'error', message: "Restored override 'context' must be a safe non-negative integer or before:after pair." }]);
 	});
 });

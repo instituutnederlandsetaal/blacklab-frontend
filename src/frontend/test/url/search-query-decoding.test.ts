@@ -14,7 +14,6 @@ describe('search query decoding', () => {
 			filter: ['', 'author:Austen'],
 			searchField: 'contents__nl',
 			withspans: 'true',
-			sensitive: 'false',
 			scorertype: 'coll-salience',
 			group: 'field:author',
 			sort: 'field:title',
@@ -26,7 +25,6 @@ describe('search query decoding', () => {
 			filter: 'author:Austen',
 			searchfield: 'contents__nl',
 			withspans: true,
-			sensitive: false,
 		});
 	});
 
@@ -52,7 +50,7 @@ describe('search query decoding', () => {
 	});
 
 	test('ignores empty values for every accepted URL override', () => {
-		const keys = ['patt', 'query', 'collpatt', 'filter', 'searchfield', 'searchField', 'field', 'withspans', 'colltype', 'context', 'within', 'reltype', 'annotation', 'sensitive', 'scorertype'];
+		const keys = ['patt', 'query', 'collpatt', 'filter', 'searchfield', 'searchField', 'field', 'withspans', 'colltype', 'context', 'within', 'reltype', 'group', 'scorertype'];
 		expect(readSubmittedSearch(Object.fromEntries(keys.map(key => [key, '']))).params).toEqual({});
 		expect(readSubmittedSearch({ colltype: ['', 'proximity'], context: '' }).params).toEqual({ colltype: 'proximity' });
 	});
@@ -71,13 +69,11 @@ describe('search query decoding', () => {
 			{
 				colltype: 'proximity',
 				collpatt: '[lemma="ship"]',
-				annotation: 'lemma',
+				group: 'hit:lemma:i,hit:pos:s',
 				within: 's',
 				reltype: 'aligns',
 				context: '9',
-				sensitive: 'false',
 				scorertype: 'coll-salience',
-				group: 'field:author',
 				sort: 'field:title',
 			},
 			20,
@@ -86,11 +82,10 @@ describe('search query decoding', () => {
 		expect(submitted.params).toEqual({
 			colltype: 'proximity',
 			collpatt: '[lemma="ship"]',
-			annotation: 'lemma',
+			group: 'hit:lemma:i,hit:pos:s',
 			within: 's',
 			reltype: 'aligns',
 			context: 9,
-			sensitive: false,
 		});
 		expect(view).toMatchObject({ collocationScorer: 'coll-salience', groupBy: [], sort: 'field:title' });
 	});

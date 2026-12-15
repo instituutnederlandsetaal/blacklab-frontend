@@ -43,8 +43,7 @@ function collocationParams(params: Partial<CollocationParams> = {}): Collocation
 		patt: '[word="water"]',
 		colltype: 'proximity',
 		context: 5,
-		annotation: 'lemma',
-		sensitive: false,
+		group: 'hit:lemma:i',
 		...params,
 	};
 }
@@ -174,8 +173,7 @@ describe('compiled-form result handoff', () => {
 					searchfield: 'contents__nl',
 					context: '3:4',
 					within: 's',
-					annotation: 'word',
-					sensitive: true,
+					group: 'hit:word',
 					scorertype: 'coll-salience',
 					sort: '-size',
 				}),

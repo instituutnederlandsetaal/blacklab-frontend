@@ -33,6 +33,7 @@ describe('URL query history', () => {
 		['gap values', 'patt=[word="@@"]&pattgapdata=water', 'patt=[word="@@"]&pattgapdata=ship'],
 		['filter', 'filter=author:Austen', 'filter=author:Bronte'],
 		['search field', 'searchfield=contents__nl', 'searchfield=contents__en'],
+		['collocation grouping', 'patt=[]&colltype=proximity&group=hit:lemma:i', 'patt=[]&colltype=proximity&group=hit:word:i'],
 		['collocation window', 'patt=[]&colltype=proximity&context=3', 'patt=[]&colltype=proximity&context=5'],
 	])('keeps searches with different %s settings', (_label, first, second) => {
 		for (const query of [first, second]) history.addEntry({ url: '/test-corpus/search/hits?' + query });
@@ -42,14 +43,6 @@ describe('URL query history', () => {
 	test('retains different searches with the same legacy hash', () => {
 		for (const patt of ['Aa', 'BB']) history.addEntry({ url: '/test-corpus/search/hits?patt=' + patt });
 		expect(history.entries.map(entry => entry.displayValues.pattern)).toEqual(['BB', 'Aa']);
-	});
-
-	test('ignores grouping on collocations when recording history', () => {
-		const url = '/test-corpus/search/hits?patt=water&colltype=proximity';
-		history.addEntry({ url });
-		history.addEntry({ url: url + '&group=hit:word' });
-		expect(history.entries).toHaveLength(1);
-		expect(history.entries[0].groupBy).toEqual([]);
 	});
 
 	test('deduplicates queries when only result settings differ', () => {

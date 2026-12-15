@@ -1,9 +1,10 @@
 export type * from './collocation-pattern-field';
 export type * from './collocation-context-field';
+export type * from './collocation-grouping-field';
 export { default as CollocationPatternField } from './CollocationPatternField.vue';
 export { default as CollocateField } from './CollocateField.vue';
 export { default as CollocationContextField } from './CollocationContextField.vue';
-export { default as ToggleField } from './generic/ToggleField.vue';
+export { default as CollocationGroupingField } from './CollocationGroupingField.vue';
 
 export type * from './parallel-field';
 export { default as ParallelField } from './ParallelField.vue';

@@ -1,7 +1,5 @@
-import { isBLCollocationType, type BLCollocationScorer } from '@/types/blacklabtypes';
+import { isBLCollocationType, type BLCollocationScorer, type BLCollocationType } from '@/types/blacklabtypes';
 import type { GroupDisplayMode } from '@/types/group-display-mode';
-
-import type { FormOverrides } from './blacklab-params';
 
 import { isCqlPatternNode, isLuceneNode, type CqlPatternNode, type LuceneNode } from '@/shared/blacklab-query/nodes';
 
@@ -16,7 +14,12 @@ function isCollocationContext(value: unknown): value is CollocationContext {
 	return value === null || isSafeNonNegativeInteger(value) || (Array.isArray(value) && value.length === 2 && value.every(isSafeNonNegativeInteger));
 }
 
-type FormOutputValues = Required<Omit<FormOverrides, 'patt' | 'collpatt' | 'filter' | 'context'>> & {
+type FormOutputValues = {
+	searchfield: string;
+	withspans: true;
+	colltype: BLCollocationType;
+	within: string;
+	reltype: string;
 	patt: CqlPatternNode;
 	collpatt: CqlPatternNode;
 	filter: LuceneNode;
@@ -50,8 +53,6 @@ const OUTPUT_VALIDATORS: Record<FormOutputName, (value: unknown) => boolean> = {
 	context: isCollocationContext,
 	within: value => typeof value === 'string',
 	reltype: value => typeof value === 'string',
-	annotation: value => typeof value === 'string',
-	sensitive: value => typeof value === 'boolean',
 };
 
 /** Validate an emission against the shared output vocabulary. */

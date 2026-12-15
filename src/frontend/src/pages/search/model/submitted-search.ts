@@ -15,8 +15,7 @@ export type SubmittedQuery = {
 	context?: number | string | null;
 	within?: string;
 	reltype?: string;
-	annotation?: string;
-	sensitive?: boolean;
+	group?: string;
 };
 
 export type SubmittedSearch = {
@@ -56,8 +55,10 @@ export function restoreSubmittedForm(runtime: FormRuntime, submitted: SubmittedS
 	return restoreForm(runtime.definition, submitted.form, overrides);
 }
 
-/** Grouping, sorting, and scoring belong to result views. */
+/** Collocation grouping defines the query. Ordinary grouping only presets the selected view. */
 export function submittedSearchFromResult(result: CompiledFormResult): SubmittedSearch {
-	const { group: _group, sort: _sort, scorertype: _scorer, ...params } = result.params;
-	return { params, form: result.encoded };
+	const { sort: _sort, scorertype: _scorer, ...params } = result.params;
+	if (params.colltype) return { params, form: result.encoded };
+	const { group: _group, ...query } = params;
+	return { params: query, form: result.encoded };
 }

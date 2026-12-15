@@ -86,8 +86,7 @@ describe('Collocation form', () => {
 			patt: '[word="ship"]',
 			collpatt: '[word="boat"]',
 			context: '3:4',
-			annotation: 'lemma',
-			sensitive: true,
+			group: 'hit:lemma',
 		});
 		const query = parseQuery(stringifyQuery(writeSearchQuery({ submitted: submittedSearchFromResult(compiled), global: readSearchQuery({}, 20).global })));
 		expect(Object.keys(query).filter(key => key.startsWith('f.coll:'))).toEqual(['f.coll:keyword', 'f.coll:collocate']);
@@ -126,19 +125,18 @@ describe('Collocation form', () => {
 		collocate.pattern.mode = 'expert';
 		collocate.pattern.expert = ' [pos="N.*"] ';
 		state[ids.collocationsField('context')] = { before: 3, after: 4 };
-		state[ids.collocationsField('annotation')] = 'lemma';
+		state[ids.collocationsField('group')] = { annotation: 'lemma', sensitive: false };
 		state[ids.metadataFilter('author')] = { value: 'Austen', caseSensitive: false };
 
 		expect(runtime.compile(ids.collocationsForm())).toMatchObject({
 			formId: ids.collocationsForm(),
 			params: {
-				annotation: 'lemma',
+				group: 'hit:lemma:i',
 				collpatt: '[pos="N.*"]',
 				colltype: 'proximity',
 				context: '3:4',
 				filter: 'author:(Austen)',
 				patt: '[word="ship"]',
-				sensitive: false,
 			},
 			resultPreset: 'table',
 			targetView: 'hits',
@@ -267,17 +265,16 @@ describe('Collocation form', () => {
 	test('allows a customization to remove grouping without changing other controls or the table preset', () => {
 		const unregister = fixture.registry.registerForm({
 			customize(form) {
-				form.graph.getContainer(form.ids.collocationsGroup('context'))!.removeChild(form.ids.collocationsField('annotation'));
+				form.graph.getContainer(form.ids.collocationsGroup('context'))!.removeChild(form.ids.collocationsField('group'));
 			},
 		});
 		try {
 			const runtime = fixture.createRuntime();
 			const state = runtime.state.state.value;
 			(state[ids.collocationsField('keyword')] as CollocationPatternState).simple.fieldState = { value: 'ship', caseSensitive: false };
-			state[ids.collocationsField('sensitive')] = true;
 			const result = runtime.compile(ids.collocationsForm());
-			expect(result).toMatchObject({ resultPreset: 'table', params: { patt: '[word="ship"]', annotation: 'word', sensitive: true }, issues: [] });
-			expect(result.encoded).not.toHaveProperty(['f.coll:annotation']);
+			expect(result).toMatchObject({ resultPreset: 'table', params: { patt: '[word="ship"]', group: 'hit:word:i' }, issues: [] });
+			expect(result.encoded).not.toHaveProperty(['f.coll:group']);
 		} finally {
 			unregister();
 		}

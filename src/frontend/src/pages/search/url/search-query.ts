@@ -76,19 +76,18 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 		const value = take(key, ...(aliases[key] ?? []));
 		if (value !== null) params[key] = value;
 	}
-	for (const key of ['withspans', 'sensitive'] as const) {
-		const value = take(key);
-		if (value === 'true' || value === 'false') params[key] = value === 'true';
-	}
+	const withspans = take('withspans');
+	if (withspans === 'true' || withspans === 'false') params.withspans = withspans === 'true';
 	const colltype = take('colltype');
 	const context = take('context');
+	const group = take('group');
 	const collocations = isBLCollocationType(colltype);
 	if (collocations) {
 		params.colltype = colltype;
+		if (group) params.group = group;
 		if (context !== null) params.context = collocationContext(context);
 	}
 
-	const group = take('group');
 	const groupBy =
 		!collocations && group
 			? group
@@ -154,7 +153,7 @@ export function writeSearchQuery({
 	const controls = view && {
 		first: view.first,
 		number: view.number,
-		group: params?.colltype ? undefined : view.groupBy.join(','),
+		group: params?.colltype ? params.group : view.groupBy.join(','),
 		sort: view.sort,
 		viewgroup: view.viewGroup,
 		context: params?.colltype ? params.context : global.context,

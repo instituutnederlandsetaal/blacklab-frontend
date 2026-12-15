@@ -2,8 +2,9 @@ import { expandResultRange } from '@/pages/search/model/results/pagination';
 import type { EffectiveSearchParameters } from '@/pages/search/model/results/result-types';
 import type { ResultSettings, ResultViewState, SharedResultSettings } from '@/pages/search/model/results/results-state';
 import type { SubmittedSearch } from '@/pages/search/model/submitted-search';
-import { groupByHit, serializeSortByOrGroupBy } from '@/pages/search/results/groupby/grouping';
 import type { Corpus } from '@/types/apptypes';
+
+import { serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
 export function samplingParameters({ sampleMode, sampleSize, sampleSeed }: SharedResultSettings) {
 	return {
@@ -46,7 +47,6 @@ export function searchParametersFromState({
 	};
 	if (params.colltype) {
 		if (params.colltype !== 'proximity' || !params.patt || params.context == null) return undefined;
-		const group = groupByHit({ annotation: params.annotation ?? corpus.firstMainAnnotation.id, caseSensitive: params.sensitive });
 		return {
 			...shared,
 			patt: params.patt,
@@ -55,7 +55,7 @@ export function searchParametersFromState({
 			context: params.context,
 			within: params.within,
 			reltype: params.reltype,
-			group: serializeSortByOrGroupBy(group),
+			group: params.group ?? serializeHitGrouping(corpus.firstMainAnnotation.id),
 			scorertype: view.collocationScorer,
 			sort: view.sort ?? (viewgroup ? undefined : 'score'),
 		};

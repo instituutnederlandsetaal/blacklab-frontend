@@ -1,13 +1,12 @@
-import { toValue } from 'vue';
-
 import type { CollocationContextState } from '@/features/form/fields/collocation-context-field';
-import type { SingleSelectFieldDefinition } from '@/features/form/fields/generic/select-field';
+import type { CollocationGroupingDefinition, CollocationGroupingOptions, CollocationGroupingState } from '@/features/form/fields/collocation-grouping-field';
 import type { WithinFieldDefinition, WithinFieldState } from '@/features/form/fields/within-field';
-import type { FieldDefinition, NamedFieldDefinition } from '@/features/form/model/field-component-props';
+import type { FieldDefinition } from '@/features/form/model/field-component-props';
 import { defineFieldController, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
+import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 import { findOption, optionLabel } from '@/shared/options';
-import { array, bool, number, scalar } from '@/shared/persistence-codec';
+import { array, number, scalar } from '@/shared/persistence-codec';
 
 function validContext({ before, after }: CollocationContextState) {
 	return Number.isSafeInteger(before) && before >= 0 && Number.isSafeInteger(after) && after >= 0 && before + after > 0;
@@ -59,30 +58,32 @@ export const collocationWithinController = defineFieldController<'collocation-wi
 	},
 });
 
-export const collocationAnnotationController = defineFieldController<'collocation-annotation', SingleSelectFieldDefinition, { defaultAnnotation: string }>({
-	kind: 'collocation-annotation',
-	createDefaultState: config => config.defaultAnnotation,
-	persistence: {
-		key: () => 'coll:annotation',
-		codec: scalar<FieldPersistenceContext<SingleSelectFieldDefinition['nodeProps'] & { defaultAnnotation: string }>>()
-			.default(({ config }) => config.defaultAnnotation)
-			.refine((value, { config }) => (findOption(config.options, value) ? undefined : `Cannot restore collocation grouping annotation '${value}' because it is not available.`)),
-	},
-	outputs: ['annotation'],
-	collect(_config, _runtime, state, emit) {
-		emit('annotation', state);
-	},
-	summarize(config, _runtime, state, emit) {
-		emit({ label: toValue(config.displayName), value: optionLabel(findOption(config.options, state) ?? state) });
-	},
-});
+function defaultGrouping({ defaultAnnotation }: CollocationGroupingOptions) {
+	return { annotation: defaultAnnotation, sensitive: false };
+}
 
-export const collocationSensitivityController = defineFieldController<'collocation-sensitivity', NamedFieldDefinition<boolean>>({
-	kind: 'collocation-sensitivity',
-	createDefaultState: () => false,
-	persistence: { key: () => 'coll:sensitive', codec: bool().default(false) },
-	outputs: ['sensitive'],
-	collect(_config, _runtime, state, emit) {
-		emit('sensitive', state);
+export const collocationGroupingController = defineFieldController<'collocation-grouping', CollocationGroupingDefinition>({
+	kind: 'collocation-grouping',
+	createDefaultState: defaultGrouping,
+	persistence: {
+		key: () => 'coll:group',
+		codec: scalar<FieldPersistenceContext<CollocationGroupingOptions>>()
+			.transform<CollocationGroupingState>({
+				encode: ({ annotation, sensitive }) => serializeHitGrouping(annotation, sensitive),
+				decode(value, { config }) {
+					const group = parseHitGrouping(value);
+					// The original property remains a raw override if this editor cannot reproduce it.
+					return group && !group.annotation.includes('%') && findOption(config.options, group.annotation) ? group : defaultGrouping(config);
+				},
+			})
+			.default(({ config }) => defaultGrouping(config)),
+	},
+	outputs: ['group'],
+	collect(_config, _runtime, { annotation, sensitive }, emit) {
+		emit('group', [serializeHitGrouping(annotation, sensitive)]);
+	},
+	summarize(config, runtime, { annotation, sensitive }, emit) {
+		const label = optionLabel(findOption(config.options, annotation) ?? annotation);
+		emit({ label: runtime.translate.$t('collocations.annotation'), value: sensitive ? `${label} (${runtime.translate.$t('collocations.sensitive')})` : label });
 	},
 });

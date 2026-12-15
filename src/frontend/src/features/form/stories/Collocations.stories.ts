@@ -149,7 +149,7 @@ function createCollocationForm(translate: Translate): FormRuntime {
 	const state = runtime.state.state.value;
 	(state[ids.collocationsField('keyword')] as CollocationPatternState).simple.fieldState = { value: 'water', caseSensitive: false };
 	state[ids.collocationsField('context')] = { before: 3, after: 5 };
-	state[ids.collocationsField('annotation')] = 'lemma';
+	state[ids.collocationsField('group')] = { annotation: 'lemma', sensitive: false };
 	return runtime;
 }
 

@@ -28,12 +28,12 @@ describe('collocation controllers', () => {
 		keyword.mode = 'expert';
 		keyword.expert = ' [word="ship"] ';
 		const result = runtime.compile(form);
-		expect(result.params).toMatchObject({ patt: '[word="ship"]', annotation: 'word', sensitive: false, context: 5, colltype: 'proximity' });
+		expect(result.params).toMatchObject({ patt: '[word="ship"]', group: 'hit:word:i', context: 5, colltype: 'proximity' });
 		expect(result.summaries).toEqual([
 			{ label: 'collocations.keywordPattern', value: '[word="ship"]', summaryType: ['patt'] },
 			{ label: 'collocations.collocates', value: 'collocations.anyCollocate', summaryType: ['collpatt'] },
 			{ label: 'collocations.context', value: 'L5/R5', summaryType: ['context'] },
-			{ label: 'collocations.annotation', value: 'word', summaryType: ['annotation'] },
+			{ label: 'collocations.annotation', value: 'word', summaryType: ['group'] },
 		]);
 		collocate.enabled = true;
 		collocate.pattern.mode = 'expert';
@@ -78,16 +78,35 @@ describe('collocation controllers', () => {
 		expect(restored.issues.map(issue => issue.message)).toEqual([expect.stringContaining("Cannot restore collocation annotation 'missing'")]);
 	});
 
-	test('isolates malformed drafts and unavailable annotations from valid fields', () => {
-		const restored = readSearchFormState(runtime, { 'f.form': form, 'f.coll:keyword': 'invalid', 'f.coll:annotation': 'removed', 'f.coll:context': '0:4', 'f.coll:sensitive': '1' });
+	test('isolates a malformed keyword draft from other fields', () => {
+		const restored = readSearchFormState(runtime, { 'f.form': form, 'f.coll:keyword': 'invalid', 'f.coll:context': '0:4', 'f.coll:group': 'hit:lemma' });
 		expect(restored.state[field('keyword')]).toMatchObject({ mode: 'simple', expert: '' });
-		expect(restored.state[field('annotation')]).toBe('word');
-		expect(restored.issues.map(issue => issue.message)).toEqual([
-			expect.stringContaining('Expected a key and value.'),
-			expect.stringContaining("Cannot restore collocation grouping annotation 'removed'"),
-		]);
+		expect(restored.issues.map(issue => issue.message)).toEqual([expect.stringContaining('Expected a key and value.')]);
 		runtime.state.replaceState(restored);
-		expect(runtime.compile(form).params).toMatchObject({ context: '0:4', sensitive: true });
+		expect(runtime.compile(form).params).toMatchObject({ context: '0:4', group: 'hit:lemma' });
+	});
+
+	test.each([
+		['hit:lemma', true],
+		['hit:lemma:s', true],
+		['hit:lemma:i', false],
+	] as const)('restores %s as editable grouping', (group, sensitive) => {
+		const restored = readSearchFormState(runtime, { 'f.form': form, 'f.coll:keyword': 'word=ship', colltype: 'proximity', context: '5', group });
+		expect(restored.rawOverrides).toEqual({});
+		expect(restored.state[field('group')]).toEqual({ annotation: 'lemma', sensitive });
+		runtime.state.replaceState(restored);
+		const result = runtime.compile(form);
+		expect(result.params.group).toBe(sensitive ? 'hit:lemma' : 'hit:lemma:i');
+		expect(result.summaries).toContainEqual({ label: 'collocations.annotation', value: sensitive ? 'lemma (collocations.sensitive)' : 'lemma', summaryType: ['group'] });
+	});
+
+	test.each(['hit:lemma:i,hit:pos:s', 'hit:lemma:ci', 'hit:missing', 'hit:other%lemma:i'])('preserves %s until the raw grouping is cleared', group => {
+		const restored = readSearchFormState(runtime, { 'f.form': form, 'f.coll:keyword': 'word=ship', colltype: 'proximity', context: '5', group });
+		expect(restored.rawOverrides).toEqual({ group });
+		runtime.state.replaceState(restored);
+		expect(runtime.compile(form).params.group).toBe(group);
+		runtime.clearRawOverride('group');
+		expect(runtime.compile(form).params.group).toBe('hit:word:i');
 	});
 
 	test.each([

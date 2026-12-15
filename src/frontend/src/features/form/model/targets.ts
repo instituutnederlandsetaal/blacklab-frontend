@@ -1,7 +1,16 @@
-import { COLLOCATION_STRING_PARAMS, SEARCH_STRING_PARAMS, type CollocationParams, type FormOverrides, type FormParams, type SearchParams } from '@/features/form/model/types/blacklab-params';
+import {
+	COLLOCATION_STRING_PARAMS,
+	SEARCH_STRING_PARAMS,
+	type CollocationParams,
+	type CompiledOutputs,
+	type FormOverrides,
+	type FormParams,
+	type SearchParams,
+} from '@/features/form/model/types/blacklab-params';
 import type { FormEmission, FormIssue, FormOutputName, ResultPreset } from '@/features/form/model/types/form-output';
 
 import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
+import { serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
 export type ViewName = 'hits' | 'docs';
 type BlackLabEndpointName = 'hits' | 'docs' | 'hits-grouped' | 'docs-grouped' | 'collocations';
@@ -33,7 +42,7 @@ function retainFirst<T>(current: T | undefined, candidate: T | null | undefined,
 	return current;
 }
 
-function applyStringOverrides(draft: FormOverrides, overrides: Readonly<FormOverrides>, keys: readonly (typeof COLLOCATION_STRING_PARAMS)[number][], issues: FormIssue[]): void {
+function applyStringOverrides(draft: CompiledOutputs, overrides: Readonly<FormOverrides>, keys: readonly (typeof COLLOCATION_STRING_PARAMS)[number][], issues: FormIssue[]): void {
 	for (const key of keys) {
 		const value = overrides[key];
 		if (value === undefined) continue;
@@ -41,8 +50,6 @@ function applyStringOverrides(draft: FormOverrides, overrides: Readonly<FormOver
 		if (!draft[key]) issues.push({ severity: 'warning', message: `Restored override '${key}' is empty after normalization; ignoring it.` });
 	}
 }
-
-type CompiledOutputs = FormOverrides & { group?: string | null; sort?: string | null; scorertype?: string };
 
 function compileEmissions(emissions: readonly FormEmission[], issues: FormIssue[]): CompiledOutputs {
 	const draft: CompiledOutputs = {};
@@ -58,7 +65,6 @@ function compileEmissions(emissions: readonly FormEmission[], issues: FormIssue[
 			case 'searchfield':
 			case 'within':
 			case 'reltype':
-			case 'annotation':
 			case 'scorertype':
 				draft[emission.name] = retainFirst(draft[emission.name], emission.value.trim() || undefined, emission.name, issues);
 				break;
@@ -71,9 +77,6 @@ function compileEmissions(emissions: readonly FormEmission[], issues: FormIssue[
 				else if (draft.context !== null) draft.context = retainFirst(draft.context, typeof context === 'number' ? context : context.join(':'), 'context', issues);
 				break;
 			}
-			case 'sensitive':
-				draft.sensitive = retainFirst(draft.sensitive, emission.value, 'sensitive', issues);
-				break;
 			case 'group':
 			case 'sort':
 				draft[emission.name] = [draft[emission.name], ...(emission.value?.map(item => item.trim()) ?? [])].filter(Boolean).join(',') || null;
@@ -123,10 +126,10 @@ export const searchTarget = createSearchTarget();
 export const hitsSearchTarget = createSearchTarget({ targetView: 'hits', supportedEndpoints: ['hits', 'hits-grouped'], requiredOutputs: ['patt'] });
 export const docsSearchTarget = createSearchTarget({ targetView: 'docs', supportedEndpoints: ['docs', 'docs-grouped'] });
 
-export const COLLOCATION_OUTPUTS = ['patt', 'collpatt', 'filter', 'searchfield', 'colltype', 'context', 'within', 'reltype', 'annotation', 'sensitive', 'scorertype', 'sort'] as const;
+export const COLLOCATION_OUTPUTS = ['patt', 'collpatt', 'filter', 'searchfield', 'colltype', 'context', 'within', 'reltype', 'group', 'scorertype', 'sort'] as const;
 
 export function createCollocationTarget(defaultAnnotation: string): FormTarget<typeof COLLOCATION_OUTPUTS, CollocationParams> {
-	const fallbackAnnotation = defaultAnnotation.trim();
+	const defaultGroup = serializeHitGrouping(defaultAnnotation.trim());
 	return {
 		acceptedOutputs: COLLOCATION_OUTPUTS,
 		targetView: 'hits',
@@ -141,8 +144,6 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 			if (overrides.context === null) issues.push({ severity: 'error', message: `Restored override 'context' must be a safe non-negative integer or before:after pair.` });
 
 			draft.colltype = overrides.colltype ?? draft.colltype ?? 'proximity';
-			draft.annotation ??= fallbackAnnotation;
-			draft.sensitive = overrides.sensitive ?? draft.sensitive ?? false;
 			if (draft.colltype === 'proximity' && draft.context === undefined) draft.context = 5;
 
 			if (!draft.patt) issues.push({ severity: 'error', message: "Required output 'patt' is missing." });
@@ -161,7 +162,7 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 				draft.patt = undefined;
 			}
 
-			const params: CollocationParams = { colltype: draft.colltype, annotation: draft.annotation, sensitive: draft.sensitive };
+			const params: CollocationParams = { colltype: draft.colltype, group: overrides.group ?? draft.group ?? defaultGroup };
 			for (const key of COLLOCATION_STRING_PARAMS) {
 				if (draft[key] !== undefined) params[key] = draft[key];
 			}

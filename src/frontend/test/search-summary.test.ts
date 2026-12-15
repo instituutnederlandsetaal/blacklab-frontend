@@ -82,20 +82,20 @@ describe('new-form query summary selectors', () => {
 	test('combines the researcher-facing collocation settings', () => {
 		const form = mixedSummaryForm();
 		form.params = {
-			annotation: 'word',
+			group: 'hit:word:i',
 			colltype: 'proximity',
 			context: 5,
 			patt: '[word="ship"]',
-			sensitive: false,
 		};
 		form.summaries = [
 			{ label: 'Word', summaryType: ['patt'], value: 'ship' },
 			{ label: 'Collocate', summaryType: ['collpatt'], value: 'Any collocate' },
 			{ label: 'Window', summaryType: ['context'], value: 'L5/R5' },
+			{ label: 'Annotation', summaryType: ['group'], value: 'word' },
 			{ label: 'Documents', summaryType: ['filter'], value: 'year:1800-1900' },
 		];
 		const summary = summarizeCompiledForm(form);
 
-		expect(summary.pattern).toBe('Word: ship · Collocate: Any collocate · Window: L5/R5');
+		expect(summary.pattern).toBe('Word: ship · Collocate: Any collocate · Window: L5/R5 · Annotation: word');
 	});
 });

@@ -280,8 +280,7 @@ describe('search URLs and browser history', () => {
 			colltype: 'proximity' as const,
 			context: '3:4',
 			within: 's',
-			annotation: 'word',
-			sensitive: true,
+			group: 'hit:word',
 		};
 		await sync.run(() => {
 			searchForm.submit({ ...submittedQuery(), params });
@@ -312,10 +311,8 @@ describe('search URLs and browser history', () => {
 		expect(runtime.value.state.state.value.late).not.toEqual({ value: 'unsent draft', caseSensitive: false });
 		expect(saved).toEqual(history);
 		expect(window.history.length).toBe(browserEntries);
-		const { annotation: _annotation, sensitive: _sensitive, ...shared } = params;
 		expect(activeSearchParameters.value).toMatchObject({
-			...shared,
-			group: 'hit:word',
+			...params,
 			scorertype: 'coll-salience',
 			viewgroup: 'cws:contents%word:s:ship',
 			sort: '-hitposition',

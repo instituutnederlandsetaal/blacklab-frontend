@@ -34,8 +34,8 @@ describe('search URL serialization', () => {
 			global: { ...defaults, context: 9 },
 			view: initialViewState,
 		});
-		expect(result).toMatchObject({ colltype: 'proximity', context: '3:4', scorertype: 'coll-dice' });
-		for (const key of ['group', 'viewgroup', 'sort', 'sample', 'sampleseed']) expect(result).not.toHaveProperty(key);
+		expect(result).toMatchObject({ colltype: 'proximity', context: '3:4', group: 'hit:word', scorertype: 'coll-dice' });
+		for (const key of ['viewgroup', 'sort', 'sample', 'sampleseed']) expect(result).not.toHaveProperty(key);
 	});
 });
 
