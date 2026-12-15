@@ -156,6 +156,33 @@ describe('form persistence and restoration', () => {
 		expect(restored.submittedResult).toMatchObject({ params: { patt: '[word="water"]' }, issues: [] });
 	});
 
+	test('opens the replacement collocation form when a customization detaches the original', () => {
+		const { definition } = createCanonicalFallbackFixture();
+		const root = definition.getContainer('search')!;
+		const target = createCollocationTarget('word');
+		const original = definition.newForm('old', ContainerRenderer, { target });
+		const replacement = definition.newForm('new', ContainerRenderer, { target });
+		root.addChildren(original);
+		root.replaceChild(replacement, original);
+
+		for (const query of [{}, { 'f.form': original.id }]) {
+			const restored = restoreForm(definition, query, { colltype: 'proximity', patt: '[]' });
+			expect(restored.state.uiState.search).toBe(replacement.id);
+			expect(restored.submittedResult?.formId).toBe(replacement.id);
+		}
+	});
+
+	test('honors a standalone collocation selector without turning an ordinary pattern into a collocation search', () => {
+		const { definition, expert } = createCanonicalFallbackFixture();
+		const form = definition.newForm('collocations', ContainerRenderer, { target: createCollocationTarget('word') });
+		form.addChildren(definition.newField('keyword', testTextController, TestTextField, { annotationId: 'keyword', displayName: 'Keyword' }));
+		definition.getContainer('search')!.addChildren(form);
+
+		const query = { 'f.form': form.id };
+		expect(restoreFormState(definition, query).uiState.search).toBe(form.id);
+		expect(restoreFormState(definition, { ...query, 'f.keyword': 'ship' }, { patt: '[]' }).uiState.search).toBe(expert.id);
+	});
+
 	test('compares the compiled form to the submitted query and leaves differing values intact', () => {
 		const builder = createTestBuilder();
 		const form = builder.newForm('collocations.form', ContainerRenderer, { target: createCollocationTarget('word') });

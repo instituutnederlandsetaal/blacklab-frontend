@@ -3,7 +3,7 @@ import type { FormBuilder } from '@/features/form/model/builder/form-shape-build
 import { compileFormNode } from '@/features/form/model/compile/form';
 import { expertQueryController, parallelController, restoreCanonicalPatternInParallelField } from '@/features/form/model/controllers';
 import { createDefaultFormState, type NewFormState } from '@/features/form/model/form-state';
-import { findPathToNode, isContainerNode, walkFormNodes } from '@/features/form/model/form-utils';
+import { findPathToNode, getAllNodes, isContainerNode, walkFormNodes } from '@/features/form/model/form-utils';
 import { FORM_QUERY_KEYS, formQueryCodec, resolveFormResult } from '@/features/form/model/persistence/query';
 import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
 import type { FormOverrides, CompiledOutputs } from '@/features/form/model/types/blacklab-params';
@@ -82,8 +82,13 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 
 	const requestedId = selector?.[0];
 	const requested = definition.getForm(requestedId ?? '');
-	const selected =
-		canonical.colltype && !requested?.target.supportedEndpoints.includes('collocations') ? definition.formsList.find(node => node.target.supportedEndpoints.includes('collocations')) : requested;
+	let selected: FormBoundaryNode | undefined = requested ?? undefined;
+	if (canonical.colltype) {
+		const available = getAllNodes(definition.getRoot(), 'form').filter(node => node.target.supportedEndpoints.includes('collocations'));
+		selected = available.find(node => node.id === requestedId) ?? available[0];
+	} else if (canonical.patt && selected?.target.supportedEndpoints.includes('collocations')) {
+		selected = undefined;
+	}
 	const form = selected ?? definition.formsList[0];
 	if (!form) throw new Error('Cannot restore form state because the form builder has no form nodes.');
 	const issues: FormIssue[] = [];
