@@ -1,6 +1,7 @@
 import { shallowReadonly, shallowRef, type Ref } from 'vue';
 
 import type { CompiledFormResult, FormOverrides, FormRuntime } from '@/features/form';
+import { collocationDraft } from '@/features/form/model/persistence/query';
 import { restoreForm } from '@/features/form/model/persistence/restore';
 import type { BLCollocationType } from '@/types/blacklabtypes';
 
@@ -63,7 +64,7 @@ export function restoreSubmittedForm(runtime: FormRuntime, submitted: SubmittedS
 /** Collocation grouping defines the query. Ordinary grouping only presets the selected view. */
 export function submittedSearchFromResult(result: CompiledFormResult): SubmittedSearch {
 	const { sort: _sort, scorertype: _scorer, ...params } = result.params;
-	if (params.colltype) return { params, form: result.encoded };
+	if (params.colltype) return { params, form: collocationDraft(result.encoded, params) };
 	const { group: _group, ...query } = params;
 	return { params: query, form: result.encoded };
 }

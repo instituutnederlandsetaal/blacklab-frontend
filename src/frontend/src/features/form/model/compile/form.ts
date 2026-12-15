@@ -1,14 +1,13 @@
 import type { NewFormState } from '@/features/form/model/form-state';
+import { unmatchedOverrides } from '@/features/form/model/persistence/query';
 import type { PersistenceSchema } from '@/features/form/model/persistence/schema';
-import type { CompiledOutputs, FormOverrides } from '@/features/form/model/types/blacklab-params';
+import type { FormOverrides } from '@/features/form/model/types/blacklab-params';
 import type { FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import type { FormEmission, FormIssue, FormOutputName } from '@/features/form/model/types/form-output';
 import type { CompiledFormResult, CompiledFormSummary } from '@/features/form/model/types/form-result';
 import type { FormBoundaryNode } from '@/features/form/model/types/form-shape';
 
 import { collectFormSummaryValues, collectFormValues, type FormFieldVisitor } from './gather';
-
-import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
 function filterTargetEmissions(emissions: readonly FormEmission[], acceptedOutputs: readonly FormOutputName[], issues: FormIssue[]): FormEmission[] {
 	return emissions.filter(emission => {
@@ -28,20 +27,7 @@ export function compileFormWithOverrides(
 ) {
 	const { emissions, ...collected } = collectFormValues(node, state, context, schema);
 	const accepted = filterTargetEmissions(emissions, node.target.acceptedOutputs, collected.issues);
-	if (mode === 'restore') {
-		const baseline: CompiledOutputs = node.target.compile(accepted, []);
-		const unmatched: FormOverrides = {};
-		for (const key of node.target.queryOutputs) {
-			const value = overrides[key];
-			if (value === undefined || value === baseline[key]) continue;
-			if (key === 'group' && typeof value === 'string') {
-				const hit = parseHitGrouping(value);
-				if (hit && serializeHitGrouping(hit.annotation, hit.sensitive) === baseline.group) continue;
-			}
-			Object.assign(unmatched, { [key]: value });
-		}
-		overrides = unmatched;
-	}
+	if (mode === 'restore') overrides = unmatchedOverrides(node.target.queryOutputs, node.target.compile(accepted, []), overrides);
 	const result: CompiledFormResult = {
 		...(node.target.defaultResultPreset !== undefined ? { resultPreset: node.target.defaultResultPreset } : {}),
 		...collected,
