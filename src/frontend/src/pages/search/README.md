@@ -34,6 +34,12 @@ initial load / Back / Forward / saved search ──> restore application state
 
 Eligibility belongs to the view. Every registered view stays selectable. A collocation query with `docs` selected displays the inactive-view message and makes no documents request.
 
+## Collocation queries
+
+For regular searches the view owns grouping and snippet context. For collocations, `group` defines the collocate and `context` defines the search window. Both belong to the submitted query and its history identity. Keep them unchanged when opening a `viewgroup`. The form may preset `scorertype` and `sort`, which the user can then change in the results. A blocking form issue leaves the current query and page intact.
+
+When a link specifies `colltype`, restoration selects a compatible form and opens raw `patt` and `collpatt` in its Expert editors unless the link includes editor state. The grouping field edits a single hit annotation. Other properties, including compound groups, remain raw overrides until cleared. New searches default to a five-token window. For imported proximity queries, an omitted window has BlackLab's zero-context semantics, so a `within` restriction can cover the entire element.
+
 ## Pagination
 
 A selection is `(first, number)`, with a nonnegative offset and positive count. For preferred page size `p`, the request starts at `floor(first / p) * p` and ends at `ceil((first + number) / p) * p`. The URL serializes the selection, never this expanded range.
