@@ -69,7 +69,8 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 	const stop = watch(
 		[draftSource, () => toValue(customizationsReady)],
 		async ([target, ready], _, onCleanup) => {
-			submissionError.value = undefined;
+			const params = target?.search.params;
+			submissionError.value = params?.colltype && results.selectedViewName ? collocationRequest(params).error : undefined;
 			if (!target) {
 				appliedSource.value = null;
 				return;

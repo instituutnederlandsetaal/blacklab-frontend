@@ -4,13 +4,13 @@ import type { BLCollocationQuery, BLSearchParameters } from '@/types/blacklabtyp
 import { isTagContext, parseCollocationContext } from '@/shared/blacklab-query/collocation-context';
 
 // Direct links and form submissions must be executable under the same conditions.
-export function collocationRequest({ colltype, patt, context, within }: BLCollocationQuery & { patt?: string }) {
+export function collocationRequest({ colltype, patt, collpatt, context, within }: BLCollocationQuery & { patt?: string }) {
 	if (colltype !== 'proximity') return { error: 'collocations.unsupportedType' };
 	if (!patt?.trim()) return { error: 'collocations.keywordRequired' };
 	const window = parseCollocationContext(context);
 	if (window == null) return { error: 'collocations.invalidContext' };
 	if (within && isTagContext(window)) return { error: 'collocations.conflictingContext' };
-	return { params: { colltype, patt, context: window } } as const;
+	return { params: { colltype, patt, collpatt, context: window, within } } as const;
 }
 
 /**

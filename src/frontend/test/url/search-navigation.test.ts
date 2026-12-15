@@ -269,9 +269,10 @@ describe('search URLs and browser history', () => {
 	});
 
 	test('keeps an invalid context blocked across URL edits', async () => {
-		const { sync, activeSearchParameters } = await setup(`${path}/hits?patt=[]&colltype=proximity&context=-1`);
+		const { sync, searchForm, activeSearchParameters } = await setup(`${path}/hits?patt=[]&colltype=proximity&context=-1`);
 		expect(activeSearchParameters.value).toBeUndefined();
 		await sync.run(() => results.selectView('docs'));
+		expect(searchForm.submissionError.value).toBe('collocations.invalidContext');
 		expect(new URL(window.location.href).searchParams.get('context')).toBe('-1');
 	});
 

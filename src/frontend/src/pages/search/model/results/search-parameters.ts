@@ -53,9 +53,6 @@ export function searchParametersFromState({
 		return {
 			...shared,
 			...request,
-			collpatt: params.collpatt,
-			within: params.within,
-			reltype: params.reltype,
 			group: params.group ?? serializeHitGrouping(corpus.firstMainAnnotation.id),
 			scorertype: view.collocationScorer,
 			sort: view.sort ?? (viewgroup ? undefined : 'score'),
