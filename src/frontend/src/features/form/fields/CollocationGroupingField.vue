@@ -26,6 +26,7 @@ import type { CollocationGroupingComponentProps, CollocationGroupingState } from
 import SelectField from './generic/SelectField.vue';
 import ToggleField from './generic/ToggleField.vue';
 
+defineOptions({ inheritAttrs: false });
 defineProps<CollocationGroupingComponentProps>();
 const state = defineModel<CollocationGroupingState>({ required: true });
 </script>
