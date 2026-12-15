@@ -42,8 +42,10 @@ function applyStringOverrides(draft: FormOverrides, overrides: Readonly<FormOver
 	}
 }
 
-function compileEmissions(emissions: readonly FormEmission[], issues: FormIssue[]): FormOverrides & Pick<SearchParams, 'group' | 'sort'> {
-	const draft: FormOverrides & Pick<SearchParams, 'group' | 'sort'> = {};
+type CompiledOutputs = FormOverrides & { group?: string | null; sort?: string | null; scorertype?: string };
+
+function compileEmissions(emissions: readonly FormEmission[], issues: FormIssue[]): CompiledOutputs {
+	const draft: CompiledOutputs = {};
 	for (const emission of emissions) {
 		switch (emission.name) {
 			case 'patt':
@@ -57,6 +59,7 @@ function compileEmissions(emissions: readonly FormEmission[], issues: FormIssue[
 			case 'within':
 			case 'reltype':
 			case 'annotation':
+			case 'scorertype':
 				draft[emission.name] = retainFirst(draft[emission.name], emission.value.trim() || undefined, emission.name, issues);
 				break;
 			case 'colltype':
@@ -120,7 +123,7 @@ export const searchTarget = createSearchTarget();
 export const hitsSearchTarget = createSearchTarget({ targetView: 'hits', supportedEndpoints: ['hits', 'hits-grouped'], requiredOutputs: ['patt'] });
 export const docsSearchTarget = createSearchTarget({ targetView: 'docs', supportedEndpoints: ['docs', 'docs-grouped'] });
 
-export const COLLOCATION_OUTPUTS = ['patt', 'collpatt', 'filter', 'searchfield', 'colltype', 'context', 'within', 'reltype', 'annotation', 'sensitive', 'sort'] as const;
+export const COLLOCATION_OUTPUTS = ['patt', 'collpatt', 'filter', 'searchfield', 'colltype', 'context', 'within', 'reltype', 'annotation', 'sensitive', 'scorertype', 'sort'] as const;
 
 export function createCollocationTarget(defaultAnnotation: string): FormTarget<typeof COLLOCATION_OUTPUTS, CollocationParams> {
 	const fallbackAnnotation = defaultAnnotation.trim();
@@ -158,11 +161,12 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 				draft.patt = undefined;
 			}
 
-			const params: CollocationParams = { colltype: draft.colltype, annotation: draft.annotation, sensitive: draft.sensitive, scorertype: 'coll-dice' };
+			const params: CollocationParams = { colltype: draft.colltype, annotation: draft.annotation, sensitive: draft.sensitive };
 			for (const key of COLLOCATION_STRING_PARAMS) {
 				if (draft[key] !== undefined) params[key] = draft[key];
 			}
 			if (draft.context != null) params.context = draft.context;
+			if (draft.scorertype) params.scorertype = draft.scorertype;
 			if (draft.sort !== undefined) params.sort = draft.sort;
 			return params;
 		},

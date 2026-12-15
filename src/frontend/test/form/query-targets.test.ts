@@ -44,7 +44,7 @@ describe('form output acceptance', () => {
 			expect(isValidEmission({ name, value: 'value' })).toBe(true);
 			expect(isValidEmission({ name, value: 1 })).toBe(false);
 		}
-		expect(isValidEmission({ name: 'scorertype', value: 'coll-dice' })).toBe(false);
+		expect(isValidEmission({ name: 'scorertype', value: 'coll-dice' })).toBe(true);
 		expect(isValidEmission({ name: 'collpatt', value: '[lemma="ship"]' })).toBe(false);
 		expect(isValidEmission({ name: 'colltype', value: 'unknown' })).toBe(false);
 		expect(isValidEmission({ name: 'context', value: -1 })).toBe(false);
@@ -271,7 +271,6 @@ describe('collocation target compilation', () => {
 			context: 5,
 			annotation: 'lemma',
 			sensitive: false,
-			scorertype: 'coll-dice',
 		});
 		expect(issues).toEqual([]);
 	});
@@ -289,6 +288,7 @@ describe('collocation target compilation', () => {
 				emission('within', ' s '),
 				emission('annotation', ' lemma '),
 				emission('sensitive', true),
+				emission('scorertype', 'coll-salience'),
 				emission('sort', [' -size ', 'identity']),
 			] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[],
 			issues,
@@ -304,7 +304,7 @@ describe('collocation target compilation', () => {
 			within: 's',
 			annotation: 'lemma',
 			sensitive: true,
-			scorertype: 'coll-dice',
+			scorertype: 'coll-salience',
 			sort: '-size,identity',
 		});
 		expect(issues).toEqual([]);
@@ -344,7 +344,7 @@ describe('collocation target compilation', () => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
 
-		expect(target.compile([], issues)).toEqual({ colltype: 'proximity', context: 5, annotation: 'word', sensitive: false, scorertype: 'coll-dice' });
+		expect(target.compile([], issues)).toEqual({ colltype: 'proximity', context: 5, annotation: 'word', sensitive: false });
 		expect(issues).toEqual([{ severity: 'error', message: "Required output 'patt' is missing." }]);
 	});
 
@@ -368,7 +368,7 @@ describe('collocation target compilation', () => {
 			issues,
 		);
 
-		expect(params).toEqual({ colltype, reltype: 'aligns', annotation: 'word', sensitive: false, scorertype: 'coll-dice' });
+		expect(params).toEqual({ colltype, reltype: 'aligns', annotation: 'word', sensitive: false });
 		expect(issues).toEqual([
 			{ severity: 'error', message: `Collocation type '${colltype}' is not supported yet.` },
 			{ severity: 'error', message: "Output 'context' is not valid for relation collocations; ignoring it." },
@@ -381,7 +381,7 @@ describe('collocation target compilation', () => {
 		const issues: FormIssue[] = [];
 		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { colltype: 'reltargets' });
 
-		expect(params).toEqual({ colltype: 'reltargets', annotation: 'word', sensitive: false, scorertype: 'coll-dice' });
+		expect(params).toEqual({ colltype: 'reltargets', annotation: 'word', sensitive: false });
 		expect(issues).toEqual([{ severity: 'error', message: "Collocation type 'reltargets' is not supported yet." }]);
 	});
 
@@ -390,7 +390,7 @@ describe('collocation target compilation', () => {
 		const issues: FormIssue[] = [];
 		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { context: null });
 
-		expect(params).toEqual({ colltype: 'proximity', annotation: 'word', sensitive: false, scorertype: 'coll-dice' });
+		expect(params).toEqual({ colltype: 'proximity', annotation: 'word', sensitive: false });
 		expect(issues).toEqual([{ severity: 'error', message: "Restored override 'context' must be a safe non-negative integer or before:after pair." }]);
 	});
 });

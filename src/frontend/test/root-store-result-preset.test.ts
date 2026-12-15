@@ -45,7 +45,6 @@ function collocationParams(params: Partial<CollocationParams> = {}): Collocation
 		context: 5,
 		annotation: 'lemma',
 		sensitive: false,
-		scorertype: 'coll-dice',
 		...params,
 	};
 }
@@ -223,6 +222,13 @@ describe('compiled-form result handoff', () => {
 		expect(results.parameters.value?.group).toBe('hit:lemma:i');
 
 		expect(view.state).toMatchObject({ collocationScorer: 'coll-dice', groupBy: [], viewGroup: null, sort: 'score', groupDisplayMode: 'table' });
+	});
+
+	test('clears collocation sorting when returning to ordinary searches', () => {
+		searchFromSubmit(snapshot(collocationParams()));
+		searchFromSubmit(snapshot({ patt: '[word="ship"]' }));
+
+		expect(results.parameters.value?.sort).toBeUndefined();
 	});
 
 	test('rejects collocations without an executable pattern or outside the proximity gate', () => {

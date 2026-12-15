@@ -86,7 +86,6 @@ describe('new-form query summary selectors', () => {
 			colltype: 'proximity',
 			context: 5,
 			patt: '[word="ship"]',
-			scorertype: 'coll-dice',
 			sensitive: false,
 		};
 		form.summaries = [

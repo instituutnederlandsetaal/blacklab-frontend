@@ -1,4 +1,4 @@
-import type { BLCollocationOptions, BLCollocationScorer, BLCollocationType } from '@/types/blacklabtypes';
+import type { BLCollocationScorer, BLCollocationType } from '@/types/blacklabtypes';
 
 export const SEARCH_STRING_PARAMS = ['patt', 'filter', 'searchfield'] as const;
 export const COLLOCATION_STRING_PARAMS = ['patt', 'collpatt', 'filter', 'searchfield', 'within', 'reltype', 'annotation'] as const;
@@ -8,8 +8,18 @@ type SharedFormParams = { patt?: string; filter?: string; searchfield?: string; 
 /** Omitted group/sort presets retain result controls; null clears them. */
 export type SearchParams = SharedFormParams & { group?: string | null; sort?: string | null; colltype?: never; scorertype?: never };
 
-export type CollocationParams = SharedFormParams &
-	BLCollocationOptions & { colltype: BLCollocationType; annotation: string; sensitive: boolean; scorertype: BLCollocationScorer; sort?: string | null; group?: never };
+export type CollocationParams = SharedFormParams & {
+	colltype: BLCollocationType;
+	collpatt?: string;
+	context?: number | string;
+	within?: string;
+	reltype?: string;
+	annotation: string;
+	sensitive: boolean;
+	sort?: string | null;
+	group?: never;
+	scorertype?: BLCollocationScorer;
+};
 
 export type FormParams = SearchParams | CollocationParams;
 

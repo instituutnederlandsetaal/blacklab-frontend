@@ -138,7 +138,6 @@ describe('Collocation form', () => {
 				context: '3:4',
 				filter: 'author:(Austen)',
 				patt: '[word="ship"]',
-				scorertype: 'coll-dice',
 				sensitive: false,
 			},
 			resultPreset: 'table',

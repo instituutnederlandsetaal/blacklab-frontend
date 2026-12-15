@@ -282,7 +282,6 @@ describe('search URLs and browser history', () => {
 			within: 's',
 			annotation: 'word',
 			sensitive: true,
-			scorertype: 'coll-dice' as const,
 		};
 		await sync.run(() => {
 			searchForm.submit({ ...submittedQuery(), params });

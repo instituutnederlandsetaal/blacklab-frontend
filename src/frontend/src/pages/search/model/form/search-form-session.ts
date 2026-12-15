@@ -1,7 +1,7 @@
 import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
 
 import type { CompiledFormResult, FormRuntime } from '@/features/form';
-import type { ResultsState } from '@/pages/search/model/results/results-state';
+import { initialViewState, type ResultsState } from '@/pages/search/model/results/results-state';
 import { createSearchSummary } from '@/pages/search/model/search-summary';
 import { restoreSubmittedForm, submittedSearchFromResult, type SubmittedSearchState } from '@/pages/search/model/submitted-search';
 
@@ -38,9 +38,10 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 		const view = results.view(name);
 		if (params.colltype !== undefined) {
 			view.setGroupBy([]);
-			view.setCollocationScorer(params.scorertype);
+			view.setCollocationScorer(params.scorertype ?? initialViewState.collocationScorer);
 			view.state.sort = params.sort ?? 'score';
 		} else {
+			if (submitted.current.value?.params.colltype) results.view('hits').state.sort = null;
 			// groupBy clears sort, so save the current sort when the form omitted it.
 			const sort = Object.hasOwn(params, 'sort') ? (params.sort ?? null) : view.state.sort;
 			if (Object.hasOwn(params, 'group')) view.setGroupBy(params.group ? params.group.split(',') : []);

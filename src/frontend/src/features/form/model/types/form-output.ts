@@ -1,4 +1,4 @@
-import { isBLCollocationType } from '@/types/blacklabtypes';
+import { isBLCollocationType, type BLCollocationScorer } from '@/types/blacklabtypes';
 import type { GroupDisplayMode } from '@/types/group-display-mode';
 
 import type { FormOverrides } from './blacklab-params';
@@ -23,6 +23,7 @@ type FormOutputValues = Required<Omit<FormOverrides, 'patt' | 'collpatt' | 'filt
 	group: readonly string[] | null;
 	sort: readonly string[] | null;
 	context: CollocationContext;
+	scorertype: BLCollocationScorer;
 };
 
 export type FormOutputName = keyof FormOutputValues;
@@ -45,6 +46,7 @@ const OUTPUT_VALIDATORS: Record<FormOutputName, (value: unknown) => boolean> = {
 	sort: value => value === null || (Array.isArray(value) && value.every(item => typeof item === 'string')),
 	withspans: value => value === true,
 	colltype: isBLCollocationType,
+	scorertype: value => typeof value === 'string',
 	context: isCollocationContext,
 	within: value => typeof value === 'string',
 	reltype: value => typeof value === 'string',

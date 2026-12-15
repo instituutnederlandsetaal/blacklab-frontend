@@ -3,7 +3,7 @@ import { parseQuery, type LocationQuery, type LocationQueryRaw } from 'vue-route
 import { searchFormIds } from '@/customization-api/shared/form/ids';
 import { collocationFieldValues, FORM_QUERY_PREFIX, FORM_SELECTOR_QUERY_KEY, formQueryCodec } from '@/features/form/model/persistence/query';
 import { COLLOCATION_STRING_PARAMS } from '@/features/form/model/types/blacklab-params';
-import type { ResultViewState, SharedResultSettings } from '@/pages/search/model/results/results-state';
+import { initialViewState, type ResultViewState, type SharedResultSettings } from '@/pages/search/model/results/results-state';
 import { samplingParameters } from '@/pages/search/model/results/search-parameters';
 import type { SubmittedQuery, SubmittedSearch } from '@/pages/search/model/submitted-search';
 import { isBLCollocationType } from '@/types/blacklabtypes';
@@ -108,7 +108,7 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 	const view: ResultViewState = {
 		groupBy,
 		viewGroup,
-		collocationScorer: collocations && scorer ? scorer : 'coll-dice',
+		collocationScorer: collocations && scorer ? scorer : initialViewState.collocationScorer,
 		sort: sort ?? (collocations && !viewGroup ? 'score' : null),
 		groupDisplayMode: groupDisplayModes.find(mode => mode === displayMode) ?? null,
 		customState: readJson(take('resultViewCustomState')),
