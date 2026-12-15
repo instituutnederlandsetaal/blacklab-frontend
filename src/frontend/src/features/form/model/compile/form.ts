@@ -1,8 +1,8 @@
 import type { NewFormState } from '@/features/form/model/form-state';
-import { unmatchedOverrides } from '@/features/form/model/persistence/query';
-import type { PersistenceSchema } from '@/features/form/model/persistence/schema';
-import type { FormOverrides } from '@/features/form/model/types/blacklab-params';
-import type { FormRuntimeContext } from '@/features/form/model/types/form-controllers';
+import { formQueryCodec } from '@/features/form/model/persistence/query';
+import { resolvePersistenceSchema, type PersistenceSchema } from '@/features/form/model/persistence/schema';
+import type { CompiledOutputs, FormOverrides } from '@/features/form/model/types/blacklab-params';
+import { encodeFieldState, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import type { FormEmission, FormIssue, FormOutputName } from '@/features/form/model/types/form-output';
 import type { CompiledFormResult, CompiledFormSummary } from '@/features/form/model/types/form-result';
 import type { FormBoundaryNode } from '@/features/form/model/types/form-shape';
@@ -23,16 +23,29 @@ export function compileFormWithOverrides(
 	context: FormRuntimeContext,
 	overrides: Readonly<FormOverrides>,
 	mode: 'submit' | 'restore',
-	schema?: PersistenceSchema,
+	schema = resolvePersistenceSchema(node, context),
 ) {
-	const { emissions, ...collected } = collectFormValues(node, state, context, schema);
+	const { emissions, ...collected } = collectFormValues(node, state, context);
+	collected.issues.unshift(...schema.issues);
 	const accepted = filterTargetEmissions(emissions, node.target.acceptedOutputs, collected.issues);
-	if (mode === 'restore') overrides = unmatchedOverrides(node.target.queryOutputs, node.target.compile(accepted, []), overrides);
+	if (mode === 'restore') {
+		const baseline: CompiledOutputs = node.target.compile(accepted, []);
+		overrides = Object.fromEntries(node.target.queryOutputs.filter(key => overrides[key] !== undefined && overrides[key] !== baseline[key]).map(key => [key, overrides[key]]));
+	}
+	const params = node.target.compile(accepted, collected.issues, overrides);
+	for (const [field, key] of schema.keys) {
+		try {
+			const value = encodeFieldState(field, state.state[field.id], context);
+			if (value != null && value !== field.controller.persistence.fromQuery?.(params)) collected.encoded[formQueryCodec.key(key)] = value;
+		} catch (error) {
+			collected.issues.push({ severity: 'error', message: `Could not persist '${key}' for controller '${field.id}': ${error instanceof Error ? error.message : String(error)}` });
+		}
+	}
 	const result: CompiledFormResult = {
 		...(node.target.defaultResultPreset !== undefined ? { resultPreset: node.target.defaultResultPreset } : {}),
 		...collected,
 		formId: node.id,
-		params: node.target.compile(accepted, collected.issues, overrides),
+		params,
 		...(node.target.targetView ? { targetView: node.target.targetView } : {}),
 	};
 	return { result, overrides };

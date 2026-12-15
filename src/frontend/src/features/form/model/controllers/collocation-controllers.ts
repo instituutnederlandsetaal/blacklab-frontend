@@ -5,6 +5,7 @@ import type { FieldDefinition } from '@/features/form/model/field-component-prop
 import { DEFAULT_COLLOCATION_WINDOW } from '@/features/form/model/types/blacklab-params';
 import { defineFieldController, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
+import { isTagContext } from '@/shared/blacklab-query/collocation-context';
 import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 import { findOption, optionLabel } from '@/shared/options';
 import { array, number, scalar } from '@/shared/persistence-codec';
@@ -22,6 +23,7 @@ export const collocationContextController = defineFieldController<'collocation-c
 	createDefaultState: defaultWindow,
 	persistence: {
 		key: () => 'coll:context',
+		fromQuery: ({ context }) => (context && !isTagContext(context) ? String(context) : undefined),
 		codec: array(number(), ':')
 			.refine(values => values.length === 1 || values.length === 2)
 			.transform<CollocationContextState>({
@@ -46,6 +48,8 @@ export const collocationWithinController = defineFieldController<'collocation-wi
 	createDefaultState: config => ({ element: config.defaultElement, attributes: {} }),
 	persistence: {
 		key: () => 'coll:within',
+		// An omitted boundary in a submitted search means document scope, even on a corpus that defaults to sentences.
+		fromQuery: ({ within, patt }) => within ?? (patt ? '' : undefined),
 		codec: scalar<FieldPersistenceContext<WithinFieldDefinition['nodeProps'] & { defaultElement: string | null }>>()
 			.default(({ config }) => config.defaultElement ?? '')
 			.transform<WithinFieldState>({
@@ -72,6 +76,7 @@ export const collocationGroupingController = defineFieldController<'collocation-
 	createDefaultState: defaultGrouping,
 	persistence: {
 		key: () => 'coll:group',
+		fromQuery: ({ group }) => group ?? undefined,
 		codec: scalar<FieldPersistenceContext<CollocationGroupingOptions>>()
 			.transform<CollocationGroupingState>({
 				encode: ({ annotation, sensitive }) => serializeHitGrouping(annotation, sensitive),

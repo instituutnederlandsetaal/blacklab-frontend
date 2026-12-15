@@ -3,8 +3,7 @@ import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import type { NewFormState } from '@/features/form/model/form-state';
 import { isContainerNode } from '@/features/form/model/form-utils';
 import { FORM_QUERY_KEYS, FORM_SELECTOR_QUERY_KEY, formQueryCodec } from '@/features/form/model/persistence/query';
-import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
-import { encodeFieldState, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
+import type { FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import { isFormOutputName, isValidEmission, type Emit, type FormEmission, type FormIssue, type FormOutputName, type ResultPreset, type SummaryEntry } from '@/features/form/model/types/form-output';
 import type { ScopedFormQuery } from '@/features/form/model/types/form-result';
 import type { FormBoundaryNode, FormContainerLikeNode, FormFieldNode, FormNode, QueryCombineMode } from '@/features/form/model/types/form-shape';
@@ -24,8 +23,6 @@ type GatherContext = {
 	visitedFields: Set<FormFieldNode>;
 	fieldVisitor?: FormFieldVisitor;
 	submission?: {
-		encoded: ScopedFormQuery;
-		keys: ReadonlyMap<FormFieldNode, string>;
 		tabs: Set<string>;
 		resultPreset?: ResultPreset;
 	};
@@ -55,18 +52,6 @@ function emitValue(context: GatherContext, nodeId: string, sink: Sink, declared:
 	sink(emission);
 }
 
-function persistField(context: GatherContext, field: FormFieldNode, state: unknown): void {
-	const persistence = context.submission;
-	const key = persistence?.keys.get(field);
-	if (!persistence || !key) return;
-	try {
-		const value = encodeFieldState(field, state, context.runtime);
-		if (value != null) persistence.encoded[formQueryCodec.key(key)] = value;
-	} catch (error) {
-		reportIssue(context, 'error', `Could not persist '${key}' for controller '${field.id}': ${error instanceof Error ? error.message : String(error)}`);
-	}
-}
-
 function collectField(node: FormFieldNode, state: unknown, context: GatherContext, sink: Sink): void {
 	const emit = ((name: unknown, value: unknown) => {
 		emitValue(context, node.id, sink, node.controller.outputs, name, value);
@@ -82,7 +67,6 @@ function visitField(node: FormFieldNode, state: unknown, context: GatherContext,
 				context.values.summaries.push({ ...summary, summaryType: [...(summary.summaryType ?? node.controller.outputs)] });
 			}),
 		);
-		persistField(context, node, state);
 	}
 	const submission = context.submission;
 	if (submission && node.controller.getResultPreset) {
@@ -144,12 +128,11 @@ function gather(runtime: FormRuntimeContext, formState?: NewFormState): GatherCo
 	return { runtime, formState, values: { issues: [], emissions: [], summaries: [] }, visitedFields: new Set() };
 }
 
-export function collectFormValues(node: FormBoundaryNode, formState: NewFormState, runtime: FormRuntimeContext, schema = resolvePersistenceSchema(node, runtime)) {
+export function collectFormValues(node: FormBoundaryNode, formState: NewFormState, runtime: FormRuntimeContext) {
 	const encoded: ScopedFormQuery = { [FORM_SELECTOR_QUERY_KEY]: node.id };
 	const tabs = new Set<string>();
 	const context = gather(runtime, formState);
-	context.values.issues.push(...schema.issues);
-	context.submission = { encoded, keys: schema.keys, tabs };
+	context.submission = { tabs };
 	visitNode(node, context, emission => context.values.emissions.push(emission));
 	if (tabs.size) encoded[formQueryCodec.key(FORM_QUERY_KEYS.tabSelections)] = [...tabs];
 	const { resultPreset } = context.submission;

@@ -1,9 +1,10 @@
 import { shallowReadonly, shallowRef, type Ref } from 'vue';
 
 import type { CompiledFormResult, FormOverrides, FormRuntime } from '@/features/form';
-import { collocationDraft } from '@/features/form/model/persistence/query';
 import { restoreForm } from '@/features/form/model/persistence/restore';
 import type { BLCollocationType } from '@/types/blacklabtypes';
+
+import { parseHitGrouping, serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
 type SharedQuery = {
 	patt?: string;
@@ -57,6 +58,8 @@ export function restoreSubmittedForm(runtime: FormRuntime, submitted: SubmittedS
 	const { withspans, pattgapdata: _gap, ...params } = submitted.params;
 	const overrides: FormOverrides = params;
 	if (withspans) overrides.withspans = true;
+	const hit = overrides.group && parseHitGrouping(overrides.group);
+	if (hit) overrides.group = serializeHitGrouping(hit.annotation, hit.sensitive);
 	if (runtime.definition.context.corpus.isParallelCorpus === false) delete overrides.searchfield;
 	return restoreForm(runtime.definition, submitted.form, overrides);
 }
@@ -64,7 +67,7 @@ export function restoreSubmittedForm(runtime: FormRuntime, submitted: SubmittedS
 /** Collocation grouping defines the query. Ordinary grouping only presets the selected view. */
 export function submittedSearchFromResult(result: CompiledFormResult): SubmittedSearch {
 	const { sort: _sort, scorertype: _scorer, ...params } = result.params;
-	if (params.colltype) return { params, form: collocationDraft(result.encoded, params) };
+	if (params.colltype) return { params, form: result.encoded };
 	const { group: _group, ...query } = params;
 	return { params: query, form: result.encoded };
 }

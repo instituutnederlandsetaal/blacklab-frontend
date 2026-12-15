@@ -291,7 +291,9 @@ describe('Collocation form', () => {
 			replacementRuntime.state.state.value[ids.collocationsField('within')] = { element: null, attributes: {} };
 			const documentScope = replacementRuntime.compile(ids.collocationsForm());
 			expect(documentScope.params).not.toHaveProperty('within');
-			expect(readSearchFormState(replacementRuntime, documentScope.encoded).state[ids.collocationsField('within')]).toMatchObject({ element: null });
+			expect(readSearchFormState(replacementRuntime, { ...documentScope.encoded, patt: documentScope.params.patt, colltype: 'proximity' }).state[ids.collocationsField('within')]).toMatchObject({
+				element: null,
+			});
 		} finally {
 			unregister();
 		}

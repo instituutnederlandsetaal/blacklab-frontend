@@ -122,8 +122,8 @@ describe('form output acceptance', () => {
 		expect(compiled.issues.filter(issue => issue.severity === 'error').map(issue => issue.message)).toEqual([
 			"Controller for 'search.field.0' failed: broken collection",
 			"Controller for 'search.field.0' failed: broken summary",
-			"Could not persist 'annotation-0' for controller 'search.field.0': broken persistence",
 			"Controller for 'search.field.0' failed: broken preset",
+			"Could not persist 'annotation-0' for controller 'search.field.0': broken persistence",
 		]);
 	});
 
@@ -379,8 +379,6 @@ describe('collocation target compilation', () => {
 		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { context: null });
 
 		expect(params).toEqual({ patt: '[word="ship"]', colltype: 'proximity', group: 'hit:word:i' });
-		expect(issues).toEqual([
-			{ severity: 'error', blocking: 'collocations.invalidContext', message: "Restored override 'context' must be a token count, before:after pair or tag name." },
-		]);
+		expect(issues).toEqual([{ severity: 'error', blocking: 'collocations.invalidContext', message: "Restored override 'context' must be a token count, before:after pair or tag name." }]);
 	});
 });

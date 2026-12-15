@@ -2,6 +2,8 @@ import type { AnyFieldDefinition, FieldNodeProps, FieldState } from '@/features/
 import type { Emit, FormOutputName, ResultPreset, SummaryInput } from '@/features/form/model/types/form-output';
 import type { BaseFieldNode, FormFieldNode } from '@/features/form/model/types/form-shape';
 
+import type { CompiledOutputs } from './blacklab-params';
+
 import { combineCqlPatterns } from '@/shared/blacklab-query/compile';
 import { isCqlPatternNode, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
 import type { Translate } from '@/shared/i18n/types';
@@ -29,6 +31,8 @@ export type FieldPersistenceContext<Extra> = {
 type FieldPersistence<State, Extra> = {
 	/** Short stable key used under the scoped f.* URL namespace. Must be unique within the active form. */
 	key: (config: FieldControllerProps<Extra>, runtime: FormRuntimeContext) => string;
+	/** The codec payload recoverable from a submitted query, without an f.* parameter. */
+	fromQuery?: (query: Readonly<CompiledOutputs>) => string | undefined;
 	codec: CodecFunctions<State, FieldPersistenceContext<Extra>>;
 };
 

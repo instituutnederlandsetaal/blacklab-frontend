@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import type { CqlAttributeData } from '@/features/cql-query-builder/model';
 import type { CollocationPatternState, CollocateState, FormRuntime } from '@/features/form';
+import { restoreSubmittedForm, submittedSearchFromResult } from '@/pages/search/model/submitted-search';
 
 import { createSearchFormFixture, readSearchFormState, type SearchFormFixture } from './search-form-fixture';
 
@@ -47,26 +48,19 @@ describe('collocation controllers', () => {
 		keyword.expert = '[word="boat"]';
 		collocate.pattern.mode = 'expert';
 		collocate.pattern.expert = '[word="sea"]';
-		for (const [mode, expected] of [
-			['simple', 'word=water'],
-			['advanced', 'a:word=ship'],
-			['expert', 'e:[word="boat"]'],
-		] as const) {
+		for (const mode of ['simple', 'advanced', 'expert'] as const) {
 			keyword.mode = mode;
-			const { encoded, params } = runtime.compile(form);
-			expect(encoded).toEqual({ 'f.form': form, 'f.coll:keyword': expected });
-			const restored = readSearchFormState(runtime, encoded);
+			const result = runtime.compile(form);
+			const restored = restoreSubmittedForm(runtime, submittedSearchFromResult(result)).state;
 			expect(restored.issues).toEqual([]);
+			expect(restored.state[field('keyword')]).toMatchObject({ mode });
 			expect(restored.state[field('collocate')]).toMatchObject({ enabled: false, pattern: { expert: '' } });
 			const reopened = fixture.createRuntime();
 			reopened.state.replaceState(restored);
-			expect(reopened.compile(form)).toMatchObject({ params, encoded });
+			expect(reopened.compile(form).params).toEqual(result.params);
 		}
 		collocate.enabled = true;
-		const { encoded, params } = runtime.compile(form);
-		expect(encoded['f.coll:collocate']).toBe('e:[word="sea"]');
-		runtime.state.replaceState(readSearchFormState(runtime, encoded));
-		expect(runtime.compile(form).params).toEqual(params);
+		expect(runtime.compile(form).params).toMatchObject({ patt: keyword.expert, collpatt: collocate.pattern.expert });
 	});
 
 	test('uses the selected annotation controller for simple drafts and rejects unavailable annotations', () => {

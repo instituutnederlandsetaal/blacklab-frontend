@@ -4,8 +4,8 @@ import type { FormBuilder } from '@/features/form/model/builder/form-shape-build
 import { compileFormWithOverrides } from '@/features/form/model/compile/form';
 import { expertQueryController, parallelController, restoreCanonicalPatternInParallelField } from '@/features/form/model/controllers';
 import { createDefaultFormState, type NewFormState } from '@/features/form/model/form-state';
-import { findPathToNode, getAllNodes, isContainerNode, walkFormNodes } from '@/features/form/model/form-utils';
-import { FORM_QUERY_KEYS, formQueryCodec, collocationFieldValues } from '@/features/form/model/persistence/query';
+import { findPathToNode, isContainerNode, walkFormNodes } from '@/features/form/model/form-utils';
+import { FORM_QUERY_KEYS, formQueryCodec } from '@/features/form/model/persistence/query';
 import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
 import { restoreFieldState } from '@/features/form/model/types/form-controllers';
 import type { FormIssue } from '@/features/form/model/types/form-output';
@@ -83,9 +83,7 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	const requestedId = selector?.[0];
 	const requested = definition.getForm(requestedId ?? '');
 	const selected =
-		overrideOptions.colltype && !requested?.target.supportedEndpoints.includes('collocations')
-			? getAllNodes(definition.getRoot(), 'form').find(node => node.target.supportedEndpoints.includes('collocations'))
-			: requested;
+		overrideOptions.colltype && !requested?.target.supportedEndpoints.includes('collocations') ? definition.formsList.find(node => node.target.supportedEndpoints.includes('collocations')) : requested;
 	const form = selected ?? definition.formsList[0];
 	if (!form) throw new Error('Cannot restore form state because the form builder has no form nodes.');
 	const issues: FormIssue[] = [];
@@ -96,20 +94,19 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	const state = createDefaultFormState(definition.context, ...definition.nodeList);
 	const schema = resolvePersistenceSchema(form, definition.context);
 	const persistedFields = new Set<FormFieldNode>();
-	const canonical = overrideOptions.colltype && form.target.supportedEndpoints.includes('collocations') ? collocationFieldValues(overrideOptions) : undefined;
 	let restoredField = false;
 	for (const [field, key] of schema.keys) {
-		const value = canonical?.get(key);
-		const values = fields.get(key) ?? (value != null ? [value] : undefined);
-		if (!values) continue;
+		const values = fields.get(key);
 		fields.delete(key);
-		persistedFields.add(field);
-		if (!values.length) {
+		if (values?.length === 0) {
 			issues.push({ severity: 'warning', message: `Persisted field '${key}' for '${field.id}' has no value.` });
 			continue;
 		}
 		try {
-			state.state[field.id] = restoreFieldState(field, values.length === 1 ? values[0] : values, definition.context);
+			const payload = values ? (values.length === 1 ? values[0] : values) : field.controller.persistence.fromQuery?.(overrideOptions);
+			if (payload == null) continue;
+			persistedFields.add(field);
+			state.state[field.id] = restoreFieldState(field, payload, definition.context);
 			restoredField = true;
 		} catch (error) {
 			issues.push({ severity: 'error', message: `Could not restore persisted field '${key}' for '${field.id}': ${error instanceof Error ? error.message : String(error)}` });
@@ -119,7 +116,7 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	const restoredTab = restoreTabSelections(definition, tabs, state.uiState, issues);
 	for (const key of fields.keys()) issues.push({ severity: 'warning', message: `No current form field accepts persisted key '${key}'.` });
 
-	const fallback = !canonical && !restoredField && !restoredTab && overrideOptions.patt ? findExpertFallback(definition, overrideOptions.patt, overrideOptions.searchfield) : null;
+	const fallback = !overrideOptions.colltype && !restoredField && !restoredTab && overrideOptions.patt ? findExpertFallback(definition, overrideOptions.patt, overrideOptions.searchfield) : null;
 	if (fallback) state.state[fallback.fieldId] = fallback.state;
 	const activeForm = fallback?.form ?? form;
 	const path = findPathToNode(definition.getRoot(), activeForm.id) ?? [];
