@@ -5,6 +5,8 @@ import { initialViewState, type ResultsState } from '@/pages/search/model/result
 import { createSearchSummary } from '@/pages/search/model/search-summary';
 import { restoreSubmittedForm, submittedSearchFromResult, type SubmittedSearchState } from '@/pages/search/model/submitted-search';
 
+import { collocationRequest } from '../results/collocation-request';
+
 import { debugLog } from '@/shared/debug/debug';
 
 export type SearchFormActions = {
@@ -28,11 +30,14 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 	const restoredForm = computed(() => draftSource.value && restoreSubmittedForm(draftSource.value.form, draftSource.value.search));
 	const appliedSource = shallowRef<typeof draftSource.value>(null);
 	const loading = computed(() => !toValue(customizationsReady) || (draftSource.value !== null && appliedSource.value !== draftSource.value));
+	const submissionError = shallowRef<string>();
 	let setup: Promise<unknown> | undefined;
 
 	function submit(snapshot: CompiledFormResult) {
-		if (snapshot.issues.some(issue => issue.blocking)) return snapshot;
 		const { params, targetView, resultPreset } = snapshot;
+		const request = params.colltype && collocationRequest(params);
+		submissionError.value = typeof request === 'string' ? request : undefined;
+		if (submissionError.value) return snapshot;
 		const name = params.colltype !== undefined ? 'hits' : (targetView ?? (params.patt ? 'hits' : 'docs'));
 		results.resetRanges();
 		results.selectView(name);
@@ -56,6 +61,7 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 	}
 
 	function reset() {
+		submissionError.value = undefined;
 		submitted.reset();
 		results.selectView(null);
 		results.resetAllViews();
@@ -70,6 +76,7 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 			}
 			if (!ready || target === appliedSource.value) return;
 
+			submissionError.value = undefined;
 			let active = true;
 			onCleanup(() => (active = false));
 			setup ??= Promise.resolve()
@@ -89,6 +96,7 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 		{ flush: 'post', immediate: true },
 	);
 	return {
+		submissionError,
 		summary: createSearchSummary(submitted.current, restoredForm),
 		submit,
 		reset,

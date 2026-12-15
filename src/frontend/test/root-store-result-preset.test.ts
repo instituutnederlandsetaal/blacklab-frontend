@@ -229,11 +229,11 @@ describe('compiled-form result handoff', () => {
 		expect(results.parameters.value?.sort).toBeUndefined();
 	});
 
-	test('keeps the previous search and page when an issue blocks submission', () => {
+	test.each([{ context: undefined }, { context: '-1' }, { context: 's', within: 'p' }])('keeps the previous search and page when a collocation window cannot run', invalid => {
 		searchFromSubmit(snapshot({ filter: 'author:Austen' }, { issues: [{ severity: 'error', message: 'A field could not be persisted.' }] }));
 		results.view('docs').setRange({ first: 40, number: 20 });
 
-		searchFromSubmit(snapshot(collocationParams({ context: undefined }), { issues: [{ severity: 'error', blocking: true, message: 'Invalid collocation context window.' }] }));
+		searchFromSubmit(snapshot(collocationParams(invalid)));
 
 		expect(results.selectedViewName).toBe('docs');
 		expect(results.parameters.value).toMatchObject({ filter: 'author:Austen', first: 40 });

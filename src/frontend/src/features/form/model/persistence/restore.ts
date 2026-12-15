@@ -1,11 +1,11 @@
-import type { FormOverrides } from '@/features/form';
+import type { FormOverrides, CompiledOutputs } from '@/features/form';
 import type { ParallelFieldConfig } from '@/features/form/fields/parallel-field';
 import type { FormBuilder } from '@/features/form/model/builder/form-shape-builder';
-import { compileFormWithOverrides } from '@/features/form/model/compile/form';
+import { compileFormNode } from '@/features/form/model/compile/form';
 import { expertQueryController, parallelController, restoreCanonicalPatternInParallelField } from '@/features/form/model/controllers';
 import { createDefaultFormState, type NewFormState } from '@/features/form/model/form-state';
 import { findPathToNode, isContainerNode, walkFormNodes } from '@/features/form/model/form-utils';
-import { FORM_QUERY_KEYS, formQueryCodec } from '@/features/form/model/persistence/query';
+import { FORM_QUERY_KEYS, formQueryCodec, submittedFormResult } from '@/features/form/model/persistence/query';
 import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
 import { restoreFieldState } from '@/features/form/model/types/form-controllers';
 import type { FormIssue } from '@/features/form/model/types/form-output';
@@ -122,10 +122,13 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	const path = findPathToNode(definition.getRoot(), activeForm.id) ?? [];
 	for (let i = 1; i < path.length; i++) state.uiState[path[i - 1]] = path[i];
 
-	const { result, overrides } = compileFormWithOverrides(activeForm, state, definition.context, overrideOptions, 'restore', activeForm === form ? schema : undefined);
-	state.rawOverrides = overrides;
+	const result = compileFormNode(activeForm, state, definition.context, activeForm === form ? schema : undefined);
+	const baseline: CompiledOutputs = result.params;
+	const unmatched = activeForm.target.queryOutputs.filter(key => overrideOptions[key] !== undefined && overrideOptions[key] !== baseline[key]);
+	state.rawOverrides = Object.fromEntries(unmatched.map(key => [key, overrideOptions[key]]));
+	result.issues.unshift(...issues);
 	return {
 		state: { ...state, issues: [...schema.issues, ...issues] },
-		submittedResult: !fallback && selected ? { ...result, issues: [...issues, ...result.issues] } : null,
+		submittedResult: !fallback && selected ? submittedFormResult(activeForm.target, result, state.rawOverrides) : null,
 	};
 }

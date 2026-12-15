@@ -97,26 +97,6 @@ describe('Collocation form', () => {
 		expect(runtime.compile(ids.collocationsForm()).params).toEqual(compiled.params);
 	});
 
-	test('explains a blocked submission until the keyword or restored context is corrected', async () => {
-		const runtime = fixture.createRuntime();
-		runtime.state.uiState.value[ids.root()] = ids.collocationsSection();
-		const wrapper = mount(FormSystem, { props: { runtime } });
-		const form = wrapper.get('form');
-		const alert = '[role="alert"]';
-		expect(form.find(alert).exists()).toBe(false);
-
-		await form.trigger('submit');
-		expect(form.get(alert).text()).toBe('collocations.keywordRequired');
-		await form.get('.blf-collocation-simple-control input[type="text"]').setValue('ship');
-		expect(form.find(alert).exists()).toBe(false);
-
-		runtime.state.rawOverrides.value = { context: '1:2:3' };
-		await form.trigger('submit');
-		expect(form.get(alert).text()).toBe('collocations.invalidContext');
-		await wrapper.get('.blf-raw-override button').trigger('click');
-		expect(form.find(alert).exists()).toBe(false);
-	});
-
 	test('disables only the field owning a restored override, including embedded simple editors', async () => {
 		const runtime = fixture.createRuntime();
 		runtime.state.uiState.value[ids.root()] = ids.collocationsSection();

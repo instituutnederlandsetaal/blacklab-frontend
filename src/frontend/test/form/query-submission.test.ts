@@ -40,10 +40,30 @@ function mountSearchForm({ corpus = createCorpus(), api = createMockApi(), befor
 		binding.stop();
 		fixture.scope.stop();
 	});
-	return { wrapper, runtime: system.runtime.value!, submitted: submitted.current, results, customizationsReady, submission: submitted };
+	return { wrapper, runtime: system.runtime.value!, submitted: submitted.current, results, customizationsReady, submission: submitted, submissionError: binding.submissionError };
 }
 
 describe('search form submission', () => {
+	test('reports an invalid collocation submission until a valid search replaces it', async () => {
+		const { runtime, wrapper, submitted, submissionError } = mountSearchForm();
+		runtime.state.uiState.value[searchFormIds.root()] = searchFormIds.collocationsSection();
+		await nextTick();
+		const form = wrapper.get('form');
+		await form.trigger('submit');
+		expect(submissionError.value).toBe('collocations.keywordRequired');
+
+		await form.get('.blf-collocation-simple-control input[type="text"]').setValue('ship');
+		runtime.state.rawOverrides.value = { context: '1:2:3' };
+		await form.trigger('submit');
+		expect(submissionError.value).toBe('collocations.invalidContext');
+		expect(submitted.value).toBeUndefined();
+
+		await wrapper.get('.blf-raw-override button').trigger('click');
+		await form.trigger('submit');
+		expect(submissionError.value).toBeUndefined();
+		expect(submitted.value?.params.patt).toBe('[word="ship"]');
+	});
+
 	test('allows the user to cancel Explore on a large subcorpus', async () => {
 		const corpus = createCorpus();
 		corpus.tokenCount = 10_000_000;

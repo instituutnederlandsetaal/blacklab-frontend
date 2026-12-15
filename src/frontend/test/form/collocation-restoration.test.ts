@@ -77,13 +77,6 @@ test.each(['s', '0', undefined])('preserves context %s outside the token window 
 	expect(runtime.compile(ids.collocationsForm()).params).toMatchObject({ patt: '[]', context: state.rawOverrides.context });
 });
 
-test('a tag context conflicts with a separate within restriction', () => {
-	const runtime = fixture.createRuntime();
-	const state = readSearchFormState(runtime, { colltype: 'proximity', patt: '[]', context: 's', within: 'p' });
-	runtime.state.replaceState(state);
-	expect(runtime.compile(ids.collocationsForm()).issues).toContainEqual(expect.objectContaining({ blocking: 'collocations.conflictingContext' }));
-});
-
 test('a stale ordinary form selector cannot change the operation on resubmission', () => {
 	const runtime = fixture.createRuntime();
 	const state = readSearchFormState(runtime, { 'f.form': ids.searchForm('expert'), colltype: 'proximity', patt: '[]', context: '5' });

@@ -1,7 +1,6 @@
 import { DEFAULT_COLLOCATION_WINDOW, type CollocationParams, type CompiledOutputs, type FormOverrides, type FormParams, type SearchParams } from '@/features/form/model/types/blacklab-params';
 import type { FormEmission, FormIssue, FormOutputName, ResultPreset } from '@/features/form/model/types/form-output';
 
-import { isTagContext, parseCollocationContext } from '@/shared/blacklab-query/collocation-context';
 import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
 import { serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
@@ -12,10 +11,11 @@ export type FormTarget<Accepted extends readonly FormOutputName[], Params extend
 	readonly acceptedOutputs: Accepted;
 	/** Outputs owned by the query can be overridden when restoring a link. */
 	readonly queryOutputs: readonly (Accepted[number] & keyof FormOverrides)[];
+	readonly requiredOutputs?: readonly Accepted[number][];
 	readonly targetView?: ViewName;
 	readonly defaultResultPreset?: ResultPreset;
 	readonly supportedEndpoints: readonly BlackLabEndpointName[];
-	compile(emissions: readonly FormEmission<Accepted[number]>[], issues: FormIssue[], overrides?: Readonly<FormOverrides>): Params;
+	compile(emissions: readonly FormEmission<Accepted[number]>[], issues: FormIssue[]): Params;
 };
 
 export type AnyFormTarget = FormTarget<readonly FormOutputName[], FormParams>;
@@ -34,12 +34,7 @@ export type SearchTargetOptions = {
 
 type Draft = Omit<CompiledOutputs, 'context'> & { context?: number | string | null };
 
-function compileEmissions<E extends FormEmission>(
-	emissions: readonly E[],
-	issues: FormIssue[],
-	overrides: Readonly<FormOverrides>,
-	queryOutputs: readonly (keyof FormOverrides & E['name'])[],
-): Pick<Draft, E['name']> {
+function compileEmissions<E extends FormEmission>(emissions: readonly E[], issues: FormIssue[]): Pick<Draft, E['name']> {
 	const params: Draft = {};
 	for (const { name, value } of emissions) {
 		if (name === 'group' || name === 'sort') {
@@ -62,33 +57,20 @@ function compileEmissions<E extends FormEmission>(
 		if (name in params) issues.push({ severity: 'warning', message: `Ignoring repeated non-empty output '${name}'.` });
 		else Object.assign(params, { [name]: scalar });
 	}
-	for (const key of queryOutputs) {
-		const value = overrides[key];
-		if (value === undefined) continue;
-		const normalized = typeof value === 'string' ? value.trim() : value;
-		if (normalized !== '') Object.assign(params, { [key]: normalized });
-		else {
-			delete params[key];
-			issues.push({ severity: 'warning', message: `Restored override '${key}' is empty after normalization; ignoring it.` });
-		}
-	}
 	return params;
 }
 
 export function createSearchTarget(options: SearchTargetOptions = {}): FormTarget<typeof SEARCH_OUTPUTS, SearchParams> {
-	const requiredOutputs = new Set(options.requiredOutputs ?? []);
 	const defaultSearchfield = options.defaultSearchfield?.trim() || undefined;
 	return {
 		acceptedOutputs: SEARCH_OUTPUTS,
 		queryOutputs: SEARCH_QUERY_OUTPUTS,
+		requiredOutputs: options.requiredOutputs,
 		targetView: options.targetView,
 		supportedEndpoints: options.supportedEndpoints ?? ['hits', 'docs', 'hits-grouped', 'docs-grouped'],
-		compile(emissions, issues, overrides = {}) {
-			const params = compileEmissions(emissions, issues, overrides, SEARCH_QUERY_OUTPUTS);
+		compile(emissions, issues) {
+			const params = compileEmissions(emissions, issues);
 			if (defaultSearchfield) params.searchfield ??= defaultSearchfield;
-			for (const output of requiredOutputs) {
-				if (!(output in params)) issues.push({ severity: 'error', message: `Required output '${output}' is missing.` });
-			}
 			return params;
 		},
 	};
@@ -109,21 +91,17 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 		targetView: 'hits',
 		defaultResultPreset: 'table',
 		supportedEndpoints: ['collocations'],
-		compile(emissions, issues, overrides = {}) {
-			const { colltype = 'proximity', group, context = DEFAULT_COLLOCATION_WINDOW, within, reltype, ...shared } = compileEmissions(emissions, issues, overrides, COLLOCATION_QUERY_OUTPUTS);
+		compile(emissions, issues) {
+			const { colltype = 'proximity', group, context = DEFAULT_COLLOCATION_WINDOW, within, reltype, ...shared } = compileEmissions(emissions, issues);
 			const params: CollocationParams = { ...shared, colltype, group: group ?? defaultGroup };
-			if (!params.patt) issues.push({ severity: 'error', blocking: 'collocations.keywordRequired', message: "Required output 'patt' is missing." });
 			if (colltype !== 'proximity') {
-				issues.push({ severity: 'error', blocking: 'collocations.unsupportedType', message: `Collocation type '${colltype}' is not supported yet.` });
 				if (reltype) params.reltype = reltype;
 				return params;
 			}
 			if (reltype) issues.push({ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." });
 			if (within) params.within = within;
-			const window = parseCollocationContext(context);
-			if (window === null) issues.push({ severity: 'error', blocking: context === null ? true : 'collocations.invalidContext', message: 'Invalid collocation context window.' });
-			else if (within && isTagContext(window)) issues.push({ severity: 'error', blocking: 'collocations.conflictingContext', message: 'A tag context cannot be combined with a within element.' });
-			else params.context = window;
+			if (context != null) params.context = context;
+			else issues.push({ severity: 'error', message: 'Invalid collocation context window.' });
 			return params;
 		},
 	};

@@ -53,8 +53,6 @@ export function isValidEmission(emission: { name: unknown; value: unknown }): em
 
 export type FormIssue = {
 	severity: 'warning' | 'error';
-	/** A translation key blocks submission with an alert. Use true for inline field errors. */
-	blocking?: string | true;
 	message: string;
 };
 

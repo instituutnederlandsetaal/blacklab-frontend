@@ -1,7 +1,17 @@
 import { isEffectiveCollocationParameters } from '@/pages/search/model/results/result-types';
-import type { BLSearchParameters } from '@/types/blacklabtypes';
+import type { BLCollocationQuery, BLSearchParameters } from '@/types/blacklabtypes';
 
-import { isTagContext } from '@/shared/blacklab-query/collocation-context';
+import { isTagContext, parseCollocationContext } from '@/shared/blacklab-query/collocation-context';
+
+// Direct links and form submissions must be executable under the same conditions.
+export function collocationRequest({ colltype, patt, context, within }: BLCollocationQuery & { patt?: string }) {
+	if (colltype !== 'proximity') return 'collocations.unsupportedType';
+	if (!patt) return 'collocations.keywordRequired';
+	const window = parseCollocationContext(context);
+	if (window == null) return 'collocations.invalidContext';
+	if (within && isTagContext(window)) return 'collocations.conflictingContext';
+	return { colltype, patt, context: window } as const;
+}
 
 /**
  * CSV export and article highlighting require BCQL. BlackLab echoes the keyword

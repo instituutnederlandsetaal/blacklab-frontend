@@ -1,5 +1,6 @@
 <template>
 	<QueryForm :runtime="runtime" :loading="loading" @submit="form.submit" @reset="form.reset" />
+	<p v-if="submissionError" role="alert" class="text-danger" :class="containerClass">{{ $t(submissionError) }}</p>
 	<QuerySummary v-if="resultsVisible" :query="summary" class="cf-panel cf-panel-lg" :class="containerClass" id="summary" />
 	<Debug v-if="resultsVisible" is="div" class="cf-panel cf-panel-lg" :class="containerClass" style="background: #f5f5f5 !important; color: 333">
 		Full query:
@@ -68,7 +69,7 @@ provide(
 	computed(() => results.settings.context ?? DEFAULT_RESULT_CONTEXT_SIZE),
 );
 
-const { summary, loading } = form;
+const { summary, loading, submissionError } = form;
 const { parameters: activeSearchParameters } = results;
 const resultsVisible = computed(() => results.selectedViewName != null);
 onMounted(pageBootstrap.markScriptsReady);

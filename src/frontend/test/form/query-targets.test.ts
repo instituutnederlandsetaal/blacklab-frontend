@@ -194,52 +194,9 @@ describe('search target compilation', () => {
 		expect(issues).toEqual([]);
 	});
 
-	test('applies defaults, reports required normalized outputs, and still publishes a partial bag', () => {
-		const target = createSearchTarget({ defaultSearchfield: ' contents ', requiredOutputs: ['patt', 'filter', 'searchfield'] });
-		const issues: FormIssue[] = [];
-		const params = target.compile([emission('filter', filter('author', 'literal', 'Austen')!)] as FormEmission<SearchOutputName>[], issues);
-
-		expect(params).toEqual({ filter: 'author:(Austen)', searchfield: 'contents' });
-		expect(issues).toEqual([{ severity: 'error', message: "Required output 'patt' is missing." }]);
-	});
-
-	test('returns an empty parameter bag and one issue per missing required output', () => {
-		const target = createSearchTarget({ requiredOutputs: ['patt', 'searchfield'] });
-		const issues: FormIssue[] = [];
-
-		expect(target.compile([], issues)).toEqual({});
-		expect(issues).toEqual([
-			{ severity: 'error', message: "Required output 'patt' is missing." },
-			{ severity: 'error', message: "Required output 'searchfield' is missing." },
-		]);
-	});
-
-	test('normalizes restored canonical values before applying defaults and requiredness', () => {
-		const target = createSearchTarget({ defaultSearchfield: 'contents', requiredOutputs: ['patt'] });
-		const issues: FormIssue[] = [];
-		const params = target.compile([emission('patt', rawCql('[word="draft"]')), emission('filter', filter('author', 'literal', 'draft')!)] as FormEmission<SearchOutputName>[], issues, {
-			patt: '   ',
-			filter: ' author:Austen ',
-			searchfield: '   ',
-		});
-
-		expect(params).toEqual({ filter: 'author:Austen', searchfield: 'contents' });
-		expect(issues).toEqual([
-			{ severity: 'warning', message: "Restored override 'patt' is empty after normalization; ignoring it." },
-			{ severity: 'warning', message: "Restored override 'searchfield' is empty after normalization; ignoring it." },
-			{ severity: 'error', message: "Required output 'patt' is missing." },
-		]);
-	});
-
-	test('applies only overrides owned by the search target', () => {
-		const issues: FormIssue[] = [];
-		const params = searchTarget.compile([emission('patt', rawCql('[word="draft"]'))], issues, {
-			patt: '[word="restored"]',
-			collpatt: '[lemma="ignored"]',
-		});
-
-		expect(params).toEqual({ patt: '[word="restored"]' });
-		expect(issues).toEqual([]);
+	test('applies the default search field when no field is emitted', () => {
+		const target = createSearchTarget({ defaultSearchfield: ' contents ' });
+		expect(target.compile([], [])).toEqual({ searchfield: 'contents' });
 	});
 
 	test('declares endpoint families for generic and explicit-view targets', () => {
@@ -328,14 +285,6 @@ describe('collocation target compilation', () => {
 		expect(issues).toEqual([]);
 	});
 
-	test('reports a missing keyword pattern while retaining safe defaults', () => {
-		const target = createCollocationTarget('word');
-		const issues: FormIssue[] = [];
-
-		expect(target.compile([], issues)).toEqual({ colltype: 'proximity', context: 5, group: 'hit:word:i' });
-		expect(issues).toEqual([{ severity: 'error', blocking: 'collocations.keywordRequired', message: "Required output 'patt' is missing." }]);
-	});
-
 	test('rejects proximity relation parameters without disabling an otherwise valid proximity query', () => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
@@ -346,7 +295,7 @@ describe('collocation target compilation', () => {
 		expect(issues).toEqual([{ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." }]);
 	});
 
-	test.each(['relsources', 'reltargets'] as const)('blocks unsupported %s requests while preserving the keyword and relation filter', colltype => {
+	test.each(['relsources', 'reltargets'] as const)('compiles %s with the keyword and relation filter', colltype => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
 		const params = target.compile(
@@ -357,15 +306,6 @@ describe('collocation target compilation', () => {
 		);
 
 		expect(params).toEqual({ patt: '[word="ship"]', colltype, reltype: 'aligns', group: 'hit:word:i' });
-		expect(issues).toEqual([{ severity: 'error', blocking: 'collocations.unsupportedType', message: `Collocation type '${colltype}' is not supported yet.` }]);
-	});
-
-	test('rejects an invalid restored context without substituting the proximity default', () => {
-		const target = createCollocationTarget('word');
-		const issues: FormIssue[] = [];
-		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { context: '-1' });
-
-		expect(params).toEqual({ patt: '[word="ship"]', colltype: 'proximity', group: 'hit:word:i' });
-		expect(issues).toEqual([{ severity: 'error', blocking: 'collocations.invalidContext', message: 'Invalid collocation context window.' }]);
+		expect(issues).toEqual([]);
 	});
 });

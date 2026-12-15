@@ -146,16 +146,17 @@ describe('form persistence and restoration', () => {
 		]);
 	});
 
-	test('discards baseline requiredness diagnostics resolved by a restored override', () => {
+	test('checks required outputs after applying the restored query', () => {
 		const builder = createTestBuilder();
 		const form = builder.newForm('search.hits', ContainerRenderer, { target: hitsSearchTarget });
+		expect(restoreForm(builder, { 'f.form': form.id }).submittedResult?.issues).toEqual([{ severity: 'error', message: "Required output 'patt' is missing." }]);
 		const restored = restoreForm(builder, { 'f.form': form.id }, { patt: '[word="water"]' });
 
 		expect(restored.state.rawOverrides).toEqual({ patt: '[word="water"]' });
 		expect(restored.submittedResult).toMatchObject({ params: { patt: '[word="water"]' }, issues: [] });
 	});
 
-	test('compares collocation context with defaults and rejects an invalid override', () => {
+	test('compares the compiled form to the submitted query and leaves differing values intact', () => {
 		const builder = createTestBuilder();
 		const form = builder.newForm('collocations.form', ContainerRenderer, { target: createCollocationTarget('word') });
 		const canonical = restoreForm(builder, { 'f.form': form.id }, { patt: '[word="water"]', colltype: 'proximity', context: 5 });
@@ -163,18 +164,11 @@ describe('form persistence and restoration', () => {
 		expect(canonical.state.rawOverrides).toEqual({ patt: '[word="water"]' });
 		expect(canonical.submittedResult).toMatchObject({ params: { patt: '[word="water"]', colltype: 'proximity', context: 5 }, issues: [] });
 
-		const changed = restoreForm(builder, { 'f.form': form.id }, { patt: '[word="water"]', colltype: 'proximity', context: 6 });
-		expect(changed.state.rawOverrides).toEqual({ patt: '[word="water"]', context: 6 });
-		expect(changed.submittedResult).toMatchObject({ params: { patt: '[word="water"]', context: 6 } });
-
-		const invalid = restoreForm(builder, { 'f.form': form.id }, { patt: '[word="water"]', colltype: 'proximity', context: '-1' });
-		expect(invalid.state.rawOverrides).toEqual({ patt: '[word="water"]', context: '-1' });
-		expect(invalid.submittedResult?.params.patt).toBe('[word="water"]');
-		expect(invalid.submittedResult?.issues).toContainEqual({
-			severity: 'error',
-			blocking: 'collocations.invalidContext',
-			message: 'Invalid collocation context window.',
-		});
+		const params = { patt: '[word="water"]', colltype: 'proximity' as const, context: '-1' };
+		const restored = restoreForm(builder, { 'f.form': form.id }, params);
+		expect(restored.state.rawOverrides).toEqual({ patt: params.patt, context: '-1' });
+		expect(restored.submittedResult).toMatchObject({ params, issues: [] });
+		expect(compileFormNode(form, restored.state, builder.context).params).toEqual({ colltype: 'proximity', context: 5, group: 'hit:word:i' });
 	});
 
 	test('reports dangling scoped parameters and restores fields accepted by the default form for an unknown selector', () => {

@@ -28,15 +28,11 @@ type GatherContext = {
 	};
 };
 
-function reportIssue(context: GatherContext, severity: FormIssue['severity'], message: string): void {
-	context.values.issues.push({ severity, message });
-}
-
 function invoke(context: GatherContext, nodeId: string, callback: () => void): void {
 	try {
 		callback();
 	} catch (error) {
-		reportIssue(context, 'error', `Controller for '${nodeId}' failed: ${error instanceof Error ? error.message : String(error)}`);
+		context.values.issues.push({ severity: 'error', message: `Controller for '${nodeId}' failed: ${error instanceof Error ? error.message : String(error)}` });
 	}
 }
 
@@ -45,10 +41,10 @@ function emitValue(context: GatherContext, nodeId: string, sink: Sink, declared:
 	const emission = { name, value };
 	if (!isValidEmission(emission)) {
 		const knownName = typeof name === 'string' && isFormOutputName(name);
-		reportIssue(context, 'warning', `Controller for '${nodeId}' emitted ${knownName ? 'malformed' : 'unknown'} output '${String(name)}'; ignoring it.`);
+		context.values.issues.push({ severity: 'warning', message: `Controller for '${nodeId}' emitted ${knownName ? 'malformed' : 'unknown'} output '${String(name)}'; ignoring it.` });
 		return;
 	}
-	if (declared && !declared.includes(emission.name)) reportIssue(context, 'warning', `Controller for '${nodeId}' emitted undeclared output '${emission.name}'.`);
+	if (declared && !declared.includes(emission.name)) context.values.issues.push({ severity: 'warning', message: `Controller for '${nodeId}' emitted undeclared output '${emission.name}'.` });
 	sink(emission);
 }
 

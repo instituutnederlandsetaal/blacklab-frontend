@@ -115,6 +115,6 @@ describe('collocation controllers', () => {
 		const result = runtime.compile(form);
 		expect(result.params.patt).toBe(keyword.expert);
 		expect(result.params).not.toHaveProperty('context');
-		expect(result.issues).toContainEqual({ severity: 'error', blocking: true, message: 'Invalid collocation context window.' });
+		expect(result.issues).toContainEqual({ severity: 'error', message: 'Invalid collocation context window.' });
 	});
 });
