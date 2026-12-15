@@ -333,7 +333,7 @@ describe('collocation target compilation', () => {
 		const issues: FormIssue[] = [];
 
 		expect(target.compile([], issues)).toEqual({ colltype: 'proximity', context: 5, group: 'hit:word:i' });
-		expect(issues).toEqual([{ severity: 'error', message: "Required output 'patt' is missing." }]);
+		expect(issues).toEqual([{ severity: 'error', blocking: true, message: "Required output 'patt' is missing." }]);
 	});
 
 	test('rejects proximity relation parameters without disabling an otherwise valid proximity query', () => {
@@ -346,7 +346,7 @@ describe('collocation target compilation', () => {
 		expect(issues).toEqual([{ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." }]);
 	});
 
-	test.each(['relsources', 'reltargets'] as const)('gates unsupported %s requests and removes executable pattern and proximity-only values', colltype => {
+	test.each(['relsources', 'reltargets'] as const)('blocks unsupported %s requests while preserving the keyword and relation filter', colltype => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
 		const params = target.compile(
@@ -356,9 +356,9 @@ describe('collocation target compilation', () => {
 			issues,
 		);
 
-		expect(params).toEqual({ colltype, reltype: 'aligns', group: 'hit:word:i' });
+		expect(params).toEqual({ patt: '[word="ship"]', colltype, reltype: 'aligns', group: 'hit:word:i' });
 		expect(issues).toEqual([
-			{ severity: 'error', message: `Collocation type '${colltype}' is not supported yet.` },
+			{ severity: 'error', blocking: true, message: `Collocation type '${colltype}' is not supported yet.` },
 			{ severity: 'error', message: "Output 'context' is not valid for relation collocations; ignoring it." },
 			{ severity: 'error', message: "Output 'within' is not valid for relation collocations; ignoring it." },
 		]);
@@ -369,8 +369,8 @@ describe('collocation target compilation', () => {
 		const issues: FormIssue[] = [];
 		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { colltype: 'reltargets' });
 
-		expect(params).toEqual({ colltype: 'reltargets', group: 'hit:word:i' });
-		expect(issues).toEqual([{ severity: 'error', message: "Collocation type 'reltargets' is not supported yet." }]);
+		expect(params).toEqual({ patt: '[word="ship"]', colltype: 'reltargets', group: 'hit:word:i' });
+		expect(issues).toEqual([{ severity: 'error', blocking: true, message: "Collocation type 'reltargets' is not supported yet." }]);
 	});
 
 	test('rejects an invalid restored context without substituting the proximity default', () => {
@@ -378,7 +378,7 @@ describe('collocation target compilation', () => {
 		const issues: FormIssue[] = [];
 		const params = target.compile([emission('patt', rawCql('[word="ship"]'))] as FormEmission<(typeof COLLOCATION_OUTPUTS)[number]>[], issues, { context: null });
 
-		expect(params).toEqual({ colltype: 'proximity', group: 'hit:word:i' });
-		expect(issues).toEqual([{ severity: 'error', message: "Restored override 'context' must be a safe non-negative integer or before:after pair." }]);
+		expect(params).toEqual({ patt: '[word="ship"]', colltype: 'proximity', group: 'hit:word:i' });
+		expect(issues).toEqual([{ severity: 'error', blocking: true, message: "Restored override 'context' must be a safe non-negative integer or before:after pair." }]);
 	});
 });

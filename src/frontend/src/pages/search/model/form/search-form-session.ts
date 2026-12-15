@@ -31,6 +31,7 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 	let setup: Promise<unknown> | undefined;
 
 	function submit(snapshot: CompiledFormResult) {
+		if (snapshot.issues.some(issue => issue.blocking)) return snapshot;
 		const { params, targetView, resultPreset } = snapshot;
 		const name = params.colltype !== undefined ? 'hits' : (targetView ?? (params.patt ? 'hits' : 'docs'));
 		results.resetRanges();

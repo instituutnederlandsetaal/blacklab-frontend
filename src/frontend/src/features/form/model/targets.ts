@@ -140,26 +140,29 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 
 			applyStringOverrides(draft, overrides, COLLOCATION_STRING_PARAMS, issues);
 			if (overrides.context !== undefined) draft.context = overrides.context;
-			if (draft.context === null && overrides.context === undefined) issues.push({ severity: 'error', message: 'Invalid collocation context window.' });
-			if (overrides.context === null) issues.push({ severity: 'error', message: `Restored override 'context' must be a safe non-negative integer or before:after pair.` });
+			if (draft.context === null) {
+				issues.push({
+					severity: 'error',
+					blocking: true,
+					message: overrides.context === null ? "Restored override 'context' must be a safe non-negative integer or before:after pair." : 'Invalid collocation context window.',
+				});
+			}
 
 			draft.colltype = overrides.colltype ?? draft.colltype ?? 'proximity';
 			if (draft.colltype === 'proximity' && draft.context === undefined) draft.context = 5;
 
-			if (!draft.patt) issues.push({ severity: 'error', message: "Required output 'patt' is missing." });
+			if (!draft.patt) issues.push({ severity: 'error', blocking: true, message: "Required output 'patt' is missing." });
 			if (draft.colltype === 'proximity') {
 				if (draft.reltype) {
 					issues.push({ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." });
 					draft.reltype = undefined;
 				}
-				if (draft.context === null) draft.patt = undefined;
 			} else {
-				issues.push({ severity: 'error', message: `Collocation type '${draft.colltype}' is not supported yet.` });
+				issues.push({ severity: 'error', blocking: true, message: `Collocation type '${draft.colltype}' is not supported yet.` });
 				if (draft.context != null) issues.push({ severity: 'error', message: "Output 'context' is not valid for relation collocations; ignoring it." });
 				if (draft.within) issues.push({ severity: 'error', message: "Output 'within' is not valid for relation collocations; ignoring it." });
 				draft.context = undefined;
 				draft.within = undefined;
-				draft.patt = undefined;
 			}
 
 			const params: CollocationParams = { colltype: draft.colltype, group: overrides.group ?? draft.group ?? defaultGroup };

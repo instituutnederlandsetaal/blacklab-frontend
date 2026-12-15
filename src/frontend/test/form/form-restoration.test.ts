@@ -169,8 +169,8 @@ describe('form persistence and restoration', () => {
 
 		const invalid = restoreForm(builder, { 'f.form': form.id }, { patt: '[word="water"]', colltype: 'proximity', context: null });
 		expect(invalid.state.rawOverrides).toEqual({ patt: '[word="water"]', context: null });
-		expect(invalid.submittedResult?.params.patt).toBeUndefined();
-		expect(invalid.submittedResult?.issues).toContainEqual({ severity: 'error', message: "Restored override 'context' must be a safe non-negative integer or before:after pair." });
+		expect(invalid.submittedResult?.params.patt).toBe('[word="water"]');
+		expect(invalid.submittedResult?.issues).toContainEqual({ severity: 'error', blocking: true, message: "Restored override 'context' must be a safe non-negative integer or before:after pair." });
 	});
 
 	test('reports dangling scoped parameters and restores fields accepted by the default form for an unknown selector', () => {
