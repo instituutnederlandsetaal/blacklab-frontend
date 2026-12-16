@@ -3,8 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
-import type { CqlAttributeData } from '@/features/cql-query-builder/model';
-import type { CollocationPatternState, CollocateState, FormRuntime } from '@/features/form';
+import type { CollocationPatternState, FormRuntime } from '@/features/form';
 import { restoreSubmittedForm } from '@/pages/search/model/submitted-search';
 
 import { createSearchFormFixture, readSearchFormState, type SearchFormFixture } from './search-form-fixture';
@@ -14,13 +13,13 @@ const field = ids.collocationsField;
 let fixture: SearchFormFixture;
 let runtime: FormRuntime;
 let keyword: CollocationPatternState;
-let collocate: CollocateState;
+let collocate: CollocationPatternState;
 
 beforeEach(() => {
 	fixture = createSearchFormFixture();
 	runtime = fixture.createRuntime();
 	keyword = runtime.state.state.value[field('keyword')] as CollocationPatternState;
-	collocate = runtime.state.state.value[field('collocate')] as CollocateState;
+	collocate = runtime.state.state.value[field('collocate')] as CollocationPatternState;
 });
 afterEach(() => fixture.scope.stop());
 
@@ -29,38 +28,59 @@ describe('collocation controllers', () => {
 		keyword.mode = 'expert';
 		keyword.expert = ' [word="ship"] ';
 		const result = runtime.compile(form);
-		expect(result.params).toMatchObject({ patt: '[word="ship"]', group: 'hit:word:i', context: 5, colltype: 'proximity' });
+		expect(result.params).toMatchObject({ patt: '[word="ship"]', group: 'hit:word:i', context: 5, colltype: 'proximity', scorertype: 'coll-dice' });
 		expect(result.summaries).toEqual([
 			{ label: 'collocations.keywordPattern', value: '[word="ship"]', summaryType: ['patt'] },
 			{ label: 'collocations.collocates', value: 'collocations.anyCollocate', summaryType: ['collpatt'] },
-			{ label: 'collocations.context', value: 'L5/R5', summaryType: ['context'] },
 			{ label: 'collocations.annotation', value: 'word', summaryType: ['group'] },
+			{ label: 'collocations.context', value: 'L5/R5', summaryType: ['context'] },
 		]);
-		collocate.enabled = true;
-		collocate.pattern.mode = 'expert';
-		collocate.pattern.expert = ' [lemma="boat"] ';
+		collocate.mode = 'expert';
+		collocate.expert = ' [lemma="boat"] ';
 		expect(runtime.draft(form).summaries).toContainEqual({ label: 'collocations.collocatePattern', value: '[lemma="boat"]', summaryType: ['collpatt'] });
 	});
 
-	test('persists only the active keyword and enabled collocate while retaining drafts in the live editor', () => {
+	test('persists only the active editors and combines Extended annotations across groups', () => {
 		keyword.simple.fieldState = { value: 'water', caseSensitive: false };
-		(keyword.advanced.tokens[0].rootAttributeGroup.entries[0] as CqlAttributeData).values = ['ship'];
+		keyword.extended = { lemma: { value: 'ship', caseSensitive: true }, pos: ['NOU', 'VRB'] };
 		keyword.expert = '[word="boat"]';
-		collocate.pattern.mode = 'expert';
-		collocate.pattern.expert = '[word="sea"]';
-		for (const mode of ['simple', 'advanced', 'expert'] as const) {
+		collocate.mode = 'extended';
+		collocate.extended = { pos: ['NOU'], word: { value: 'sea', caseSensitive: false } };
+		collocate.expert = '[word="other"]';
+		for (const [mode, patt] of [
+			['simple', '[word="water"]'],
+			['extended', '[lemma="(?-i)ship" & pos="NOU|VRB"]'],
+			['expert', keyword.expert],
+		] as const) {
 			keyword.mode = mode;
 			const result = runtime.compile(form);
+			expect(result.params).toMatchObject({ patt, collpatt: '[word="sea" & pos=l"NOU"]' });
 			const restored = restoreSubmittedForm(runtime, result).state;
 			expect(restored.issues).toEqual([]);
+			expect(restored.rawOverrides).toEqual({});
 			expect(restored.state[field('keyword')]).toMatchObject({ mode });
-			expect(restored.state[field('collocate')]).toMatchObject({ enabled: false, pattern: { expert: '' } });
+			expect(restored.state[field('collocate')]).toMatchObject({ mode: 'extended', extended: collocate.extended, expert: '' });
 			const reopened = fixture.createRuntime();
 			reopened.state.replaceState(restored);
 			expect(reopened.compile(form).params).toEqual(result.params);
 		}
-		collocate.enabled = true;
-		expect(runtime.compile(form).params).toMatchObject({ patt: keyword.expert, collpatt: collocate.pattern.expert });
+		collocate.mode = 'expert';
+		expect(runtime.compile(form).params).toMatchObject({ patt: keyword.expert, collpatt: collocate.expert });
+	});
+
+	test('omits empty collocate restrictions in every mode', () => {
+		keyword.mode = 'expert';
+		keyword.expert = '[]';
+		collocate.simple.fieldState = { value: '   ', caseSensitive: true };
+		collocate.extended = { lemma: { value: ' ', caseSensitive: true }, pos: [] };
+		collocate.expert = '   ';
+		for (const mode of ['simple', 'extended', 'expert'] as const) {
+			collocate.mode = mode;
+			const result = runtime.compile(form);
+			expect(result.issues).toEqual([]);
+			expect(result.params).not.toHaveProperty('collpatt');
+			expect(result.encoded).not.toHaveProperty(['f.coll:collocate']);
+		}
 	});
 
 	test('uses the selected annotation controller for simple drafts and rejects unavailable annotations', () => {
@@ -72,23 +92,21 @@ describe('collocation controllers', () => {
 		expect(restored.issues.map(issue => issue.message)).toEqual([expect.stringContaining("Cannot restore collocation annotation 'missing'")]);
 	});
 
-	test('validates only the enabled collocate and preserves its invalid repeat bounds behind an override', () => {
+	test('validates only the active editor and preserves unavailable selections behind a raw override', () => {
 		keyword.mode = 'expert';
 		keyword.expert = '[]';
-		collocate.pattern.mode = 'advanced';
-		const { properties } = collocate.pattern.advanced.tokens[0];
-		properties.minRepeats = 4;
-		properties.maxRepeats = 2;
+		collocate.extended = { pos: ['missing'] };
 		expect(runtime.draft(form).issues).toEqual([]);
-		collocate.enabled = true;
-		expect(runtime.draft(form).issues).toEqual([{ fieldId: field('collocate'), severity: 'error', message: 'queryForm.invalidRepeat' }]);
+		collocate.mode = 'extended';
+		const issue = { fieldId: field('collocate'), severity: 'error', message: 'queryForm.unavailable' };
+		expect(runtime.draft(form).issues).toEqual([issue]);
 		runtime.state.rawOverrides.value = { collpatt: '[]' };
 		const snapshot = runtime.compile(form);
 		expect(snapshot.issues).toEqual([]);
 		expect(snapshot.params).toMatchObject({ collpatt: '[]' });
 		runtime.state.replaceState(restoreSubmittedForm(runtime, snapshot).state);
 		runtime.clearRawOverride('collpatt');
-		expect(runtime.draft(form).issues).toEqual([{ fieldId: field('collocate'), severity: 'error', message: 'queryForm.invalidRepeat' }]);
+		expect(runtime.draft(form).issues).toEqual([issue]);
 	});
 
 	test('restores a canonical query into the expert editors without redundant field state', () => {
@@ -96,7 +114,7 @@ describe('collocation controllers', () => {
 		const restored = readSearchFormState(runtime, { colltype: 'proximity', ...patterns, context: '03:03' });
 		expect(restored.uiState[ids.root()]).toBe(ids.collocationsSection());
 		expect(restored.state[field('keyword')]).toMatchObject({ mode: 'expert', expert: patterns.patt });
-		expect(restored.state[field('collocate')]).toMatchObject({ enabled: true, pattern: { mode: 'expert', expert: patterns.collpatt } });
+		expect(restored.state[field('collocate')]).toMatchObject({ mode: 'expert', expert: patterns.collpatt });
 		expect(restored.state[field('context')]).toEqual({ before: 3, after: 3 });
 		expect(restored.rawOverrides).toEqual({});
 		runtime.state.replaceState(restored);
@@ -109,7 +127,7 @@ describe('collocation controllers', () => {
 		const state = readSearchFormState(runtime, { 'f.form': ids.searchForm('expert'), 'f.coll:keyword': 'word=ship', colltype: 'proximity', patt: '[word="ship"]', collpatt: '[]', context: '5' });
 		expect(state.uiState[ids.root()]).toBe(ids.collocationsSection());
 		expect(state.state[field('keyword')]).toMatchObject({ mode: 'simple', simple: { fieldState: { value: 'ship' } } });
-		expect(state.state[field('collocate')]).toMatchObject({ enabled: true, pattern: { mode: 'expert', expert: '[]' } });
+		expect(state.state[field('collocate')]).toMatchObject({ mode: 'expert', expert: '[]' });
 		expect(state.rawOverrides).toEqual({});
 	});
 

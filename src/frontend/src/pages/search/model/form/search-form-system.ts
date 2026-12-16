@@ -6,7 +6,6 @@ import type { Customizations } from '@/customization-api/internal/internal-api';
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import { createSearchFormNodeConstructors } from '@/customization-api/shared/form/node-constructors';
 import type { SearchFormWithinAttribute } from '@/customization-api/shared/form/search-form-overrides';
-import { getQueryBuilderStateFromParsedQuery } from '@/features/cql-query-builder/model';
 import {
 	createCollocationTarget,
 	createFormFieldNode,
@@ -48,7 +47,6 @@ import { createCollocationControls } from './collocation-controls';
 import type { BlackLabApi } from '@/shared/api/types';
 import { disambiguatedAnnotationLabel, getAnnotationSubset, getMetadataSubset } from '@/shared/blacklab-helpers/field-groups';
 import { normalizeAnnotationUIType } from '@/shared/blacklab-helpers/normalize/normalize-corpus';
-import { interpretBcqlJson } from '@/shared/blacklab-query/bcql-json-interpreter';
 import debug from '@/shared/debug/debug';
 import type { Translate } from '@/shared/i18n';
 import { optionValues, type Options, type OptionText } from '@/shared/options';
@@ -245,14 +243,12 @@ function createCollocationsSection(
 				label: () => disambiguatedAnnotationLabel(annotation, annotations, translate),
 				field: nodeConstructors.annotation(annotation, { id: `${ids.collocationsControls()}.simple.${annotation.id}`, showLabel: false, controls: 'simple' }),
 			})),
-			options: createQueryBuilderOptions(context, {
-				annotationIds: annotations.map(annotation => annotation.id),
-				defaultAnnotationId: mainAnnotationId,
-			}),
-			parsePattern: async (cql: string) => {
-				const response = await context.blacklabApi.getParsePattern(context.corpus.id, cql);
-				return getQueryBuilderStateFromParsedQuery(interpretBcqlJson(response.parsed.json, mainAnnotationId)).query;
-			},
+			defaultAnnotationId: mainAnnotationId,
+			extendedGroups: extendedAnnotationGroups(context, true).map(({ group, annotations }) => ({
+				value: group.id,
+				label: () => translate.$tAnnotGroupName(group),
+				fields: annotations.map(annotation => nodeConstructors.annotation(annotation, { id: annotation.id, layout: 'horizontal', groupId: group.id })),
+			})),
 		},
 		withinOptions,
 		sentenceElement,
@@ -349,19 +345,24 @@ function createExploreFrequencyForm(context: BuildContext, sharedFilters: FormNo
 	return form;
 }
 
-function createExtendedAnnotationTabs(context: BuildContext): FormNode | null {
-	const { builder, corpus, customizations, translate } = context;
+function extendedAnnotationGroups({ corpus, customizations }: BuildContext, requireForwardIndex = false) {
 	const annotationIds = customizations.searchFormExtendedAnnotationIds();
-	const groups = corpus.annotationGroups
+	return corpus.annotationGroups
 		.filter(group => group.annotatedFieldId === corpus.mainAnnotatedField)
 		.map(group => ({
 			annotations: group.entries
 				.map(annotationId => corpus.allAnnotationsMap[annotationId])
-				.filter((annotation): annotation is NormalizedAnnotation => !!annotation && !annotation.isInternal && annotationIds.includes(annotation.id)),
+				.filter(
+					(annotation): annotation is NormalizedAnnotation => !!annotation && !annotation.isInternal && annotationIds.includes(annotation.id) && (!requireForwardIndex || annotation.hasForwardIndex),
+				),
 			group,
 		}))
 		.filter(({ annotations }) => annotations.length);
+}
 
+function createExtendedAnnotationTabs(context: BuildContext): FormNode | null {
+	const { builder, translate } = context;
+	const groups = extendedAnnotationGroups(context);
 	if (!groups.length) return null;
 
 	const populateTab = (tab: ReturnType<FormBuilder['newContainer']>, annotations: NormalizedAnnotation[], groupId?: string) => {

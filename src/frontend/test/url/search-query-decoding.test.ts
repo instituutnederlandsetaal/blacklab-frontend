@@ -70,7 +70,7 @@ describe('search query decoding', () => {
 		expect(readSubmittedSearch({ context: '5' }).params).toEqual({});
 	});
 
-	test('keeps collocation query parameters separate from result controls', () => {
+	test('restores the collocation scorer as both a form preset and a result control', () => {
 		const { submitted, view } = readSearchQuery(
 			{
 				colltype: 'proximity',
@@ -92,6 +92,7 @@ describe('search query decoding', () => {
 			within: 's',
 			reltype: 'aligns',
 			context: 9,
+			scorertype: 'coll-salience',
 		});
 		expect(view).toMatchObject({ collocationScorer: 'coll-salience', groupBy: [], sort: 'field:title' });
 	});

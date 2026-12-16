@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue';
 
 import { defaults } from '@/pages/search/model/results/results-state';
-import { readSearchQuery, readSearchLink } from '@/pages/search/url/search-query';
+import { readSearchLink, readSearchQuery } from '@/pages/search/url/search-query';
 import type { Corpus } from '@/types/apptypes';
 
 import { debugLog } from '@/shared/debug/debug';
@@ -29,7 +29,11 @@ function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntr
 	const link = readSearchLink(url, window.location.origin);
 	if (!link) return null;
 	const { submitted, view } = readSearchQuery(link.query, defaults.pageSize);
-	const { params, encoded: form } = submitted;
+	// Omit the collocation scorer selection from the history, since it's not relevant for reconstructing the query identity
+	const {
+		params: { scorertype: _scorer, ...params },
+		encoded: form,
+	} = submitted;
 	const { groupBy } = view;
 	return Object.freeze({
 		url: link.href,

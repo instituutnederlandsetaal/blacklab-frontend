@@ -9,7 +9,7 @@ import { parseQuery, stringifyQuery } from 'vue-router';
 
 import * as UIStore from '@/app/legacy-stores/ui-store';
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
-import { FormSystem, createCollocationTarget, type CollocationPatternOptions, type CollocationPatternState, type CollocateState } from '@/features/form';
+import { FormSystem, createCollocationTarget, type CollocationPatternOptions, type CollocationPatternState } from '@/features/form';
 import { writeSearchQuery, readSearchQuery } from '@/pages/search/url/search-query';
 
 import { annotation, createCorpus, createSearchFormFixture, readSearchFormState, selectRenderedForm, type SearchFormFixture } from './search-form-fixture';
@@ -50,7 +50,7 @@ describe('Collocation form', () => {
 		expect(definition.getView(ids.collocationsSectionHeading())).not.toBeNull();
 	});
 
-	test('edits and compiles Collocations through the rendered controls while retaining a disabled collocate draft', async () => {
+	test('shows an optional collocate immediately and restores the chosen scoring method', async () => {
 		const runtime = fixture.createRuntime();
 		runtime.state.uiState.value[ids.root()] = ids.collocationsSection();
 		const wrapper = mount(FormSystem, { attachTo: document.body, props: { runtime } });
@@ -58,27 +58,26 @@ describe('Collocation form', () => {
 		const [keyword, collocate, context] = wrapper.findAll('.blf-collocation-section');
 
 		expect(wrapper.findAll('.blf-collocation-section')).toHaveLength(3);
-		expect(wrapper.findAll('.blf-collocation-pattern-modes button')).toHaveLength(3);
+		expect(collocate.find('.blf-collocation-pattern-editor input[type="checkbox"]').exists()).toBe(false);
 		await keyword.get('.blf-collocation-simple-control input[type="text"]').setValue('ship');
-		const toggle = collocate.get('input[type="checkbox"]');
-		expect(toggle.attributes('aria-expanded')).toBe('false');
-		await toggle.setValue(true);
-		await collocate.get('.blf-collocation-simple-control input[type="text"]').setValue('boat');
-		await toggle.setValue(false);
-		expect(collocate.find('.blf-collocation-pattern-editor').exists()).toBe(false);
+		const filter = collocate.get('.blf-collocation-simple-control input[type="text"]');
+		await filter.setValue('boat');
+		expect(runtime.compile(ids.collocationsForm()).params).toMatchObject({ collpatt: '[word="boat"]' });
+		await filter.setValue('');
 		expect(runtime.compile(ids.collocationsForm()).params).not.toHaveProperty('collpatt');
-		await toggle.setValue(true);
-		expect(toggle.attributes('aria-expanded')).toBe('true');
-		expect((collocate.get('input[type="text"]').element as HTMLInputElement).value).toBe('boat');
+		await filter.setValue('boat');
 
 		const [before, after] = context.findAll('input[type="number"]');
 		expect(before.attributes('min')).toBe('0');
 		await before.setValue('3');
 		await after.setValue('4');
-		const annotationPicker = context.get('.combobox');
+		const annotationPicker = collocate.get('.blf-field-horizontal .combobox');
 		await annotationPicker.get('button').trigger('click');
 		await new DOMWrapper(document.body).get(`.combobox-menu[data-menu-id="${annotationPicker.attributes('data-menu-id')}"] [data-value="lemma"]`).trigger('click');
-		await context.get('input[type=checkbox]').setValue(true);
+		await collocate.get('input[type=checkbox]').setValue(true);
+		const scorerPicker = context.get('.combobox');
+		await scorerPicker.get('button').trigger('click');
+		await new DOMWrapper(document.body).get(`.combobox-menu[data-menu-id="${scorerPicker.attributes('data-menu-id')}"] [data-value="coll-salience"]`).trigger('click');
 
 		const compiled = runtime.compile(ids.collocationsForm());
 		expect(compiled.params).toMatchObject({
@@ -86,8 +85,10 @@ describe('Collocation form', () => {
 			collpatt: '[word="boat"]',
 			context: '3:4',
 			group: 'hit:lemma',
+			scorertype: 'coll-salience',
 		});
-		const query = parseQuery(stringifyQuery(writeSearchQuery({ ...readSearchQuery({}, 20), submitted: compiled })));
+		const query = parseQuery(stringifyQuery(writeSearchQuery({ global: readSearchQuery({}, 20).global, submitted: compiled })));
+		expect(query.scorertype).toBe('coll-salience');
 		expect(Object.keys(query).filter(key => key.startsWith('f.coll:'))).toEqual(['f.coll:keyword', 'f.coll:collocate']);
 		const restored = readSearchFormState(runtime, query);
 		expect(restored.rawOverrides).toEqual({});
@@ -101,13 +102,45 @@ describe('Collocation form', () => {
 		expect(collocate.get('textarea').element.value).toBe('[word="boat"]');
 	});
 
+	test('uses only Extended annotations in each editor, with independent drafts across tabs', async () => {
+		const corpus = createCorpus();
+		corpus.relations.spans = { s: { count: 1 } };
+		const shared = UIStore.getState().search.shared;
+		shared.within.enabled = true;
+		shared.within.elements = [
+			{ value: '', label: 'Document', title: null },
+			{ value: 's', label: 'Sentence', title: null },
+		];
+		const runtime = fixture.createRuntime(corpus);
+		runtime.state.uiState.value[ids.root()] = ids.collocationsSection();
+		const wrapper = mount(FormSystem, { attachTo: document.body, props: { runtime } });
+		const [keyword, collocate, context] = wrapper.findAll('.blf-collocation-section');
+		await keyword.get('input[type=text]').setValue('ship');
+		for (const editor of [keyword, collocate]) {
+			await editor.get('.blf-collocation-pattern-modes button:nth-child(2)').trigger('click');
+			expect(editor.find('.blf-within-field').exists()).toBe(false);
+			expect(editor.findAll('.blf-collocation-extended input[type=text]')).toHaveLength(2);
+		}
+		expect(context.find('.blf-within-field').exists()).toBe(true);
+		expect((keyword.get('input[type=text]').element as HTMLInputElement).value).toBe('ship');
+		await collocate.findAll('input[type=text]')[1].setValue('boat');
+		await collocate.findAll('[role=tab]')[1].trigger('click');
+		const picker = collocate.get('.blf-collocation-extended .combobox');
+		await picker.get('button').trigger('click');
+		await new DOMWrapper(document.body).get(`.combobox-menu[data-menu-id="${picker.attributes('data-menu-id')}"] [data-value="NOU"]`).trigger('click');
+		expect(runtime.compile(ids.collocationsForm()).params).toMatchObject({ patt: '[word="ship"]', collpatt: '[lemma="boat" & pos=l"NOU"]' });
+		await collocate.get('.blf-collocation-pattern-modes button:last-child').trigger('click');
+		expect(collocate.get('textarea').element.value).toBe('[lemma="boat" & pos=l"NOU"]');
+		await collocate.get('textarea').setValue(' ');
+		expect(runtime.compile(ids.collocationsForm()).params).not.toHaveProperty('collpatt');
+	});
+
 	test('disables only the field owning a restored override, including embedded simple editors', async () => {
 		const runtime = fixture.createRuntime();
 		runtime.state.uiState.value[ids.root()] = ids.collocationsSection();
 		runtime.state.rawOverrides.value = { patt: '[word="ship"]' };
 		const wrapper = mount(FormSystem, { props: { runtime } });
 		const [keyword, collocate, context] = wrapper.findAll('.blf-collocation-section');
-		await collocate.get('input[type=checkbox]').setValue(true);
 		expect(keyword.get('input[type=text]').attributes('disabled')).toBeDefined();
 		expect(collocate.get('input[type=text]').attributes('disabled')).toBeUndefined();
 		expect(context.get('input[type=number]').attributes('disabled')).toBeUndefined();
@@ -115,7 +148,7 @@ describe('Collocation form', () => {
 		await nextTick();
 		expect(keyword.get('input[type=text]').attributes('disabled')).toBeUndefined();
 		expect(collocate.get('input[type=text]').attributes('disabled')).toBeDefined();
-		expect(collocate.get('input[type=checkbox]').attributes('disabled')).toBeDefined();
+		expect(collocate.get('.blf-collocation-pattern-modes button').attributes('disabled')).toBeDefined();
 	});
 
 	test('a raw collocation group locks both grouping controls but leaves Explore grouping editable', async () => {
@@ -123,9 +156,10 @@ describe('Collocation form', () => {
 		const group = 'hit:lemma:i,hit:pos:s';
 		runtime.state.replaceState(readSearchFormState(runtime, { colltype: 'proximity', patt: '[word="ship"]', context: '5', group }));
 		const wrapper = mount(FormSystem, { props: { runtime } });
-		const context = wrapper.findAll('.blf-collocation-section')[2];
-		expect(context.get('.combobox button').attributes('disabled')).toBeDefined();
-		expect(context.get('input[type=checkbox]').attributes('disabled')).toBeDefined();
+		const [, collocate, context] = wrapper.findAll('.blf-collocation-section');
+		expect(collocate.get('.blf-field-horizontal .combobox button').attributes('disabled')).toBeDefined();
+		expect(collocate.get('input[type=checkbox]').attributes('disabled')).toBeDefined();
+		expect(context.get('.combobox button').attributes('disabled')).toBeUndefined();
 
 		selectRenderedForm(runtime, ids.exploreForm('frequency'));
 		await nextTick();
@@ -137,12 +171,11 @@ describe('Collocation form', () => {
 		const runtime = fixture.createRuntime();
 		const state = runtime.state.state.value;
 		const keyword = state[ids.collocationsField('keyword')] as CollocationPatternState;
-		const collocate = state[ids.collocationsField('collocate')] as CollocateState;
+		const collocate = state[ids.collocationsField('collocate')] as CollocationPatternState;
 		keyword.mode = 'expert';
 		keyword.expert = ' [word="ship"] ';
-		collocate.enabled = true;
-		collocate.pattern.mode = 'expert';
-		collocate.pattern.expert = ' [pos="N.*"] ';
+		collocate.mode = 'expert';
+		collocate.expert = ' [pos="N.*"] ';
 		state[ids.collocationsField('context')] = { before: 3, after: 4 };
 		state[ids.collocationsField('group')] = { annotation: 'lemma', sensitive: false };
 		state[ids.metadataFilter('author')] = { value: 'Austen', caseSensitive: false };
@@ -179,7 +212,7 @@ describe('Collocation form', () => {
 		}).runtime.value!;
 		const field = runtime.definition.getField(ids.collocationsField('keyword')) as unknown as CollocationPatternOptions;
 
-		expect(field.options.defaultAnnotationId).toBe('word');
+		expect(field.defaultAnnotationId).toBe('word');
 		expect(field.annotationOptions.map(option => option.value)).toEqual(['word', 'lemma', 'word_or_lemma', 'pos']);
 		expect(field.annotationOptions[0].field).toMatchObject({ showLabel: false, controls: 'simple' });
 		expect(optionLabel(field.annotationOptions[0])).toBe('en:word');
@@ -285,7 +318,7 @@ describe('Collocation form', () => {
 	test('allows a customization to remove grouping without changing other controls or the table preset', () => {
 		const unregister = fixture.registry.registerForm({
 			customize(form) {
-				form.graph.getContainer(form.ids.collocationsGroup('context'))!.removeChild(form.ids.collocationsField('group'));
+				form.graph.getContainer(form.ids.collocationsGroup('collocate'))!.removeChild(form.ids.collocationsField('group'));
 			},
 		});
 		try {

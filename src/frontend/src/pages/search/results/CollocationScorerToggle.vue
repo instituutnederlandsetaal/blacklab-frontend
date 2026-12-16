@@ -12,26 +12,22 @@
 				:aria-pressed="model === option.value"
 				@click="model = option.value"
 			>
-				{{ option.label }}
+				{{ optionLabel(option) }}
 			</button>
 		</div>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
-
+import { collocationScorerOptions } from '@/pages/search/model/collocation-scorers';
 import type { BLCollocationScorer } from '@/types/blacklabtypes';
 
 import { useI18n } from '@/shared/i18n';
+import { optionLabel } from '@/shared/options';
 
 withDefaults(defineProps<{ disabled?: boolean }>(), { disabled: false });
 const model = defineModel<BLCollocationScorer>({ required: true });
-const translate = useI18n();
-const options = computed<Array<{ value: BLCollocationScorer; label: string }>>(() => [
-	{ value: 'coll-dice', label: translate.$t('collocations.scorers.dice').toString() },
-	{ value: 'coll-salience', label: translate.$t('collocations.scorers.salience').toString() },
-]);
+const options = collocationScorerOptions(useI18n());
 </script>
 
 <style lang="scss" scoped>

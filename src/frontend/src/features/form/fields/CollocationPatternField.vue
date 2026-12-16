@@ -1,5 +1,5 @@
 <template>
-	<div v-bind="field.rootAttrs" :aria-busy="parsing">
+	<div v-bind="field.rootAttrs">
 		<p v-if="description" class="help-block">{{ description }}</p>
 		<div class="btn-group blf-collocation-pattern-modes" role="group" :aria-label="$t('collocations.patternMode')">
 			<button
@@ -8,7 +8,7 @@
 				type="button"
 				:class="['btn', state.mode === mode ? 'btn-primary active' : 'btn-default']"
 				:aria-pressed="state.mode === mode"
-				:disabled="disabled || parsing"
+				:disabled
 				@click="selectMode(mode)"
 			>
 				{{ $t(labelKey) }}
@@ -28,7 +28,7 @@
 						data-class="btn-default blf-collocation-annotation-button"
 						container="body"
 						hideEmpty
-						:disabled="disabled || parsing"
+						:disabled
 						:model-value="state.simple.annotationId"
 						@update:model-value="changeAnnotation"
 					/>
@@ -36,53 +36,60 @@
 						:field="simpleField"
 						:model-value="state.simple.fieldState"
 						:html-id="`${htmlId}_${state.simple.annotationId}`"
-						:disabled="disabled || parsing"
+						:disabled
 						@update:model-value="state = { ...state, simple: { ...state.simple, fieldState: $event } }"
 					/>
 				</div>
 			</div>
 		</div>
 
-		<QueryBuilderField
-			v-else-if="state.mode === 'advanced'"
-			:id="`${id}.advanced`"
-			:html-id="`${htmlId}_advanced`"
-			:model-value="state.advanced"
-			:options
-			:disabled="disabled || parsing"
-			@update:model-value="state = { ...state, advanced: $event }"
-		/>
+		<template v-else-if="state.mode === 'extended'">
+			<Tabs
+				v-if="tabs.length > 1"
+				:tabs
+				small
+				wrap
+				:aria-label="$t('collocations.patternAnnotation')"
+				:model-value="activeGroup.value"
+				@update:model-value="state = { ...state, extendedGroup: String($event) }"
+			/>
+			<div
+				class="blf-collocation-extended"
+				:id="tabId(htmlId, activeGroup.value, 'panel')"
+				:role="tabs.length > 1 ? 'tabpanel' : undefined"
+				:aria-labelledby="tabs.length > 1 ? tabId(htmlId, activeGroup.value) : undefined"
+			>
+				<FieldRenderer
+					v-for="child in activeGroup.fields"
+					:key="child.id"
+					:field="child"
+					:model-value="state.extended[child.id] ?? child.controller.createDefaultState(child, runtime.definition.context)"
+					:html-id="`${htmlId}_extended_${child.id}`"
+					:disabled
+					@update:model-value="state = { ...state, extended: { ...state.extended, [child.id]: $event } }"
+				/>
+			</div>
+		</template>
 
-		<RawCqlField
-			v-else
-			:id="`${id}.expert`"
-			:html-id="`${htmlId}_expert`"
-			:model-value="state.expert"
-			hide-label
-			:disabled="disabled || parsing"
-			@update:model-value="state = { ...state, expert: $event }"
-		/>
-
-		<p v-if="parsing" class="help-block" aria-live="polite">{{ $t('collocations.preparingAdvanced') }}</p>
-		<p v-else-if="parseError" class="text-danger" role="alert">{{ $t('collocations.advancedParseError') }}</p>
+		<RawCqlField v-else :id="`${id}.expert`" :html-id="`${htmlId}_expert`" :model-value="state.expert" hide-label :disabled @update:model-value="state = { ...state, expert: $event }" />
 	</div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 
-import { queryBuilderStateToPattern } from '@/features/cql-query-builder/model';
 import { simplePatternField, type CollocationPatternComponentProps, type CollocationPatternMode, type CollocationPatternState } from '@/features/form/fields/collocation-pattern-field';
 import { useFormSystemRuntime } from '@/features/form/model/form-runtime-injection';
+import { tabId } from '@/features/form/ui/tab-utils';
 
 import { useFieldPresentation } from './field-presentation';
 
 import { compileCql } from '@/shared/blacklab-query/compile';
 
-import QueryBuilderField from '@/features/form/fields/QueryBuilderField.vue';
 import RawCqlField from '@/features/form/fields/RawCqlField.vue';
 import FieldRenderer from '@/features/form/ui/FieldRenderer.vue';
 import SelectPicker from '@/shared/options/SelectPicker.vue';
+import Tabs from '@/shared/ui/Tabs.vue';
 
 const props = defineProps<CollocationPatternComponentProps>();
 const state = defineModel<CollocationPatternState>({ required: true });
@@ -94,13 +101,22 @@ const activeCql = computed(() => {
 	const pattern = emissions.find(entry => entry.name === 'patt' || entry.name === 'collpatt')?.value;
 	return pattern ? (compileCql(pattern) ?? '') : '';
 });
-const modes: { value: CollocationPatternMode; labelKey: string }[] = [
-	{ value: 'simple', labelKey: 'collocations.modes.simple' },
-	{ value: 'advanced', labelKey: 'collocations.modes.advanced' },
-	{ value: 'expert', labelKey: 'collocations.modes.expert' },
-];
-const parsing = ref(false);
-const parseError = ref(false);
+const modes = computed(() =>
+	(
+		[
+			{ value: 'simple', labelKey: 'collocations.modes.simple' },
+			{ value: 'extended', labelKey: 'search.extended.heading' },
+			{ value: 'expert', labelKey: 'collocations.modes.expert' },
+		] as const
+	).filter(mode => mode.value !== 'extended' || props.extendedGroups.length),
+);
+const tabs = computed(() => props.extendedGroups.map(({ value, label }) => ({ value, label, id: tabId(props.htmlId, value), controls: tabId(props.htmlId, value, 'panel') })));
+const activeGroup = computed(
+	() =>
+		props.extendedGroups.find(group => group.value === state.value.extendedGroup) ??
+		props.extendedGroups.find(group => group.fields.some(child => Object.hasOwn(state.value.extended, child.id))) ??
+		props.extendedGroups[0],
+);
 const simpleField = computed(() => simplePatternField(props, state.value.simple.annotationId));
 
 function changeAnnotation(value: string | string[] | null) {
@@ -116,29 +132,13 @@ function changeAnnotation(value: string | string[] | null) {
 	};
 }
 
-async function selectMode(mode: CollocationPatternMode) {
-	if (props.disabled || parsing.value || mode === state.value.mode) return;
-	parseError.value = false;
+function selectMode(mode: CollocationPatternMode) {
+	if (props.disabled || mode === state.value.mode) return;
 	let next = state.value;
-
-	if (mode === 'advanced' && next.mode === 'simple' && !queryBuilderStateToPattern(next.advanced)) {
-		const cql = activeCql.value;
-		if (cql) {
-			parsing.value = true;
-			try {
-				const advanced = await props.parsePattern(cql);
-				if (!advanced) {
-					parseError.value = true;
-					return;
-				}
-				next = { ...next, advanced };
-			} catch {
-				parseError.value = true;
-				return;
-			} finally {
-				parsing.value = false;
-			}
-		}
+	if (mode === 'extended' && next.mode === 'simple' && !Object.keys(next.extended).length && activeCql.value) {
+		const { annotationId, fieldState } = next.simple;
+		const group = props.extendedGroups.find(group => group.fields.some(child => child.id === annotationId));
+		if (group) next = { ...next, extended: { [annotationId]: fieldState }, extendedGroup: group.value };
 	}
 
 	if (mode === 'expert' && !next.expert.trim()) {
@@ -156,17 +156,12 @@ async function selectMode(mode: CollocationPatternMode) {
 	max-width: 100%;
 }
 
-:deep(.blf-query-builder-field),
-:deep(.bl-querybuilder-root),
-:deep(.bl-token-container) {
+.blf-collocation-extended {
 	min-width: 0;
-	max-width: 100%;
-}
 
-:deep(.bl-token-create) {
-	position: sticky;
-	right: 0;
-	z-index: 1;
+	> :deep(.blf-field:last-child) {
+		margin-bottom: 0;
+	}
 }
 
 .blf-collocation-pattern-modes {

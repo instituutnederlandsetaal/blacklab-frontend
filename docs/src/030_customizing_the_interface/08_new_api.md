@@ -215,7 +215,7 @@ The controller owns the default state, query output, summaries, and persistence.
 
 If a field can recover its value from BlackLab parameters, implement `persistence.encodedValueFromQuery(query, config)`. Return a string for `codec.decode`, or `undefined` to keep the field default. An explicit `f.*` value takes precedence when opening a link. When saving a search, the form omits that key if the hook and `codec.encode` return the same string.
 
-For example, the collocation keyword controller can recover an Expert query from `patt` alone. A Simple or Advanced query can produce the same `patt`, so the form saves the editor state in `f.coll:keyword` to reopen it in the original editor.
+For example, the collocation keyword controller can recover an Expert query from `patt` alone. A Simple or Extended query can produce the same `patt`, so the form saves the editor state in `f.coll:keyword` to reopen it in the original editor.
 
 The component receives the current state as `modelValue` and emits `update:modelValue` with a replacement value. Runtime props such as `modelValue`, `htmlId`, and update listeners must not be supplied in node configuration. A custom component can reuse a built-in controller if it uses the same state shape. The declarations export `FieldComponentProps`, `FieldController`, and the props/state types for each exposed built-in.
 

@@ -42,7 +42,9 @@ Eligibility belongs to the view. Every registered view stays selectable. A collo
 
 ## Collocation queries
 
-For regular searches the view owns grouping and snippet context. For collocations, `group` defines the collocate and `context` defines the search window. Both belong to the submitted query and its history identity, including when opening a `viewgroup`. The form may preset `scorertype` and `sort`. The hits view owns those controls even when a link opens the inactive documents tab.
+For regular searches the view owns grouping and snippet context. For collocations, `group` defines the collocate and `context` defines the search window. Both belong to the submitted query and its history identity, including when opening a `viewgroup`. The form presets `scorertype` from the scoring method selector and may preset `sort`. Opening a link also restores the selector from `scorertype`. The hits view owns those controls even when a link opens the inactive documents tab.
+
+The keyword and collocate editors each offer Simple, Extended and Expert modes. Extended combines the selected annotations across tabs. Leaving the collocate pattern blank omits `collpatt` and counts all tokens in the selected context.
 
 Restoration selects a form by `colltype` and opens `patt` and `collpatt` in its Expert editors unless the link includes editor state. It compiles the fields once, keeps their summaries for history and compares the target’s overridable parameters with the submitted query. Differences such as compound groups disable the corresponding fields and override their outputs until cleared. Submission saves any editor state the final query cannot reproduce, so clearing an override after reloading reveals the same draft.
 

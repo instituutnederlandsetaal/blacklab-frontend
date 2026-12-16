@@ -76,7 +76,7 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 	if (withspans === 'true' || withspans === 'false') params.withspans = withspans === 'true';
 	for (const key of ['collpatt', 'within', 'reltype'] as const) {
 		const value = take(key);
-		if (params.colltype && value !== null) params[key] = value;
+		if (params.colltype && value !== null && (key !== 'collpatt' || value.trim())) params[key] = value;
 	}
 	const context = take('context');
 	const group = take('group');
@@ -96,6 +96,8 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 	const groupId = take('viewgroup');
 	const viewGroup = groupBy.length || collocations ? groupId : null;
 	const scorer = take('scorertype');
+	// A restored scorer also presets the editable form. The view owns subsequent changes.
+	if (collocations && scorer) params.scorertype = scorer;
 	const sort = take('sort');
 	const displayMode = take('groupDisplayMode');
 	const first = integer(takeNumber('first')) ?? 0;
@@ -105,7 +107,7 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 	const view: ResultViewState = {
 		groupBy,
 		viewGroup,
-		collocationScorer: collocations && scorer ? scorer : initialViewState.collocationScorer,
+		collocationScorer: params.scorertype ?? initialViewState.collocationScorer,
 		sort: sort ?? (collocations && !viewGroup ? 'score' : null),
 		groupDisplayMode: groupDisplayModes.find(mode => mode === displayMode) ?? null,
 		customState: readJson(take('resultViewCustomState')),

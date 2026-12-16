@@ -47,7 +47,7 @@ describe('URL query history', () => {
 
 	test('deduplicates queries when only result settings differ', () => {
 		for (const query of ['first=0&number=20&sort=hit:word&scorertype=coll-dice', 'first=40&number=50&sort=-hit:word&scorertype=coll-salience'])
-			history.addEntry({ url: '/test-corpus/search/hits?patt=[]&' + query });
+			history.addEntry({ url: '/test-corpus/search/hits?patt=[]&colltype=proximity&' + query });
 		expect(history.entries).toHaveLength(1);
 	});
 

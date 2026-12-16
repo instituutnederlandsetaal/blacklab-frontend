@@ -54,6 +54,13 @@ const activeOverrides = computed(() =>
 	--blf-text-muted: #777;
 }
 
+.blf-field-debug {
+	display: block;
+	margin-top: 4px;
+	color: var(--blf-text-muted);
+	overflow-wrap: anywhere;
+}
+
 .blf-field-horizontal {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);

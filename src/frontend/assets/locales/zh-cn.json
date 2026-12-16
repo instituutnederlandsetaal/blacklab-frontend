@@ -155,14 +155,10 @@
 		"patternMode": "模式输入方式",
 		"modes": {
 			"simple": "简单",
-			"advanced": "高级",
 			"expert": "专家 BCQL"
 		},
 		"patternAnnotation": "标注",
-		"preparingAdvanced": "正在准备查询生成器…",
-		"advancedParseError": "无法将此模式传入查询生成器。您可以继续使用简单或专家模式。",
-		"restrictCollocate": "限制统计的搭配词",
-		"singleTokenCollocateHelp": "搭配词模式必须匹配单个 token，BlackLab 才能计算关联分数。您可以在该 token 上组合词元和词性等条件。关键词可以包含多个 token。",
+		"singleTokenCollocateHelp": "留空可统计上下文中的所有 token。如需筛选搭配词，请输入仅匹配单个 token 的模式。您可以组合词元和词性等标注条件。",
 		"anyCollocate": "所选上下文中的任何 token 都可以统计为搭配词。",
 		"collocates": "搭配词",
 		"keywordPattern": "关键词模式 (BCQL)",

@@ -149,20 +149,16 @@
 		"heading": "Collocaties zoeken",
 		"sections": {
 			"keyword": "Woord of constructie",
-			"collocate": "Optionele beperking van collocaties",
+			"collocate": "Eigenschappen collocatie",
 			"context": "Context en berekening"
 		},
 		"patternMode": "Invoermodus voor patroon",
 		"modes": {
 			"simple": "Eenvoudig",
-			"advanced": "Geavanceerd",
 			"expert": "Expert-BCQL"
 		},
 		"patternAnnotation": "Annotatie",
-		"preparingAdvanced": "Querybuilder voorbereiden…",
-		"advancedParseError": "Dit patroon kon niet naar de querybuilder worden overgezet. U kunt doorgaan in de eenvoudige of expertmodus.",
-		"restrictCollocate": "Beperk welke collocaties worden geteld",
-		"singleTokenCollocateHelp": "Het collocaatpatroon moet één token opleveren om BlackLab associatiescores te laten berekenen. U kunt voorwaarden zoals lemma en woordsoort op dat token combineren. Het trefwoord mag uit meerdere tokens bestaan.",
+		"singleTokenCollocateHelp": "Laat de velden leeg om alle tokens in de context mee te tellen. Gebruik een patroon dat één token oplevert om collocaties te filteren. U kunt annotaties zoals lemma en woordsoort combineren.",
 		"anyCollocate": "Elk token in de geselecteerde context kan als collocatie worden geteld.",
 		"collocates": "Collocaten",
 		"keywordPattern": "Trefwoordpatroon (BCQL)",

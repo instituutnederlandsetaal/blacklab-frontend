@@ -17,7 +17,7 @@ function checkAnnotations(group: CqlAttributeGroupData, config: QueryBuilderFiel
 	}
 }
 
-export function collectBuilderPattern(config: QueryBuilderFieldConfig, runtime: FormRuntimeContext, state: QueryBuilderFieldState) {
+function collectBuilderPattern(config: QueryBuilderFieldConfig, runtime: FormRuntimeContext, state: QueryBuilderFieldState) {
 	for (const [index, token] of state.tokens.entries()) {
 		const { minRepeats, maxRepeats } = token.properties;
 		if (!Number.isInteger(minRepeats) || minRepeats < 0 || (maxRepeats !== null && (!Number.isInteger(maxRepeats) || maxRepeats < minRepeats))) {
@@ -104,7 +104,7 @@ const tokenCodec = object({
 	decode: ({ operator, entries, ...properties }) => ({ id: restoredId('token'), properties, rootAttributeGroup: { id: restoredId('group'), operator, entries } }),
 });
 
-export const queryBuilderPersistenceCodec = array<QueryBuilderFieldState['tokens'][number], FieldPersistenceContext<QueryBuilderFieldConfig>>(tokenCodec)
+const queryBuilderPersistenceCodec = array<QueryBuilderFieldState['tokens'][number], FieldPersistenceContext<QueryBuilderFieldConfig>>(tokenCodec)
 	.default([])
 	.transform<QueryBuilderFieldState>({
 		encode: state => state.tokens.filter(token => tokenToPatternParts(token).length),

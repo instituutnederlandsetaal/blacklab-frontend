@@ -2,11 +2,7 @@
 	<div v-bind="field.rootAttrs">
 		<label v-if="showLabel" :class="['control-label', field.labelClass]" :for="field.inputId">
 			{{ displayName }}
-			<Debug> [{{ id }}]</Debug>
 		</label>
-		<Debug v-else>
-			<label :class="['control-label', field.labelClass]">[{{ id }}]</label>
-		</Debug>
 
 		<div :class="field.controlsClass">
 			<div class="lexicon">
@@ -61,6 +57,7 @@
 			</div>
 
 			<small v-if="description" class="help-block">{{ description }}</small>
+			<Debug is="small" class="blf-field-debug">[{{ id }}]</Debug>
 		</div>
 	</div>
 </template>

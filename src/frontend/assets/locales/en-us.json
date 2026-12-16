@@ -155,14 +155,10 @@
 		"patternMode": "Pattern input mode",
 		"modes": {
 			"simple": "Simple",
-			"advanced": "Advanced",
 			"expert": "Expert BCQL"
 		},
 		"patternAnnotation": "Annotation",
-		"preparingAdvanced": "Preparing the query builder…",
-		"advancedParseError": "This pattern could not be transferred to the query builder. You can continue in Simple or Expert mode.",
-		"restrictCollocate": "Restrict which collocates are counted",
-		"singleTokenCollocateHelp": "The collocate pattern must match a single token for BlackLab to calculate association scores. You can combine conditions such as lemma and part of speech on that token. The keyword may contain several tokens.",
+		"singleTokenCollocateHelp": "Leave blank to count any token in the context. To filter collocates, enter a pattern that matches a single token. You can combine annotations such as lemma and part of speech.",
 		"anyCollocate": "Any token in the selected context may be counted as a collocate.",
 		"collocates": "Collocates",
 		"keywordPattern": "Keyword pattern (BCQL)",

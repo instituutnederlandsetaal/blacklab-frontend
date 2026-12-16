@@ -1,39 +1,27 @@
-import type { CqlQueryBuilderOptions } from '@/features/cql-query-builder/model';
-import type { QueryBuilderFieldState } from '@/features/form/fields/query-builder-field';
 import type { FieldComponentProps, FieldDefinition } from '@/features/form/model/field-component-props';
 import type { FormFieldNode } from '@/features/form/model/types/form-shape';
 
 import type { Option } from '@/shared/options';
 
-export type CollocationPatternMode = 'simple' | 'advanced' | 'expert';
-
-type CollocationSimplePatternState = {
-	annotationId: string;
-	fieldState: unknown;
-};
+export type CollocationPatternMode = 'simple' | 'extended' | 'expert';
 
 export type CollocationPatternState = {
 	mode: CollocationPatternMode;
-	simple: CollocationSimplePatternState;
-	advanced: QueryBuilderFieldState;
+	simple: { annotationId: string; fieldState: unknown };
+	extended: Record<string, unknown>;
+	extendedGroup?: string;
 	expert: string;
 };
 
-export type CollocateState = {
-	enabled: boolean;
-	pattern: CollocationPatternState;
-};
-
 export type CollocationPatternOptions = {
+	defaultAnnotationId: string;
 	annotationOptions: Array<Option & { field: FormFieldNode }>;
-	options: CqlQueryBuilderOptions;
-	parsePattern: (cql: string) => Promise<QueryBuilderFieldState | null>;
+	/** Embedded fields use their annotation ID as the key in the Extended draft. */
+	extendedGroups: Array<Option & { fields: FormFieldNode[] }>;
 };
 
 export type CollocationPatternDefinition = FieldDefinition<CollocationPatternState, CollocationPatternOptions>;
-export type CollocateDefinition = FieldDefinition<CollocateState, CollocationPatternOptions>;
 export type CollocationPatternComponentProps = FieldComponentProps<CollocationPatternState> & CollocationPatternOptions;
-export type CollocateComponentProps = FieldComponentProps<CollocateState> & CollocationPatternOptions;
 
 export function simplePatternField(config: CollocationPatternOptions, annotationId: string): FormFieldNode {
 	const option = config.annotationOptions.find(option => option.value === annotationId);

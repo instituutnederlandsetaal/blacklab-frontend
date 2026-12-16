@@ -1,7 +1,7 @@
 <template>
 	<fieldset v-bind="field.rootAttrs">
 		<legend v-if="showLabel" :class="field.labelClass">
-			{{ displayName }}<Debug> [{{ id }}]</Debug>
+			{{ displayName }}
 		</legend>
 		<div :class="field.controlsClass">
 			<div v-for="(option, index) in options" :key="index" class="checkbox">
@@ -19,6 +19,7 @@
 				</label>
 			</div>
 			<small v-if="description" class="help-block">{{ description }}</small>
+			<Debug is="small" class="blf-field-debug">[{{ id }}]</Debug>
 		</div>
 	</fieldset>
 </template>

@@ -161,6 +161,7 @@ export function tokenToPatternParts(token: CqlTokenData) {
 	return [beginOfSentence ? xmlTag('s') : null, repeated, endOfSentence ? xmlTag('s', true) : null];
 }
 
+/** Convert the editor draft to a CQL sequence, omitting untouched token placeholders. */
 export function queryBuilderStateToPattern(state: CqlQueryBuilderData) {
 	return sequence(state.tokens.flatMap(tokenToPatternParts));
 }

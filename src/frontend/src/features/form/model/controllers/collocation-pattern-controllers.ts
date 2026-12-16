@@ -1,35 +1,55 @@
-import type { CollocateDefinition, CollocateState, CollocationPatternDefinition, CollocationPatternOptions, CollocationPatternState } from '@/features/form/fields/collocation-pattern-field';
-import { simplePatternField } from '@/features/form/fields/collocation-pattern-field';
-import { collectBuilderPattern, queryBuilderPersistenceCodec } from '@/features/form/model/controllers/query-builder-controller';
+import { simplePatternField, type CollocationPatternDefinition, type CollocationPatternOptions, type CollocationPatternState } from '@/features/form/fields/collocation-pattern-field';
 import { expertQueryPersistenceCodec, expertQueryToPattern } from '@/features/form/model/controllers/raw-cql-query-controller';
 import { annotationValueCodec } from '@/features/form/model/persistence/shared-field-codecs';
 import { defineFieldController, encodeFieldState, gatherPattern, restoreFieldState, type FieldPersistenceContext, type FormRuntimeContext } from '@/features/form/model/types/form-controllers';
+import type { FormFieldNode } from '@/features/form/model/types/form-shape';
 
-import { compileCql } from '@/shared/blacklab-query/compile';
-import { PersistenceCodec } from '@/shared/persistence-codec';
+import { combineCqlPatterns, compileCql } from '@/shared/blacklab-query/compile';
+import { PersistenceCodec, record, scalar } from '@/shared/persistence-codec';
+
+// An annotation can appear on multiple tabs. Collect it once, in form order.
+function extendedFields(config: CollocationPatternOptions, values: Record<string, unknown>) {
+	const fields = new Map<string, FormFieldNode>();
+	for (const group of config.extendedGroups) {
+		for (const field of group.fields) {
+			if (Object.hasOwn(values, field.id)) fields.set(field.id, field);
+		}
+	}
+	for (const id of Object.keys(values)) {
+		if (!fields.has(id)) throw new Error(`Cannot restore collocation annotation '${id}' because it is not available.`);
+	}
+	return fields;
+}
 
 function collocationPatternToNode(config: CollocationPatternOptions, runtime: FormRuntimeContext, state: CollocationPatternState) {
 	if (state.mode === 'expert') return expertQueryToPattern(state.expert);
-	if (state.mode === 'advanced') return collectBuilderPattern(config, runtime, state.advanced);
+	if (state.mode === 'extended') {
+		const patterns = [];
+		for (const [id, field] of extendedFields(config, state.extended)) {
+			const node = gatherPattern(field, state.extended[id], runtime);
+			if (node) patterns.push(node);
+		}
+		return combineCqlPatterns(patterns);
+	}
 	return gatherPattern(simplePatternField(config, state.simple.annotationId), state.simple.fieldState, runtime);
 }
 
 type PatternContext = FieldPersistenceContext<CollocationPatternOptions>;
 
 function defaultPattern({ config, runtime }: PatternContext): CollocationPatternState {
-	const annotationId = config.options.defaultAnnotationId;
+	const annotationId = config.defaultAnnotationId;
 	const field = simplePatternField(config, annotationId);
 	return {
 		mode: 'simple',
 		simple: { annotationId, fieldState: field.controller.createDefaultState(field, runtime) },
-		advanced: queryBuilderPersistenceCodec.decode(null, { config, runtime }),
+		extended: {},
 		expert: '',
 	};
 }
 
-// Only Expert mode can be reconstructed from CQL alone. Simple and Advanced need their own editor state.
 const EXPERT_PREFIX = 'e:';
-const ADVANCED_PREFIX = 'a:';
+const EXTENDED_PREFIX = 'x:';
+const extendedCodec = record(scalar()).default({});
 
 // Only the selected editor contributes to the submitted pattern. The other drafts stay in the live form.
 const pattern = new PersistenceCodec<CollocationPatternState, PatternContext>({
@@ -39,9 +59,14 @@ const pattern = new PersistenceCodec<CollocationPatternState, PatternContext>({
 			const value = expertQueryPersistenceCodec.encode(state.expert, context);
 			return value == null ? null : EXPERT_PREFIX + value;
 		}
-		if (state.mode === 'advanced') {
-			const value = queryBuilderPersistenceCodec.encode(state.advanced, context);
-			return value == null ? null : ADVANCED_PREFIX + value;
+		if (state.mode === 'extended') {
+			const values: Record<string, string> = {};
+			for (const [id, field] of extendedFields(config, state.extended)) {
+				const payload = encodeFieldState(field, state.extended[id], runtime);
+				if (payload != null) values[id] = payload;
+			}
+			const value = extendedCodec.encode(values, context);
+			return value == null ? null : EXTENDED_PREFIX + value;
 		}
 		const { annotationId, fieldState } = state.simple;
 		const field = simplePatternField(config, annotationId);
@@ -52,21 +77,22 @@ const pattern = new PersistenceCodec<CollocationPatternState, PatternContext>({
 		const state = defaultPattern(context);
 		if (payload == null) return state;
 		if (payload.startsWith(EXPERT_PREFIX)) return { ...state, mode: 'expert', expert: expertQueryPersistenceCodec.decode(payload.slice(EXPERT_PREFIX.length), context) };
-		if (payload.startsWith(ADVANCED_PREFIX)) return { ...state, mode: 'advanced', advanced: queryBuilderPersistenceCodec.decode(payload.slice(ADVANCED_PREFIX.length), context) };
+		if (payload.startsWith(EXTENDED_PREFIX)) {
+			const values = extendedCodec.decode(payload.slice(EXTENDED_PREFIX.length), context);
+			const fields = extendedFields(context.config, values);
+			if (!fields.size) return state;
+			for (const [id, field] of fields) state.extended[id] = restoreFieldState(field, values[id], context.runtime);
+			return { ...state, mode: 'extended' };
+		}
 		const { key: annotationId, value } = annotationValueCodec.decode(payload, context);
 		const field = simplePatternField(context.config, annotationId);
 		return { ...state, simple: { annotationId, fieldState: restoreFieldState(field, value, context.runtime) } };
 	},
 });
 
-const collocateCodec = new PersistenceCodec<CollocateState, PatternContext>({
-	encode: (state, context) => (state.enabled ? pattern.encode(state.pattern, context) : null),
-	decode: (payload, context) => ({ enabled: payload != null, pattern: pattern.decode(payload, context) }),
-});
-
 export const keywordController = defineFieldController<'collocation-keyword', CollocationPatternDefinition>({
 	kind: 'collocation-keyword',
-	createDefaultState: (config, runtime) => pattern.decode(null, { config, runtime }),
+	createDefaultState: (config, runtime) => defaultPattern({ config, runtime }),
 	persistence: {
 		key: () => 'coll:keyword',
 		codec: pattern,
@@ -81,19 +107,19 @@ export const keywordController = defineFieldController<'collocation-keyword', Co
 	},
 });
 
-export const collocateController = defineFieldController<'collocate', CollocateDefinition>({
+export const collocateController = defineFieldController<'collocate', CollocationPatternDefinition>({
 	kind: 'collocate',
-	createDefaultState: (config, runtime) => ({ enabled: false, pattern: pattern.decode(null, { config, runtime }) }),
+	createDefaultState: (config, runtime) => defaultPattern({ config, runtime }),
 	persistence: {
 		key: () => 'coll:collocate',
-		codec: collocateCodec,
+		codec: pattern,
 		encodedValueFromQuery: ({ collpatt }) => collpatt && EXPERT_PREFIX + collpatt,
 	},
 	outputs: ['collpatt'],
 	collect(config, runtime, state, emit) {
-		const patt = state.enabled && collocationPatternToNode(config, runtime, state.pattern);
-		if (patt) emit('collpatt', patt);
+		const patt = collocationPatternToNode(config, runtime, state);
 		const cql = patt && compileCql(patt);
+		if (patt && cql) emit('collpatt', patt);
 		return {
 			label: runtime.translate.$t(cql ? 'collocations.collocatePattern' : 'collocations.collocates'),
 			value: cql || runtime.translate.$t('collocations.anyCollocate'),

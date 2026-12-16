@@ -1,7 +1,7 @@
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import {
 	CollocationPatternField,
-	CollocateField,
+	SelectField,
 	CollocationContextField,
 	CollocationGroupingField,
 	WithinField,
@@ -9,12 +9,15 @@ import {
 	collocateController,
 	collocationContextController,
 	collocationGroupingController,
+	collocationScorerController,
 	collocationWithinController,
 	type FormBuilder,
 	type CollocationPatternOptions,
 	type WithinFieldOption,
 	createFormFieldNode,
 } from '@/features/form';
+import { collocationScorerOptions } from '@/pages/search/model/collocation-scorers';
+import { initialViewState } from '@/pages/search/model/results/results-state';
 
 import CollocationSection from '@/features/form/ui/CollocationSection.vue';
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
@@ -31,11 +34,21 @@ export function createCollocationControls(
 		...pattern,
 		description: () => translate.$t('collocations.keywordPatternHelp'),
 	});
-	const collocate = createFormFieldNode(ids.collocationsField('collocate'), collocateController, CollocateField, pattern);
+	const collocate = createFormFieldNode(ids.collocationsField('collocate'), collocateController, CollocationPatternField, {
+		...pattern,
+		description: () => translate.$t('collocations.singleTokenCollocateHelp'),
+	});
 	const context = createFormFieldNode(ids.collocationsField('context'), collocationContextController, CollocationContextField, {});
 	const grouping = createFormFieldNode(ids.collocationsField('group'), collocationGroupingController, CollocationGroupingField, {
 		options: pattern.annotationOptions,
-		defaultAnnotation: pattern.options.defaultAnnotationId,
+		defaultAnnotation: pattern.defaultAnnotationId,
+	});
+	const scorer = createFormFieldNode(ids.collocationsField('scorer'), collocationScorerController, SelectField, {
+		defaultValue: initialViewState.collocationScorer,
+		displayName: () => translate.$t('collocations.scorer'),
+		options: collocationScorerOptions(translate),
+		hideEmpty: true,
+		layout: 'horizontal',
 	});
 	const within =
 		withinOptions.length > 1
@@ -51,7 +64,7 @@ export function createCollocationControls(
 		.newContainer(ids.collocationsControls(), ContainerRenderer, { style: 'max-width: 900px' })
 		.addChildren(
 			builder.newContainer(ids.collocationsGroup('keyword'), CollocationSection, { title: () => translate.$t('collocations.sections.keyword') }).addChildren(keyword),
-			builder.newContainer(ids.collocationsGroup('collocate'), CollocationSection, { title: () => translate.$t('collocations.sections.collocate') }).addChildren(collocate),
-			builder.newContainer(ids.collocationsGroup('context'), CollocationSection, { title: () => translate.$t('collocations.sections.context') }).addChildren(context, within, grouping),
+			builder.newContainer(ids.collocationsGroup('collocate'), CollocationSection, { title: () => translate.$t('collocations.sections.collocate') }).addChildren(collocate, grouping),
+			builder.newContainer(ids.collocationsGroup('context'), CollocationSection, { title: () => translate.$t('collocations.sections.context') }).addChildren(context, within, scorer),
 		);
 }

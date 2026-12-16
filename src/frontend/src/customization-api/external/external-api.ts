@@ -506,7 +506,7 @@ export interface SearchFormIds {
 	/** Returns the ID of a collocation field group. */
 	collocationsGroup(group: 'keyword' | 'collocate' | 'context'): string;
 	/** Returns the ID of a collocation field. */
-	collocationsField(field: 'keyword' | 'collocate' | 'context' | 'within' | 'group'): string;
+	collocationsField(field: 'keyword' | 'collocate' | 'context' | 'within' | 'group' | 'scorer'): string;
 	/** Returns the ID of the within control. */
 	withinField(): string;
 	/** Returns the ID of the area containing shared filters and their summary. */

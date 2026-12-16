@@ -3,8 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { computed, ref } from 'vue';
 
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
-import { createDefaultCqlQueryBuilderData, type CqlAttributeData, type CqlQueryBuilderOptions } from '@/features/cql-query-builder/model';
-import { annotationTextController, createCollocationTarget, createFormFieldNode, FormBuilder, FormRuntime, type FormRuntimeContext } from '@/features/form';
+import { annotationTextController, annotationSelectController, SelectField, createCollocationTarget, createFormFieldNode, FormBuilder, FormRuntime, type FormRuntimeContext } from '@/features/form';
 import type { CollocationPatternState } from '@/features/form/fields/collocation-pattern-field';
 import { createCollocationControls } from '@/pages/search/model/form/collocation-controls';
 import type { DisplaySettingsForRendering } from '@/pages/search/results/table/table-layout';
@@ -72,35 +71,21 @@ const sourceField: NormalizedAnnotatedField = {
 	mainAnnotationId: 'word',
 };
 
-function createQueryBuilderOptions(): CqlQueryBuilderOptions {
-	return {
-		indexId: 'storybook-collocations',
-		defaultAnnotationId: 'word',
-		textDirection: 'ltr',
-		allAnnotationsMap: annotations,
-		annotationOptions: Object.values(annotations).map(annotation => ({
-			value: annotation.id,
-			label: () => annotation.defaultDisplayName,
-		})),
-		autocomplete: async (annotation, term) => {
-			const examples: Record<string, string[]> = {
-				word: ['water', 'waters', 'waterway'],
-				lemma: ['water', 'ship', 'trade'],
-				pos: ['NOUN', 'ADJ', 'VERB'],
-			};
-			return (examples[annotation.id] ?? []).filter(value => value.startsWith(term.toLowerCase()));
-		},
+function annotationField(annotation: NormalizedAnnotation, simple: boolean) {
+	const common = {
+		annotationId: annotation.id,
+		displayName: annotation.defaultDisplayName,
+		showLabel: !simple,
+		layout: simple ? ('vertical' as const) : ('horizontal' as const),
 	};
-}
-
-function parseSingleTokenPattern(cql: string) {
-	const state = createDefaultCqlQueryBuilderData('word');
-	const match = cql.match(/\[\s*([\w-]+)\s*=\s*"(?:\(\?-i\))?([^"]*)"\s*\]/);
-	if (!match) return null;
-	const attribute = state.tokens[0].rootAttributeGroup.entries[0] as CqlAttributeData;
-	attribute.annotationId = match[1];
-	attribute.values = [match[2]];
-	return state;
+	return annotation.values
+		? createFormFieldNode(annotation.id, annotationSelectController, SelectField, { ...common, multiple: true, options: annotation.values })
+		: createFormFieldNode(annotation.id, annotationTextController, TextField, {
+				...common,
+				controls: simple ? 'simple' : 'full',
+				placeholder: `e.g. ${annotation.id === 'lemma' ? 'flow' : 'water'}`,
+				caseSensitive: annotation.caseSensitive,
+			});
 }
 
 function createCollocationForm(translate: Translate): FormRuntime {
@@ -109,7 +94,6 @@ function createCollocationForm(translate: Translate): FormRuntime {
 		translate,
 	};
 	const definition = new FormBuilder(context);
-	const queryBuilderOptions = createQueryBuilderOptions();
 
 	const collocations = createCollocationControls(
 		definition,
@@ -117,17 +101,10 @@ function createCollocationForm(translate: Translate): FormRuntime {
 			annotationOptions: Object.values(annotations).map(annotation => ({
 				value: annotation.id,
 				label: () => annotation.defaultDisplayName,
-				field: createFormFieldNode(`collocations.simple.${annotation.id}`, annotationTextController, TextField, {
-					controls: 'simple',
-					annotationId: annotation.id,
-					displayName: annotation.defaultDisplayName,
-					showLabel: false,
-					placeholder: annotation.id === 'pos' ? 'e.g. NOUN' : `e.g. ${annotation.id === 'lemma' ? 'flow' : 'water'}`,
-					caseSensitive: annotation.caseSensitive,
-				}),
+				field: annotationField(annotation, true),
 			})),
-			options: queryBuilderOptions,
-			parsePattern: async (cql: string) => parseSingleTokenPattern(cql),
+			defaultAnnotationId: 'word',
+			extendedGroups: [{ value: 'annotations', fields: Object.values(annotations).map(annotation => annotationField(annotation, false)) }],
 		},
 		[
 			{ value: '', label: () => 'Anywhere in the document' },
@@ -163,24 +140,24 @@ export const SearchForm: Story = {
 	}),
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByRole('button', { name: 'Advanced' }));
-		await expect(canvas.getByDisplayValue('water')).toBeVisible();
-		await userEvent.click(canvas.getByRole('button', { name: 'Expert BCQL' }));
-		const expert = canvas.getByRole('textbox', { name: 'Corpus Query Language' });
+		const keyword = within(canvas.getByRole('group', { name: 'Word or construction' }));
+		const collocate = within(canvas.getByRole('group', { name: 'Optional collocate restriction' }));
+		await userEvent.click(keyword.getByRole('button', { name: 'Extended' }));
+		await expect(keyword.getByDisplayValue('water')).toBeVisible();
+		await userEvent.click(keyword.getByRole('button', { name: 'Expert BCQL' }));
+		const expert = keyword.getByRole('textbox', { name: 'Corpus Query Language' });
 		await expect(expert).toHaveValue('[word="water"]');
 		await userEvent.clear(expert);
 		await userEvent.type(expert, '[[word="ship"]', { skipClick: true });
-		await userEvent.click(canvas.getByRole('button', { name: 'Simple' }));
-		await expect(canvas.getByDisplayValue('water')).toBeVisible();
-		await userEvent.click(canvas.getByRole('button', { name: 'Expert BCQL' }));
-		await expect(canvas.getByRole('textbox', { name: 'Corpus Query Language' })).toHaveValue('[word="ship"]');
-		const restrict = canvas.getByRole('checkbox', { name: 'Restrict which collocates are counted' });
-		await userEvent.click(restrict);
-		await userEvent.click(canvas.getAllByRole('button', { name: 'Expert BCQL' })[1]);
-		await userEvent.type(canvas.getAllByRole('textbox', { name: 'Corpus Query Language' })[1], '[[pos="NOUN"]');
-		await userEvent.click(restrict);
-		await userEvent.click(restrict);
-		await expect(canvas.getAllByRole('textbox', { name: 'Corpus Query Language' })[1]).toHaveValue('[pos="NOUN"]');
+		await userEvent.click(keyword.getByRole('button', { name: 'Simple' }));
+		await expect(keyword.getByDisplayValue('water')).toBeVisible();
+		await userEvent.click(keyword.getByRole('button', { name: 'Expert BCQL' }));
+		await expect(keyword.getByRole('textbox', { name: 'Corpus Query Language' })).toHaveValue('[word="ship"]');
+		await userEvent.click(collocate.getByRole('button', { name: 'Extended' }));
+		await userEvent.type(collocate.getByRole('textbox', { name: 'Lemma' }), 'ship');
+		await userEvent.click(collocate.getByRole('button', { name: 'Expert BCQL' }));
+		await expect(collocate.getByRole('textbox', { name: 'Corpus Query Language' })).toHaveValue('[lemma="ship"]');
+		await expect(canvas.getByText('Dice coefficient')).toBeVisible();
 	},
 };
 

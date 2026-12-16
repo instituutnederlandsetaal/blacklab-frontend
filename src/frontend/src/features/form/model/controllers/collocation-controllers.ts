@@ -1,5 +1,6 @@
 import type { CollocationContextState } from '@/features/form/fields/collocation-context-field';
 import type { CollocationGroupingDefinition, CollocationGroupingOptions, CollocationGroupingState } from '@/features/form/fields/collocation-grouping-field';
+import type { SingleSelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import type { WithinFieldDefinition, WithinFieldState } from '@/features/form/fields/within-field';
 import type { FieldDefinition } from '@/features/form/model/field-component-props';
 import { defineFieldController, FieldError } from '@/features/form/model/types/form-controllers';
@@ -88,5 +89,20 @@ export const collocationGroupingController = defineFieldController<'collocation-
 		emit('group', [serializeHitGrouping(annotation, sensitive)]);
 		const label = optionLabel(findOption(config.options, annotation) ?? annotation);
 		return { label: runtime.translate.$t('collocations.annotation'), value: sensitive ? `${label} (${runtime.translate.$t('collocations.sensitive')})` : label };
+	},
+});
+
+export const collocationScorerController = defineFieldController<'collocation-scorer', SingleSelectFieldDefinition, { defaultValue: string }>({
+	kind: 'collocation-scorer',
+	createDefaultState: config => config.defaultValue,
+	persistence: {
+		key: () => 'coll:scorer',
+		encodedValueFromQuery: ({ scorertype }, config) => (scorertype && findOption(config.options, scorertype) ? scorertype : undefined),
+		codec: scalar(),
+	},
+	outputs: ['scorertype'],
+	collect(config, runtime, scorer, emit) {
+		checkSelection(config.options, scorer, runtime);
+		emit('scorertype', scorer);
 	},
 });

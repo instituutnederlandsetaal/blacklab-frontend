@@ -1,7 +1,7 @@
 export { annotationSelectController, annotationTextController } from './annotation-controller';
 export { annotationPosController } from './annotation-pos-controller';
 export { keywordController, collocateController } from './collocation-pattern-controllers';
-export { collocationGroupingController, collocationContextController, collocationWithinController } from './collocation-controllers';
+export { collocationGroupingController, collocationScorerController, collocationContextController, collocationWithinController } from './collocation-controllers';
 export { frequencyAnnotationController } from './explore-frequency-controller';
 export { ngramGroupAnnotationController } from './explore-ngram-group-controller';
 export { filterCheckboxController, filterDateController, filterRadioController, filterRangeController, filterSelectController, filterTextController } from './metadata-filter-controller';

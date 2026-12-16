@@ -3,11 +3,7 @@
 		<label v-if="showLabel" :for="`${field.inputId}_year_from`" :class="['control-label', field.labelClass]">
 			{{ displayName }}
 			<small v-if="minDateDisplay && maxDateDisplay" class="text-muted">({{ minDateDisplay }} to {{ maxDateDisplay }})</small>
-			<Debug> [{{ id }}]</Debug>
 		</label>
-		<Debug v-else>
-			<label :class="['control-label', field.labelClass]">[{{ id }}]</label>
-		</Debug>
 
 		<div :class="field.controlsClass">
 			<div>
@@ -50,6 +46,7 @@
 				</button>
 			</div>
 			<small v-if="description" class="help-block">{{ description }}</small>
+			<Debug is="small" class="blf-field-debug">[{{ id }}]</Debug>
 		</div>
 	</div>
 </template>

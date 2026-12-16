@@ -2,11 +2,7 @@
 	<div v-bind="field.rootAttrs">
 		<label v-if="showLabel" :for="field.inputId" :class="['control-label', field.labelClass]">
 			{{ displayName }}
-			<Debug> [{{ id }}]</Debug>
 		</label>
-		<Debug v-else>
-			<label :class="['control-label', field.labelClass]">[{{ id }}]</label>
-		</Debug>
 		<div :class="field.controlsClass">
 			<SelectPicker
 				data-width="100%"
@@ -24,6 +20,7 @@
 				v-model="pickerValue"
 			/>
 			<small v-if="description" class="help-block">{{ description }}</small>
+			<Debug is="small" class="blf-field-debug">[{{ id }}]</Debug>
 		</div>
 	</div>
 </template>
