@@ -13,6 +13,7 @@ import { summary } from '@/features/form/model/form-summary';
 import { annotationValueCodec } from '@/features/form/model/persistence/shared-field-codecs';
 import {
 	defineFieldController,
+	FieldError,
 	encodeFieldState,
 	gatherPattern,
 	restoreFieldState,
@@ -41,8 +42,6 @@ const tokenSequencePersistenceCodec = array(scalar<FieldPersistenceContext<Token
 	},
 	decode(tokens, context) {
 		const { config, runtime } = context;
-		const bounds = tokenSequenceLengthBounds(config);
-		if (tokens.length < bounds.min || tokens.length > bounds.max) throw new Error(`Cannot restore token sequence length ${tokens.length}; expected ${bounds.min}-${bounds.max}.`);
 		return tokens.map((token, index) => {
 			if (token === '*') return createDefaultTokenSequenceToken(config, runtime, index);
 			const { key: fieldId, value } = annotationValueCodec.decode(token, context);
@@ -59,19 +58,16 @@ export const tokenSequenceController = defineFieldController<'token-sequence', T
 	persistence: { key: config => config.persistKey, codec: tokenSequencePersistenceCodec },
 	outputs: ['patt'],
 	collect(config, runtime, state, emit) {
+		const { min, max } = tokenSequenceLengthBounds(config);
+		if (state.length < min || state.length > max) throw new FieldError(runtime.translate.$t('queryForm.invalidLength', { min, max }));
+		const length = summary(toValue(config.lengthDisplayName), state.length.toLocaleString(), undefined, config.groupId);
+		const summaries = length ? [length] : [];
 		const patterns = state.map((token, index) => {
 			const field = createTokenSequenceFieldNode(config, index, token.fieldId);
-			return gatherPattern(field, token.fieldState, runtime) ?? anyToken();
+			return gatherPattern(field, token.fieldState, runtime, summaries) ?? anyToken();
 		});
 		const pattern = sequence(patterns);
 		if (pattern) emit('patt', pattern);
-	},
-	summarize(config, runtime, state, emit) {
-		const length = summary(toValue(config.lengthDisplayName), state.length.toLocaleString(), undefined, config.groupId);
-		if (length) emit(length);
-		state.forEach((token, index) => {
-			const field = createTokenSequenceFieldNode(config, index, token.fieldId);
-			field.controller.summarize?.(field, runtime, token.fieldState, emit);
-		});
+		return summaries;
 	},
 });

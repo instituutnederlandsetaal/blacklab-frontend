@@ -1,21 +1,18 @@
 import { describe, expect, test } from 'vitest';
 
 import {
-	compileFormNode,
-	createFormSubmission,
 	createCollocationTarget,
-	createDefaultFormState,
 	createFormFieldNode,
 	expertQueryController,
 	filterTextController,
 	hitsSearchTarget,
 	parallelController,
 	restoreForm,
+	type CompiledParams,
 	type FieldController,
 } from '@/features/form';
-import { type FormOverrides } from '@/features/form/model/types/blacklab-params';
 
-import { TestTextField, createTestBuilder, createTestContext, testTextController, testTextCodec, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
+import { TestTextField, createTestBuilder, createTestContext, createTestRuntime, testTextController, testTextCodec, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
 
 import { filter } from '@/shared/blacklab-query/nodes';
 import { array, object, scalar } from '@/shared/persistence-codec';
@@ -26,8 +23,8 @@ import RawCqlField from '@/features/form/fields/RawCqlField.vue';
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
 
 describe('form persistence and restoration', () => {
-	function restoreFormState(definition: ReturnType<typeof createTestBuilder>, query: Record<string, unknown>, overrides?: FormOverrides) {
-		return restoreForm(definition, query, overrides).state;
+	function restoreFormState(definition: ReturnType<typeof createTestBuilder>, query: Record<string, unknown>, params?: CompiledParams) {
+		return restoreForm(definition, query, params).state;
 	}
 
 	function createSingleTextForm() {
@@ -71,22 +68,22 @@ describe('form persistence and restoration', () => {
 		const fixture = createSingleTextForm();
 		const query = Object.assign(Object.create(null), { 'f.form': 'search.extended' }) as Record<string, unknown>;
 
-		expect(restoreForm(fixture.definition, query).submittedResult?.formId).toBe('search.extended');
+		expect(restoreForm(fixture.definition, query).summaries).toEqual([]);
 	});
 
 	test('ignores properties from modified object prototype', () => {
 		const fixture = createSingleTextForm();
 		const query = Object.create({ 'f.form': 'search.extended' }) as Record<string, unknown>;
 
-		expect(restoreForm(fixture.definition, query).submittedResult).toBeNull();
+		expect(restoreForm(fixture.definition, query).summaries).toBeNull();
 	});
 
 	test('encodes form and field state under readable scoped keys', () => {
 		const fixture = createSingleTextForm();
-		const state = createDefaultFormState(fixture.definition.context, fixture.definition.getRoot());
-		state.state[fixture.field.id] = { value: 'water' };
+		const runtime = createTestRuntime(fixture.definition);
+		runtime.state.state.value[fixture.field.id] = { value: 'water' };
 
-		const encoded = createFormSubmission(fixture.form, state, fixture.definition.context).encoded;
+		const encoded = runtime.compile(fixture.form.id).encoded;
 
 		expect(encoded).toEqual({
 			'f.form': 'search.extended',
@@ -110,44 +107,16 @@ describe('form persistence and restoration', () => {
 		expect(restored.rawOverrides).toEqual({});
 	});
 
-	test('restores the submitted query, summaries, preset, and diagnostics together', () => {
-		const collect = (...args: Parameters<typeof testTextController.collect>) => {
-			testTextController.collect(...args);
-			throw new Error('compile diagnostic');
-		};
-		const controller: FieldController<'restoration-reuse', TestTextFieldState, TestTextFieldConfig> = {
-			...testTextController,
-			kind: 'restoration-reuse',
-			collect,
-			getResultPreset: () => 'table',
-		};
-		const builder = createTestBuilder();
-		const field = builder.newField('search.extended.word', controller, TestTextField, { annotationId: 'word', displayName: 'Word' });
-		const form = builder.newForm('search.extended', ContainerRenderer, {}).addChildren(field);
-		const restored = restoreForm(
-			builder,
-			{
-				'f.form': form.id,
-				'f.word': 'water',
-				'f.removed': 'stale',
-			},
-			{ patt: '[word="(?i)fire"]' },
-		);
+	test('keeps restored editor summaries and diagnostics separate from query overrides', () => {
+		const { definition, form } = createSingleTextForm();
+		const restored = restoreForm(definition, { 'f.form': form.id, 'f.word': 'water', 'f.removed': 'stale' }, { patt: '[word="(?i)fire"]' });
 
-		expect(restored.submittedResult).toMatchObject({
-			formId: form.id,
-			params: { patt: '[word="(?i)fire"]' },
-			encoded: { 'f.form': form.id, 'f.word': 'water' },
-			summaries: [{ label: 'Word', value: 'water', summaryType: ['patt'] }],
-			resultPreset: 'table',
-		});
-		expect(restored.submittedResult?.issues).toEqual([
-			{ severity: 'warning', message: "No current form field accepts persisted key 'removed'." },
-			{ severity: 'error', message: `Controller for '${field.id}' failed: compile diagnostic` },
-		]);
+		expect(restored.summaries).toEqual([{ label: 'Word', value: 'water', summaryType: ['patt'] }]);
+		expect(restored.state.rawOverrides).toEqual({ patt: '[word="(?i)fire"]' });
+		expect(restored.state.issues).toEqual([{ severity: 'warning', message: "No current form field accepts persisted key 'removed'." }]);
 	});
 
-	test('a restored pattern completes a hits query while preserving the draft error and filter', () => {
+	test('a restored pattern completes a hits query with a persisted filter', () => {
 		const builder = createTestBuilder();
 		const word = builder.newField('word', testTextController, TestTextField, { annotationId: 'word', displayName: 'Word' });
 		const author = builder.newField('author', filterTextController, TextField, { displayName: 'Author', metadataFieldId: 'author' });
@@ -155,10 +124,9 @@ describe('form persistence and restoration', () => {
 		const restored = restoreForm(builder, { 'f.form': form.id, 'f.author': 'Austen' }, { patt: '[word="water"]' });
 
 		expect(restored.state.rawOverrides).toEqual({ patt: '[word="water"]' });
-		expect(restored.submittedResult).toMatchObject({
-			params: { patt: '[word="water"]', filter: 'author:(Austen)' },
-			issues: [{ severity: 'error', message: 'A hits search requires a pattern.' }],
-		});
+		const runtime = createTestRuntime(builder);
+		runtime.state.replaceState(restored.state);
+		expect(runtime.compile(form.id)).toMatchObject({ params: { patt: '[word="water"]', filter: 'author:(Austen)' }, issues: [] });
 	});
 
 	test('opens the replacement collocation form when a customization detaches the original', () => {
@@ -173,7 +141,6 @@ describe('form persistence and restoration', () => {
 		for (const query of [{}, { 'f.form': original.id }]) {
 			const restored = restoreForm(definition, query, { colltype: 'proximity', patt: '[]' });
 			expect(restored.state.uiState.search).toBe(replacement.id);
-			expect(restored.submittedResult?.formId).toBe(replacement.id);
 		}
 	});
 
@@ -193,14 +160,14 @@ describe('form persistence and restoration', () => {
 		const form = builder.newForm('collocations.form', ContainerRenderer, { target: createCollocationTarget('word') });
 		const canonical = restoreForm(builder, { 'f.form': form.id }, { patt: '[word="water"]', colltype: 'proximity', context: 5 });
 
-		expect(canonical.state.rawOverrides).toEqual({ patt: '[word="water"]' });
-		expect(canonical.submittedResult).toMatchObject({ params: { patt: '[word="water"]', colltype: 'proximity', context: 5 }, issues: [] });
+		expect(canonical.state.rawOverrides).toEqual({ patt: '[word="water"]', context: 5 });
 
 		const params = { patt: '[word="water"]', colltype: 'proximity' as const, context: '-1' };
 		const restored = restoreForm(builder, { 'f.form': form.id }, params);
 		expect(restored.state.rawOverrides).toEqual({ patt: params.patt, context: '-1' });
-		expect(restored.submittedResult).toMatchObject({ params, issues: [] });
-		expect(compileFormNode(form, restored.state, builder.context).params).toEqual({ colltype: 'proximity', context: 5, group: 'hit:word:i' });
+		const runtime = createTestRuntime(builder);
+		runtime.state.replaceState(restored.state);
+		expect(runtime.draft(form.id)).toMatchObject({ params, issues: [{ severity: 'error', message: 'collocations.invalidContext' }] });
 	});
 
 	test('reports dangling scoped parameters and restores fields accepted by the default form for an unknown selector', () => {
@@ -265,10 +232,10 @@ describe('form persistence and restoration', () => {
 		const builder = createTestBuilder();
 		const field = builder.newField('search.invalid.word', controller, TestTextField, { annotationId: 'word', displayName: 'Word' });
 		const form = builder.newForm('search.invalid', ContainerRenderer, {}).addChildren(field);
-		const state = createDefaultFormState(builder.context, form);
-		state.state[field.id] = { value: 'water' };
+		const runtime = createTestRuntime(builder);
+		runtime.state.state.value[field.id] = { value: 'water' };
 
-		expect(createFormSubmission(form, state, builder.context).issues).toContainEqual({ severity: 'error', message });
+		expect(runtime.compile(form.id).issues).toContainEqual({ severity: 'error', message });
 
 		const restored = restoreFormState(builder, { 'f.form': form.id, 'f.unknown': 'water' });
 		expect(restored.issues).toContainEqual({ severity: 'error', message });
@@ -289,10 +256,10 @@ describe('form persistence and restoration', () => {
 		const builder = createTestBuilder();
 		const field = builder.newField('search.extended.word', controller, TestTextField, { annotationId: 'word', displayName: 'Word' });
 		const form = builder.newForm('search.extended', ContainerRenderer, {}).addChildren(field);
-		const state = createDefaultFormState(builder.context, form);
-		state.state[field.id] = { value: 'water' };
+		const runtime = createTestRuntime(builder);
+		runtime.state.state.value[field.id] = { value: 'water' };
 
-		const compiled = createFormSubmission(form, state, builder.context);
+		const compiled = runtime.compile(form.id);
 
 		expect(compiled.params.patt).toBe('[word="water"]');
 		expect(compiled.resultPreset).toBe('table');
@@ -308,7 +275,7 @@ describe('form persistence and restoration', () => {
 		expect(restored.issues).toEqual([{ severity: 'warning', message: `Persisted field 'word' for '${fixture.field.id}' has no value.` }]);
 	});
 
-	test('compares supplied overrides without interpreting unscoped query parameters', () => {
+	test('restores only overridable parameters from the submitted query and ignores unscoped fields', () => {
 		const fixture = createSingleTextForm();
 		const query = {
 			'f.form': fixture.form.id,
@@ -317,7 +284,8 @@ describe('form persistence and restoration', () => {
 		};
 
 		expect(restoreForm(fixture.definition, query).state.rawOverrides).toEqual({});
-		expect(restoreForm(fixture.definition, query, { patt: '[word="(?i)fire"]' }).state.rawOverrides).toEqual({ patt: '[word="(?i)fire"]' });
+		const params = { patt: '[word="(?i)fire"]', group: 'hit:lemma', sort: 'field:title' };
+		expect(restoreForm(fixture.definition, query, params).state.rawOverrides).toEqual({ patt: params.patt });
 	});
 
 	test('continues restoring other fields after one controller rejects its payload', () => {
@@ -421,7 +389,7 @@ describe('form persistence and restoration', () => {
 		const result = restoreForm(fixture.definition, { 'f.form': fixture.simple.id }, { patt: '[word="water"]' });
 		const restored = result.state;
 
-		expect(result.submittedResult).toBeNull();
+		expect(result.summaries).toBeNull();
 
 		expect(restored.uiState.search).toBe(fixture.expert.id);
 		expect(restored.state[fixture.rawField.id]).toBe('[word="water"]');
@@ -461,20 +429,19 @@ describe('form persistence and restoration', () => {
 		filters.prependChild(newspapers, { outputWhenActive: emit => emit('filter', filter('category', 'literal', 'newspaper')!) });
 		filters.prependChild(builder.newContainer('search.extended.filters.shared', ContainerRenderer, { title: 'Shared' }));
 		form.addChildren(filters);
-		const definition = builder;
-		const context = createTestContext();
-		const state = createDefaultFormState(context, definition.getRoot());
-		state.uiState[filters.id] = newspapers.id;
+		const runtime = createTestRuntime(builder);
+		runtime.state.uiState.value[filters.id] = newspapers.id;
 
-		const encoded = createFormSubmission(form, state, context).encoded;
+		const encoded = runtime.compile(form.id).encoded;
 
 		expect(encoded['f.tab']).toEqual(['search.extended.filters:search.extended.filters.newspapers']);
 
-		const restored = restoreFormState(definition, encoded, { filter: 'category:(newspaper)' });
+		const restored = restoreFormState(builder, encoded, { filter: 'category:(newspaper)' });
 
 		expect(restored.uiState[filters.id]).toBe(newspapers.id);
 		expect(restored.rawOverrides).toEqual({});
-		expect(createFormSubmission(form, restored, context)).toMatchObject({
+		runtime.state.replaceState(restored);
+		expect(runtime.compile(form.id)).toMatchObject({
 			params: { filter: 'category:(newspaper)' },
 			encoded: {
 				'f.tab': ['search.extended.filters:search.extended.filters.newspapers'],
@@ -594,11 +561,11 @@ describe('form persistence and restoration', () => {
 		const first = builder.newField('search.duplicate.first', firstController, TestTextField, { annotationId: 'word', displayName: 'First' });
 		const second = builder.newField('search.duplicate.second', secondController, TestTextField, { annotationId: 'lemma', displayName: 'Second' });
 		const form = builder.newForm('search.duplicate', ContainerRenderer, {}).addChildren(first, second);
-		const state = createDefaultFormState(builder.context, form);
-		state.state[first.id] = { value: 'water' };
-		state.state[second.id] = { value: 'fire' };
+		const runtime = createTestRuntime(builder);
+		runtime.state.state.value[first.id] = { value: 'water' };
+		runtime.state.state.value[second.id] = { value: 'fire' };
 
-		const compiledIssue = createFormSubmission(form, state, builder.context).issues.find(issue => issue.message.includes(second.id))!;
+		const compiledIssue = runtime.compile(form.id).issues.find(issue => issue.message.includes(second.id))!;
 		expect(compiledIssue).toEqual({ severity: 'error', message: `Duplicate form persistence key 'word' for '${second.id}' and '${first.id}'.` });
 
 		const restored = restoreFormState(builder, { 'f.form': form.id, 'f.word': 'water' });

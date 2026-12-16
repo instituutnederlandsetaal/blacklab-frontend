@@ -1,25 +1,33 @@
 import type { ParallelFieldConfig } from '@/features/form/fields/parallel-field';
 import type { FormBuilder } from '@/features/form/model/builder/form-shape-builder';
-import { compileFormNode, createFormSubmission } from '@/features/form/model/compile/form';
+import { compileFormNode } from '@/features/form/model/compile/form';
 import { expertQueryController, parallelController, restoreCanonicalPatternInParallelField } from '@/features/form/model/controllers';
 import { createDefaultFormState, type NewFormState } from '@/features/form/model/form-state';
 import { findPathToNode, getAllNodes, isContainerNode, walkFormNodes } from '@/features/form/model/form-utils';
-import { FORM_QUERY_KEYS, formQueryCodec } from '@/features/form/model/persistence/query';
-import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
-import { queryOverrides, type FormOverrides } from '@/features/form/model/types/blacklab-params';
+import { FORM_QUERY_KEYS, formQueryCodec, persistenceFields } from '@/features/form/model/persistence/query';
+import { queryOverrides, type CompiledParams } from '@/features/form/model/types/blacklab-params';
 import { restoreFieldState } from '@/features/form/model/types/form-controllers';
-import type { FormIssue } from '@/features/form/model/types/form-output';
-import type { CompiledFormResult } from '@/features/form/model/types/form-result';
+import type { FormIssue, SummaryEntry } from '@/features/form/model/types/form-output';
 import type { FormBoundaryNode, FormFieldNode, FormNode } from '@/features/form/model/types/form-shape';
 
-type RestoredFormState = NewFormState & {
-	issues: FormIssue[];
-};
+import { collectField } from '../compile/gather';
 
 export type RestoredForm = {
-	state: RestoredFormState;
-	submittedResult: CompiledFormResult | null;
+	state: NewFormState & { issues: FormIssue[] };
+	/** Links without a matching form use the submitted query text in history. */
+	summaries: SummaryEntry[] | null;
 };
+
+function matchForm(definition: FormBuilder, requested: FormBoundaryNode | null, canonical: CompiledParams) {
+	if (canonical.colltype) {
+		// A customization can detach a registered form and put a replacement in the graph.
+		const candidates = getAllNodes(definition.getRoot(), 'form').filter(form => form.target.supportedEndpoints.includes('collocations'));
+		return candidates.find(form => form.id === requested?.id) ?? candidates[0] ?? null;
+	}
+	// A stale selector must not turn a regular pattern into a collocation search.
+	if (canonical.patt && requested?.target.supportedEndpoints.includes('collocations')) return null;
+	return requested;
+}
 
 function findExpertFallback(definition: FormBuilder, canonicalPattern: string, canonicalSearchfield: string | undefined): { form: FormBoundaryNode; fieldId: string; state: unknown } | null {
 	for (const form of definition.formsList) {
@@ -37,13 +45,13 @@ function findExpertFallback(definition: FormBuilder, canonicalPattern: string, c
 	return null;
 }
 
-/** Each container opens its first child with a persisted field, including on shared paths. */
-function selectPersistedFieldPaths(node: FormNode, persisted: Set<FormFieldNode>, uiState: NewFormState['uiState']): boolean {
-	if (node.kind === 'field') return persisted.has(node);
+/** Each container opens its first child with a restored field, including on shared paths. */
+function selectRestoredFieldPaths(node: FormNode, restored: Set<FormFieldNode>, uiState: NewFormState['uiState']): boolean {
+	if (node.kind === 'field') return restored.has(node);
 	if (!isContainerNode(node)) return false;
 	let selected = false;
 	for (const child of node.children) {
-		if (selectPersistedFieldPaths(child, persisted, uiState) && !selected) {
+		if (selectRestoredFieldPaths(child, restored, uiState) && !selected) {
 			uiState[node.id] = child.id;
 			selected = true;
 		}
@@ -75,21 +83,15 @@ function restoreTabSelections(definition: FormBuilder, tabs: string[] | undefine
 	return restored;
 }
 
-export function restoreForm(definition: FormBuilder, query: Record<string, unknown>, canonical: FormOverrides = {}): RestoredForm {
+export function restoreForm(definition: FormBuilder, query: Record<string, unknown>, canonical: CompiledParams = {}): RestoredForm {
 	const { fields, metadata } = formQueryCodec.read(query);
 	const selector = metadata.get(FORM_QUERY_KEYS.formSelector);
 	const tabs = metadata.get(FORM_QUERY_KEYS.tabSelections);
 
 	const requestedId = selector?.[0];
 	const requested = definition.getForm(requestedId ?? '');
-	let selected: FormBoundaryNode | undefined = requested ?? undefined;
-	if (canonical.colltype) {
-		const available = getAllNodes(definition.getRoot(), 'form').filter(node => node.target.supportedEndpoints.includes('collocations'));
-		selected = available.find(node => node.id === requestedId) ?? available[0];
-	} else if (canonical.patt && selected?.target.supportedEndpoints.includes('collocations')) {
-		selected = undefined;
-	}
-	const form = selected ?? definition.formsList[0];
+	const matched = matchForm(definition, requested, canonical);
+	const form = matched ?? definition.formsList[0];
 	if (!form) throw new Error('Cannot restore form state because the form builder has no form nodes.');
 	const issues: FormIssue[] = [];
 	if (selector && !requested) {
@@ -97,10 +99,9 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 	}
 
 	const state = createDefaultFormState(definition.context, ...definition.nodeList);
-	const schema = resolvePersistenceSchema(form, definition.context);
-	const persistedFields = new Set<FormFieldNode>();
-	let restoredField = false;
-	for (const [field, key] of schema.keys) {
+	const keys = persistenceFields(walkFormNodes(form, 'field'), definition.context, issues);
+	const restoredFields = new Set<FormFieldNode>();
+	for (const [key, field] of keys) {
 		const values = fields.get(key);
 		fields.delete(key);
 		if (values?.length === 0) {
@@ -108,30 +109,29 @@ export function restoreForm(definition: FormBuilder, query: Record<string, unkno
 			continue;
 		}
 		try {
-			const payload = values ? (values.length === 1 ? values[0] : values) : field.controller.persistence.fromQuery?.(canonical);
+			if (values && values.length > 1) throw new Error('Cannot restore field persistence from multiple URL values.');
+			const payload = values?.[0] ?? field.controller.persistence.encodedValueFromQuery?.(canonical, field);
 			if (payload == null) continue;
-			persistedFields.add(field);
 			state.state[field.id] = restoreFieldState(field, payload, definition.context);
-			restoredField = true;
+			restoredFields.add(field);
 		} catch (error) {
 			issues.push({ severity: 'error', message: `Could not restore persisted field '${key}' for '${field.id}': ${error instanceof Error ? error.message : String(error)}` });
 		}
 	}
-	selectPersistedFieldPaths(form, persistedFields, state.uiState);
+	selectRestoredFieldPaths(form, restoredFields, state.uiState);
 	const restoredTab = restoreTabSelections(definition, tabs, state.uiState, issues);
 	for (const key of fields.keys()) issues.push({ severity: 'warning', message: `No current form field accepts persisted key '${key}'.` });
 
-	const fallback = !canonical.colltype && !restoredField && !restoredTab && canonical.patt ? findExpertFallback(definition, canonical.patt, canonical.searchfield) : null;
+	const fallback = !canonical.colltype && !restoredFields.size && !restoredTab && canonical.patt ? findExpertFallback(definition, canonical.patt, canonical.searchfield) : null;
 	if (fallback) state.state[fallback.fieldId] = fallback.state;
 	const activeForm = fallback?.form ?? form;
 	const path = findPathToNode(definition.getRoot(), activeForm.id) ?? [];
 	for (let i = 1; i < path.length; i++) state.uiState[path[i - 1]] = path[i];
 
-	const result = compileFormNode(activeForm, state, definition.context);
-	state.rawOverrides = queryOverrides(activeForm.target.overridableParams, result.params, canonical);
-	result.issues.unshift(...issues);
+	const { params, summaries } = compileFormNode(activeForm, state, field => collectField(field, state.state[field.id], definition.context));
+	state.rawOverrides = queryOverrides(activeForm.target.overridableParams, params, canonical);
 	return {
-		state: { ...state, issues: [...schema.issues, ...issues] },
-		submittedResult: !fallback && selected ? createFormSubmission(activeForm, state, definition.context, result, schema) : null,
+		state: { ...state, issues },
+		summaries: matched && !fallback ? summaries : null,
 	};
 }

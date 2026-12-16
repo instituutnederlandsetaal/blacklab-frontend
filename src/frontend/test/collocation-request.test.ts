@@ -8,6 +8,7 @@ test.each([
 	['3:4', 's', 'meet_within([], [lemma="boot"], <s/>,-4,3)'],
 	[5, undefined, 'meet([], [lemma="boot"],-5,5)'],
 	[0, undefined, 'meet([], [lemma="boot"],-1,1)'],
+	[undefined, 's', 'meet_within([], [lemma="boot"], <s/>)'],
 	['s', undefined, 'meet_within([], [lemma="boot"], <s/>)'],
 ] as const)('expands context %s within %s for endpoints requiring BCQL', (context, within, patt) => {
 	const params = {

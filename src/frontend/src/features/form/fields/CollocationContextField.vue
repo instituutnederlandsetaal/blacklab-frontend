@@ -10,14 +10,12 @@
 					min="0"
 					:max="MAX_COLLOCATION_DISTANCE"
 					step="1"
-					required
 					:disabled
 					:value="state[side]"
 					@input="state = { ...state, [side]: Number(($event.target as HTMLInputElement).value) }"
 				/>
 			</div>
 		</div>
-		<p v-if="state.before + state.after === 0" class="text-danger" role="alert">{{ $t('collocations.contextRequired') }}</p>
 	</div>
 </template>
 

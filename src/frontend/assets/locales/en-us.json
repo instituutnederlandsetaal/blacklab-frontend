@@ -131,6 +131,14 @@
 		"close": "Close"
 	},
 	"queryForm": {
+		"patternRequired": "Enter a pattern to search for hits.",
+		"invalidDistance": "Enter whole numbers between 0 and 2147483647 for both context distances.",
+		"invalidRepeat": "Token {token} needs non-negative whole repeat counts. The minimum cannot exceed the maximum.",
+		"invalidLength": "Choose between {min} and {max} tokens.",
+		"invalidDate": "Enter a valid date for {field}.",
+		"invalidNumber": "Enter a number for {field}.",
+		"reversedRange": "The lower bound for {field} cannot exceed the upper bound.",
+		"unavailable": "These options are unavailable. Change the selection or reset the form. ({values})",
 		"search": "Search",
 		"explore": "Explore",
 		"collocations": "Collocations",
@@ -167,7 +175,6 @@
 		"invalidContext": "Enter a valid context window or clear the restored context.",
 		"conflictingContext": "Clear the restored context or remove the separate element restriction.",
 		"unsupportedType": "Only proximity searches are available. Reset the form to start a proximity search.",
-		"contextRequired": "The context must include at least one token before or after the keyword.",
 		"within": "Within element",
 		"annotation": "Collocate annotation",
 		"scorer": "Score",

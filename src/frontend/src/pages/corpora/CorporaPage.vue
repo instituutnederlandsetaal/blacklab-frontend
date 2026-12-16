@@ -78,14 +78,14 @@ import { ApiError } from '@/shared/http/error';
 import type { CancelableRequest } from '@/shared/http/request';
 import { useRequestResource } from '@/shared/loadable/request-resource';
 
+import CorpusTable from './CorpusTable.vue';
+import FormatsTable from './FormatsTable.vue';
 import ModalCreateCorpus from '@/pages/corpora/ModalCreateCorpus.vue';
 import ModalCreateFormat from '@/pages/corpora/ModalCreateFormat.vue';
 import ModalShareCorpus from '@/pages/corpora/ModalShare.vue';
 import ModalUpload from '@/pages/corpora/ModalUpload.vue';
 import Modal from '@/shared/ui/Modal.vue';
 import Spinner from '@/shared/ui/Spinner.vue';
-import CorpusTable from './CorpusTable.vue';
-import FormatsTable from './FormatsTable.vue';
 
 const { initialData } = defineProps<{ initialData?: InitialCorporaData }>();
 const { containerClass } = useLayout();

@@ -42,11 +42,18 @@ test.each([
 	{ patt: '[word="d.*"]', interface: simple },
 	{ patt: '[lemma="de"]', interface: simple },
 	{ patt: '[]', group: 'hit:lemma:i', interface: frequency },
-	{ patt: '[]', group: 'hit:unavailable:s', interface: frequency },
 ])('falls back to Expert for a v4 draft the current form cannot express', query => {
 	const runtime = fixture.createRuntime();
 	const { submitted } = readSearchQuery(query, 20);
 	runtime.state.replaceState(restoreSubmittedForm(runtime, submitted).state);
 	expect(runtime.state.uiState.value[ids.searchFormsContainer()]).toBe(ids.searchForm('expert'));
 	expect(runtime.compile(ids.searchForm('expert')).params.patt).toBe(query.patt);
+});
+
+test('a v4 Frequency link keeps an unavailable annotation behind the canonical pattern', () => {
+	const runtime = fixture.createRuntime();
+	const { submitted } = readSearchQuery({ patt: '[]', group: 'hit:unavailable:s', interface: frequency }, 20);
+	const { state } = restoreSubmittedForm(runtime, submitted);
+	expect(state.state[ids.exploreFrequencyAnnotation()]).toBe('unavailable');
+	expect(state.rawOverrides).toEqual({ patt: '[]' });
 });

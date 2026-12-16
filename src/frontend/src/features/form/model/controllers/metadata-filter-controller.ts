@@ -7,12 +7,13 @@ import { createDefaultRangeFieldState, type RangeFieldDefinition } from '@/featu
 import { createDefaultSelectFieldState, type SelectFieldDefinition } from '@/features/form/fields/generic/select-field';
 import { createDefaultTextFieldState, type TextFieldDefinition } from '@/features/form/fields/generic/text-field';
 import { summary } from '@/features/form/model/form-summary';
-import { createBoundsCodec, type OptionsContext, createRangePersistenceCodec, selectionPersistenceCodec, plainTextPersistenceCodec } from '@/features/form/model/persistence/shared-field-codecs';
-import { defineFieldController } from '@/features/form/model/types/form-controllers';
+import { createBoundsCodec, createRangePersistenceCodec, selectionPersistenceCodec, plainTextPersistenceCodec } from '@/features/form/model/persistence/shared-field-codecs';
+import { defineFieldController, FieldError } from '@/features/form/model/types/form-controllers';
+
+import { checkSelection, checkRange } from './validation';
 
 import { booleanNode, filter, filterRange, type LuceneNode } from '@/shared/blacklab-query/nodes';
-import { findOption } from '@/shared/options';
-import { scalar } from '@/shared/persistence-codec';
+import { array, scalar } from '@/shared/persistence-codec';
 import { DateUtils } from '@/shared/utils/date-utils';
 import { tokenizeString } from '@/shared/utils/string-utils';
 
@@ -33,17 +34,16 @@ function metadataPersistKey(config: MetadataFields) {
 	return isBiFieldConfig(config) ? `${config.fromField}-${config.toField}` : config.metadataFieldId;
 }
 
-const radioPersistenceCodec = scalar<OptionsContext>()
-	.default('')
-	.refine((value, { config }) => (!value || findOption(config.options, value) ? undefined : `Cannot restore values no longer present in the current options: ${value}.`));
+const dateParts = array(scalar(), '-');
 
 function encodeDate(value: DateValue) {
-	if (!DateUtils.dateValueToString(value, 'start')) return '';
-	return [value.y, value.m, value.d].join('-').replace(/-+$/, '');
+	const parts = [value.y, value.m, value.d];
+	while (parts.length && !parts.at(-1)) parts.pop();
+	return dateParts.encode(parts, undefined)!;
 }
 
 function decodeDate(value = '') {
-	const [y = '', m = '', d = '', extra] = value.split('-');
+	const [y = '', m = '', d = '', extra] = dateParts.decode(value, undefined);
 	if (extra !== undefined) throw new Error(`Cannot restore date value '${value}' with more than three components.`);
 	return { y, m, d };
 }
@@ -64,20 +64,18 @@ export const filterTextController = defineFieldController<'metadata-filter-text'
 	persistence: { key: metadataPersistKey, codec: plainTextPersistenceCodec },
 	outputs: ['filter'],
 	collect(config, _runtime, state, emit) {
+		const terms = tokenizeString(state.value, true);
 		const node = booleanNode(
 			'or',
-			tokenizeString(state.value, true).map(term => filter(config.metadataFieldId, term.isQuoted ? 'literal' : 'wildcard', term.value)!),
+			terms.map(term => filter(config.metadataFieldId, term.isQuoted ? 'literal' : 'wildcard', term.value)!),
 		) as LuceneNode | null;
 		if (node) emit('filter', node);
-	},
-	summarize(config, _runtime, state, emit) {
-		const entry = summary(
+		return summary(
 			toValue(config.displayName),
-			tokenizeString(state.value, true).map(term => term.value),
+			terms.map(term => term.value),
 			undefined,
 			config.groupId,
 		);
-		if (entry) emit(entry);
 	},
 });
 
@@ -86,13 +84,11 @@ export const filterCheckboxController = defineFieldController<'metadata-filter-c
 	createDefaultState: createDefaultCheckboxFieldState,
 	persistence: { key: metadataPersistKey, codec: selectionPersistenceCodec },
 	outputs: ['filter'],
-	collect(config, _runtime, state, emit) {
+	collect(config, runtime, state, emit) {
+		checkSelection(config.options, state, runtime);
 		const node = filter(config.metadataFieldId, 'literal', state);
 		if (node) emit('filter', node);
-	},
-	summarize(config, _runtime, state, emit) {
-		const entry = summary(toValue(config.displayName), state, undefined, config.groupId, config.options);
-		if (entry) emit(entry);
+		return summary(toValue(config.displayName), state, undefined, config.groupId, config.options);
 	},
 });
 
@@ -101,10 +97,13 @@ export const filterDateController = defineFieldController<'metadata-filter-date'
 	createDefaultState: createDefaultDateFieldState,
 	persistence: { key: metadataPersistKey, codec: datePersistenceCodec },
 	outputs: ['filter'],
-	collect(config, _runtime, state, emit) {
+	collect(config, runtime, state, emit) {
+		const dates = config.range ? [state.startDate, state.endDate] : [state.startDate];
+		if (dates.some(date => !DateUtils.isValidDateValue(date, config.min, config.max))) throw new FieldError(runtime.translate.$t('queryForm.invalidDate', { field: toValue(config.displayName) }));
 		const enteredStart = DateUtils.dateValueToString(state.startDate, 'start');
 		const enteredEnd = DateUtils.dateValueToString(config.range ? state.endDate : state.startDate, 'end');
 		if (!enteredStart && !enteredEnd) return;
+		if (enteredStart && enteredEnd && enteredStart > enteredEnd) throw new FieldError(runtime.translate.$t('queryForm.reversedRange', { field: toValue(config.displayName) }));
 
 		const start = enteredStart || DateUtils.dateValueToString({ d: '1', m: '1', y: '0' }, 'start');
 		const end = enteredEnd || DateUtils.dateValueToString({ d: '31', m: '12', y: '9999' }, 'end');
@@ -117,27 +116,21 @@ export const filterDateController = defineFieldController<'metadata-filter-date'
 				? filter(config.metadataFieldId, 'literal', start)
 				: filterRange(config.metadataFieldId, start, end);
 		if (filterNode) emit('filter', filterNode);
-	},
-	summarize(config, _runtime, state, emit) {
-		const enteredStart = DateUtils.dateValueToString(state.startDate, 'start');
-		const enteredEnd = DateUtils.dateValueToString(config.range ? state.endDate : state.startDate, 'end');
 		const value = [enteredStart && DateUtils.dateValueToDisplayString(state.startDate), config.range && enteredEnd && DateUtils.dateValueToDisplayString(state.endDate)].filter(Boolean).join(' - ');
-		if (value) emit({ label: toValue(config.displayName), value, group: config.groupId });
+		if (value) return { label: toValue(config.displayName), value, group: config.groupId };
 	},
 });
 
 export const filterRadioController = defineFieldController<'metadata-filter-radio', RadioFieldDefinition, MetadataFilterControllerConfig>({
 	kind: 'metadata-filter-radio',
 	createDefaultState: createDefaultRadioFieldState,
-	persistence: { key: metadataPersistKey, codec: radioPersistenceCodec },
+	persistence: { key: metadataPersistKey, codec: scalar().default('') },
 	outputs: ['filter'],
-	collect(config, _runtime, state, emit) {
+	collect(config, runtime, state, emit) {
+		checkSelection(config.options, state, runtime);
 		const node = filter(config.metadataFieldId, 'literal', state);
 		if (node) emit('filter', node);
-	},
-	summarize(config, _runtime, state, emit) {
-		const entry = summary(toValue(config.displayName), state, undefined, config.groupId, config.options);
-		if (entry) emit(entry);
+		return summary(toValue(config.displayName), state, undefined, config.groupId, config.options);
 	},
 });
 
@@ -151,7 +144,8 @@ export const filterRangeController = defineFieldController<'metadata-filter-rang
 	createDefaultState: createDefaultRangeFieldState,
 	persistence: { key: metadataPersistKey, codec: rangePersistenceCodec },
 	outputs: ['filter'],
-	collect(config, _runtime, state, emit) {
+	collect(config, runtime, state, emit) {
+		checkRange(config, runtime, state);
 		if (!state.low.trim() && !state.high.trim()) return;
 		const bounds = [normalizeRangeBound(state.low, '0'), normalizeRangeBound(state.high, '9999')] as const;
 		const fields = isBiFieldConfig(config) ? [config.fromField, config.toField] : [config.metadataFieldId];
@@ -160,10 +154,7 @@ export const filterRangeController = defineFieldController<'metadata-filter-rang
 			fields.map(field => filterRange(field, ...bounds)!),
 		);
 		if (node) emit('filter', node);
-	},
-	summarize(config, _runtime, state, emit) {
-		if (!state.low && !state.high) return;
-		emit({ label: toValue(config.displayName), value: `${state.low || '0'} - ${state.high || '9999'}`, group: config.groupId });
+		return { label: toValue(config.displayName), value: `${state.low || '0'} - ${state.high || '9999'}`, group: config.groupId };
 	},
 });
 
@@ -172,17 +163,11 @@ export const filterSelectController = defineFieldController<'metadata-filter-sel
 	createDefaultState: createDefaultSelectFieldState,
 	persistence: { key: metadataPersistKey, codec: selectionPersistenceCodec },
 	outputs: ['filter'],
-	collect(config, _runtime, state, emit) {
-		const node = filter(
-			config.metadataFieldId,
-			'literal',
-			state.filter(value => value.trim()),
-		);
-		if (node) emit('filter', node);
-	},
-	summarize(config, _runtime, state, emit) {
+	collect(config, runtime, state, emit) {
+		checkSelection(config.options, state, runtime);
 		const values = state.filter(value => value.trim());
-		const entry = summary(toValue(config.displayName), values, undefined, config.groupId, config.options);
-		if (entry) emit(entry);
+		const node = filter(config.metadataFieldId, 'literal', values);
+		if (node) emit('filter', node);
+		return summary(toValue(config.displayName), values, undefined, config.groupId, config.options);
 	},
 });

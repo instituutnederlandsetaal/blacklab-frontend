@@ -13,6 +13,7 @@
 					:id="`${field.inputId}_lower`"
 					v-model="lower"
 					:type="resolvedInputType"
+					:step="resolvedInputType === 'number' ? 'any' : undefined"
 					:placeholder="lowPlaceholder || $t(`filter.range.from`)"
 					:class="['form-control', field.inputClass]"
 					autocomplete="off"
@@ -22,6 +23,7 @@
 					:id="`${field.inputId}_upper`"
 					v-model="upper"
 					:type="resolvedInputType"
+					:step="resolvedInputType === 'number' ? 'any' : undefined"
 					:placeholder="highPlaceholder || $t(`filter.range.to`)"
 					:class="['form-control', field.inputClass]"
 					autocomplete="off"
@@ -51,7 +53,7 @@
 import { computed } from 'vue';
 
 import { useFieldPresentation } from '../field-presentation';
-import type { RangeFieldComponentProps, RangeFieldState } from './range-field';
+import { rangeInputType, type RangeFieldComponentProps, type RangeFieldState } from './range-field';
 import { rawRangeModeOptions } from './range-mode';
 
 import { optionLabel, optionText } from '@/shared/options';
@@ -65,7 +67,7 @@ const emit = defineEmits<{
 
 const field = useFieldPresentation(props);
 const modeEnabled = computed(() => props.showMode || Boolean(props.lowField && props.highField));
-const resolvedInputType = computed(() => props.inputType ?? (modeEnabled.value ? 'number' : 'text'));
+const resolvedInputType = computed(() => rangeInputType(props));
 
 function boundModel(key: 'low' | 'high') {
 	return computed({

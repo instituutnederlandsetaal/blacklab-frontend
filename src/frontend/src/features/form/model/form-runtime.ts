@@ -1,8 +1,12 @@
+import { computed, type ComputedRef } from 'vue';
+
 import type { FormBuilder } from '@/features/form/model/builder/form-shape-builder';
-import { createFormSubmission, compileFormSummary, createSummaryFieldVisitor } from '@/features/form/model/compile';
+import { createFormSubmission, compileFormNode, collectField, type FormDraft, type GatheredValues } from '@/features/form/model/compile';
 import createFormState, { createDefaultFormState } from '@/features/form/model/form-state';
-import type { CompiledFormResult, CompiledFormSummary } from '@/features/form/model/types/form-result';
+import type { CompiledFormResult } from '@/features/form/model/types/form-result';
 import { renderFormNode } from '@/features/form/ui/renderable-graph';
+
+import { compileFilterOverview } from './compile/filter-overview';
 
 /**
  * A reactive form session for one static definition.
@@ -15,28 +19,41 @@ import { renderFormNode } from '@/features/form/ui/renderable-graph';
  */
 export class FormRuntime {
 	public readonly state;
-	private readonly summaryFieldVisitor;
+	private readonly fieldCache: Record<string, ComputedRef<GatheredValues>> = {};
+	public readonly cachedFieldValues = ({ id }: { id: string }) => this.fieldCache[id].value;
 
 	public constructor(public readonly definition: FormBuilder) {
-		this.state = createFormState(createDefaultFormState(definition.context, ...definition.nodeList));
-		this.summaryFieldVisitor = createSummaryFieldVisitor(this.state.state, definition.context);
+		const { context, nodeList } = definition;
+		this.state = createFormState(createDefaultFormState(context, ...nodeList));
+		for (const node of nodeList) {
+			if (node.kind === 'field') this.fieldCache[node.id] = computed(() => collectField(node, this.state.state.value[node.id], context));
+		}
 	}
 
 	public renderableGraph() {
-		return renderFormNode(this.definition.getRoot(), { state: this.state });
+		return renderFormNode(this.definition.getRoot(), this);
+	}
+
+	private form(formId: string) {
+		const form = this.definition.getForm(formId);
+		if (!form) throw new Error(`Cannot compile unknown form '${formId}'.`);
+		return form;
+	}
+
+	public draft(formId: string) {
+		return compileFormNode(this.form(formId), this.state.getReactiveState(), this.cachedFieldValues);
 	}
 
 	public compile(formId: string): CompiledFormResult {
-		const form = this.definition.getForm(formId);
-		if (!form) throw new Error(`Cannot compile unknown form '${formId}'.`);
-		return createFormSubmission(form, this.state.getReactiveState(), this.definition.context);
+		return this.createSubmission(this.draft(formId));
 	}
 
-	/** Compile the live projection, recollecting only fields whose reactive dependencies changed. */
-	public compileSummary(formId: string): CompiledFormSummary {
-		const form = this.definition.getForm(formId);
-		if (!form) throw new Error(`Cannot compile summary for unknown form '${formId}'.`);
-		return compileFormSummary(form, this.state.getReactiveState(), this.definition.context, this.summaryFieldVisitor);
+	public createSubmission(draft: FormDraft): CompiledFormResult {
+		return createFormSubmission(draft, this.state.state.value, this.definition.context);
+	}
+
+	public filterOverview(formId: string) {
+		return compileFilterOverview(this.form(formId), this.state.getReactiveState(), this.cachedFieldValues);
 	}
 
 	public reset() {

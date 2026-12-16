@@ -4,7 +4,7 @@ import { DOMWrapper, mount } from '@vue/test-utils';
 import { describe, expect, test } from 'vitest';
 import { defineComponent, h, nextTick, type PropType } from 'vue';
 
-import { createFormFieldNode, defineFieldController, FormRuntime, FormSystem, restoreFieldState, type NamedFieldDefinition } from '@/features/form';
+import { createFormFieldNode, defineFieldController, FormRuntime, FormSystem, restoreFieldState, restoreForm, type NamedFieldDefinition } from '@/features/form';
 import { createDefaultTextFieldState, type TextFieldDefinition, type TextFieldState } from '@/features/form/fields/generic/text-field';
 import type { TokenSequenceCreateField, TokenSequenceFieldConfig, TokenSequenceFieldState } from '@/features/form/fields/token-sequence-field';
 import { tokenSequenceController } from '@/features/form/model/controllers/token-sequence-controller';
@@ -140,9 +140,7 @@ const gatheredChildController = defineFieldController<'token-sequence-gathered-c
 		}
 		const pattern = annotation(config.annotationId, 'wildcard', state.value);
 		if (pattern) emit('patt', pattern);
-	},
-	summarize(_config, _runtime, state, emit) {
-		if (state.value) emit({ label: 'Child', value: state.value });
+		if (state.value) return { label: 'Child', value: state.value };
 	},
 });
 
@@ -209,7 +207,7 @@ describe('token sequence composite field', () => {
 
 			expect(compiled.params).not.toHaveProperty('patt');
 			expect(compiled.issues).toContainEqual({ severity: 'error', message: "Controller for 'explore.ngram.tokens' failed: embedded child error" });
-			expect(compiled.summaries.filter(summary => summary.label === 'Child').map(summary => summary.value)).toEqual(['throw', 'water']);
+			expect(compiled.summaries).toEqual([]);
 		});
 
 		test('fails compound collection when a child emits an unexpected output', () => {
@@ -322,29 +320,24 @@ describe('token sequence composite field', () => {
 			runtime.state.state.value[field.id] = restoreFieldState(field, '*,word=boot', runtime.definition.context);
 			expect(runtime.compile('explore.ngram').params).toEqual(result.params);
 		});
-		test('round-trips indexed child-controller state through its one scoped field value', () => {
-			const { runtime } = createFixture();
-			runtime.state.state.value['explore.ngram.tokens'] = [
+		test('restores tokens with different editors and escaped delimiters from the submitted query', () => {
+			const { runtime, sequence } = createFixture();
+			const tokens = [
 				{ fieldId: 'word', fieldState: { value: 'a,b;c=d', caseSensitive: false } },
 				{ fieldId: 'lemma', fieldState: { exact: false, lemma: 'lopen' } },
 			] satisfies TokenSequenceFieldState;
-			const encoded = runtime.compile('explore.ngram').encoded['f.ngram-tokens'];
+			runtime.state.state.value[sequence.id] = tokens;
+			const { encoded, params } = runtime.compile('explore.ngram');
 
-			const restored = restoreFieldState(runtime.definition.getField('explore.ngram.tokens')!, encoded!, runtime.definition.context);
-			expect(restored).toEqual([
-				{ fieldId: 'word', fieldState: { value: 'a,b;c=d', caseSensitive: false } },
-				{ fieldId: 'lemma', fieldState: { exact: false, lemma: 'lopen' } },
-			]);
+			const restored = restoreForm(runtime.definition, encoded, params).state;
+			expect(restored.state[sequence.id]).toEqual(tokens);
 		});
 
-		test('restoration rejects token counts below the configured minimum', () => {
+		test.each([1, 9])('retains %i tokens outside the configured length and reports a field error', count => {
 			const { runtime, sequence } = createFixture({ size: 'large' }, 2);
-			expect(() => restoreFieldState(sequence, 'word=', runtime.definition.context)).toThrow('Cannot restore token sequence length 1; expected 2-5.');
-		});
-
-		test('restoration rejects token counts above the configured maximum', () => {
-			const { runtime, sequence } = createFixture();
-			expect(() => restoreFieldState(sequence, Array.from({ length: 9 }, () => 'word=').join(','), runtime.definition.context)).toThrow('Cannot restore token sequence length 9; expected 1-5.');
+			const payload = Array(count).fill('*').join(',');
+			runtime.state.state.value[sequence.id] = restoreFieldState(sequence, payload, runtime.definition.context);
+			expect(runtime.compile('explore.ngram')).toMatchObject({ encoded: { 'f.ngram-tokens': payload }, issues: [{ severity: 'error', message: 'queryForm.invalidLength' }] });
 		});
 
 		test('restoration rejects unavailable child field ids', () => {

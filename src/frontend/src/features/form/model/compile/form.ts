@@ -1,50 +1,48 @@
 import type { NewFormState } from '@/features/form/model/form-state';
 import { encodeFormQuery } from '@/features/form/model/persistence/query';
-import { resolvePersistenceSchema } from '@/features/form/model/persistence/schema';
-import type { AnyFormTarget } from '@/features/form/model/targets';
-import { applyQueryOverrides } from '@/features/form/model/types/blacklab-params';
+import type { FormParams } from '@/features/form/model/types/blacklab-params';
 import type { FormRuntimeContext } from '@/features/form/model/types/form-controllers';
-import type { FormEmission, FormIssue } from '@/features/form/model/types/form-output';
-import type { CompiledFormResult, CompiledFormSummary } from '@/features/form/model/types/form-result';
-import type { FormBoundaryNode } from '@/features/form/model/types/form-shape';
+import type { FormIssue, SummaryEntry } from '@/features/form/model/types/form-output';
+import type { CompiledFormResult } from '@/features/form/model/types/form-result';
+import type { FormBoundaryNode, FormFieldNode } from '@/features/form/model/types/form-shape';
 
-import { collectFormSummaryValues, collectFormValues, type FormFieldVisitor } from './gather';
+import { gather, controllerIssue, type GatheredValues, type QueryState, type ReadFieldValues } from './gather';
 
-function compileTarget(target: AnyFormTarget, emissions: readonly FormEmission[], issues: FormIssue[]) {
+export type FormDraft = {
+	form: FormBoundaryNode;
+	params: FormParams;
+	summaries: SummaryEntry[];
+	issues: FormIssue[];
+	tabs: Set<string>;
+	fields: ReadonlyMap<FormFieldNode, GatheredValues>;
+};
+
+export function compileFormNode(node: FormBoundaryNode, state: QueryState, readField: ReadFieldValues): FormDraft {
+	const { target } = node;
+	const { emissions, fields, issues, summaries, tabs } = gather(node, state, readField);
 	const accepted = emissions.filter(({ name }) => {
 		if (target.acceptedFieldOutputs.includes(name)) return true;
 		issues.push({ severity: 'warning', message: `The form target does not accept output '${name}'; ignoring it.` });
 		return false;
 	});
-	return target.compile(accepted, issues);
+	const params = target.compile(accepted, issues, state.rawOverrides);
+	return { form: node, params, summaries, issues, tabs, fields };
 }
 
-export function compileFormNode(node: FormBoundaryNode, state: NewFormState, context: FormRuntimeContext) {
-	const { emissions, ...collected } = collectFormValues(node, state, context);
-	return {
-		...(node.target.defaultResultPreset !== undefined ? { resultPreset: node.target.defaultResultPreset } : {}),
-		...collected,
-		formId: node.id,
-		params: compileTarget(node.target, emissions, collected.issues),
-		...(node.target.targetView ? { targetView: node.target.targetView } : {}),
-	};
-}
-
-/** Compile the live-summary projection without resolving persistence or result-preset channels. */
-export function compileFormSummary(node: FormBoundaryNode, state: NewFormState, context: FormRuntimeContext, fieldVisitor?: FormFieldVisitor): CompiledFormSummary {
-	const { emissions, issues, summaries } = collectFormSummaryValues(node, state, context, fieldVisitor);
-	const params = compileTarget(node.target, emissions, issues);
-	return { params: applyQueryOverrides(node.target.overridableParams, params, state.rawOverrides), summaries };
-}
-
-export function createFormSubmission(
-	node: FormBoundaryNode,
-	state: NewFormState,
-	context: FormRuntimeContext,
-	compiled = compileFormNode(node, state, context),
-	schema = resolvePersistenceSchema(node, context),
-): CompiledFormResult {
-	const { tabs, ...result } = compiled;
-	result.params = applyQueryOverrides(node.target.overridableParams, result.params, state.rawOverrides);
-	return { ...result, encoded: encodeFormQuery(result, tabs, state.state, context, schema) };
+export function createFormSubmission(draft: FormDraft, state: NewFormState['state'], context: FormRuntimeContext): CompiledFormResult {
+	const { form, params, summaries } = draft;
+	const { targetView, defaultResultPreset } = form.target;
+	const issues = [...draft.issues];
+	let resultPreset;
+	for (const [field, values] of draft.fields) {
+		if (!field.controller.getResultPreset || values.issues.some(issue => issue.fieldId || issue.severity === 'error')) continue;
+		try {
+			resultPreset = field.controller.getResultPreset(field, context, state[field.id]);
+			if (resultPreset !== undefined) break;
+		} catch (error) {
+			issues.push(controllerIssue(field, error));
+		}
+	}
+	const encoded = encodeFormQuery(draft, state, context, issues);
+	return { formId: form.id, params, summaries, issues, encoded, targetView, resultPreset: resultPreset === undefined ? defaultResultPreset : resultPreset };
 }

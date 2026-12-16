@@ -131,6 +131,14 @@
 		"close": "关闭"
 	},
 	"queryForm": {
+		"patternRequired": "请输入匹配模式以搜索命中项。",
+		"invalidDistance": "请为左右上下文距离输入 0 到 2147483647 之间的整数。",
+		"invalidRepeat": "第 {token} 个词的重复次数必须是非负整数，最小值不能大于最大值。",
+		"invalidLength": "请选择 {min} 到 {max} 个词。",
+		"invalidDate": "请为 {field} 输入有效的日期。",
+		"invalidNumber": "请为 {field} 输入数字。",
+		"reversedRange": "{field} 的下限不能大于上限。",
+		"unavailable": "以下选项不可用。请更改选择或重置表单。({values})",
 		"search": "查询",
 		"explore": "探索",
 		"collocations": "搭配词",
@@ -167,7 +175,6 @@
 		"invalidContext": "请输入有效的上下文范围，或清除已恢复的上下文。",
 		"conflictingContext": "请清除恢复的上下文或移除单独的元素限制。",
 		"unsupportedType": "目前仅支持邻近搜索。请重置表单以开始邻近搜索。",
-		"contextRequired": "上下文必须在关键词前后至少包含一个 token。",
 		"within": "元素范围",
 		"annotation": "搭配词标注",
 		"scorer": "评分",

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import type { CqlAttributeData } from '@/features/cql-query-builder/model';
 import type { CollocationPatternState, CollocateState, FormRuntime } from '@/features/form';
-import { restoreSubmittedForm, submittedSearchFromResult } from '@/pages/search/model/submitted-search';
+import { restoreSubmittedForm } from '@/pages/search/model/submitted-search';
 
 import { createSearchFormFixture, readSearchFormState, type SearchFormFixture } from './search-form-fixture';
 
@@ -39,7 +39,7 @@ describe('collocation controllers', () => {
 		collocate.enabled = true;
 		collocate.pattern.mode = 'expert';
 		collocate.pattern.expert = ' [lemma="boat"] ';
-		expect(runtime.compileSummary(form).summaries).toContainEqual({ label: 'collocations.collocatePattern', value: '[lemma="boat"]', summaryType: ['collpatt'] });
+		expect(runtime.draft(form).summaries).toContainEqual({ label: 'collocations.collocatePattern', value: '[lemma="boat"]', summaryType: ['collpatt'] });
 	});
 
 	test('persists only the active keyword and enabled collocate while retaining drafts in the live editor', () => {
@@ -51,7 +51,7 @@ describe('collocation controllers', () => {
 		for (const mode of ['simple', 'advanced', 'expert'] as const) {
 			keyword.mode = mode;
 			const result = runtime.compile(form);
-			const restored = restoreSubmittedForm(runtime, submittedSearchFromResult(result)).state;
+			const restored = restoreSubmittedForm(runtime, result).state;
 			expect(restored.issues).toEqual([]);
 			expect(restored.state[field('keyword')]).toMatchObject({ mode });
 			expect(restored.state[field('collocate')]).toMatchObject({ enabled: false, pattern: { expert: '' } });
@@ -70,6 +70,25 @@ describe('collocation controllers', () => {
 		const restored = readSearchFormState(runtime, { ...encoded, 'f.coll:collocate': 'missing=value' });
 		expect(restored.state[field('keyword')]).toMatchObject({ simple: keyword.simple });
 		expect(restored.issues.map(issue => issue.message)).toEqual([expect.stringContaining("Cannot restore collocation annotation 'missing'")]);
+	});
+
+	test('validates only the enabled collocate and preserves its invalid repeat bounds behind an override', () => {
+		keyword.mode = 'expert';
+		keyword.expert = '[]';
+		collocate.pattern.mode = 'advanced';
+		const { properties } = collocate.pattern.advanced.tokens[0];
+		properties.minRepeats = 4;
+		properties.maxRepeats = 2;
+		expect(runtime.draft(form).issues).toEqual([]);
+		collocate.enabled = true;
+		expect(runtime.draft(form).issues).toEqual([{ fieldId: field('collocate'), severity: 'error', message: 'queryForm.invalidRepeat' }]);
+		runtime.state.rawOverrides.value = { collpatt: '[]' };
+		const snapshot = runtime.compile(form);
+		expect(snapshot.issues).toEqual([]);
+		expect(snapshot.params).toMatchObject({ collpatt: '[]' });
+		runtime.state.replaceState(restoreSubmittedForm(runtime, snapshot).state);
+		runtime.clearRawOverride('collpatt');
+		expect(runtime.draft(form).issues).toEqual([{ fieldId: field('collocate'), severity: 'error', message: 'queryForm.invalidRepeat' }]);
 	});
 
 	test('restores a canonical query into the expert editors without redundant field state', () => {
@@ -94,15 +113,19 @@ describe('collocation controllers', () => {
 		expect(state.rawOverrides).toEqual({});
 	});
 
-	test('isolates a malformed keyword draft from other fields', () => {
-		const restored = readSearchFormState(runtime, { colltype: 'proximity', 'f.coll:keyword': 'invalid', context: '0:4', group: 'hit:lemma' });
+	test.each([
+		{ draft: 'invalid', error: 'Expected a key and value.' },
+		{ draft: ['word=ship', 'word=boat'], error: 'multiple URL values' },
+	])('isolates an invalid keyword draft ($error) and preserves the submitted pattern', ({ draft, error }) => {
+		const restored = readSearchFormState(runtime, { colltype: 'proximity', 'f.coll:keyword': draft, patt: '[]', context: '0:4', group: 'hit:lemma' });
 		expect(restored.state[field('keyword')]).toMatchObject({ mode: 'simple', expert: '' });
-		expect(restored.issues.map(issue => issue.message)).toEqual([expect.stringContaining('Expected a key and value.')]);
+		expect(restored.issues.map(issue => issue.message)).toEqual([expect.stringContaining(error)]);
+		expect(restored.rawOverrides).toEqual({ patt: '[]' });
 		runtime.state.replaceState(restored);
-		expect(runtime.compile(form).params).toMatchObject({ context: '0:4', group: 'hit:lemma' });
+		expect(runtime.compile(form).params).toMatchObject({ patt: '[]', context: '0:4', group: 'hit:lemma' });
 	});
 
-	test.each(['s', '0', undefined])('keeps context %s outside the token window editor', context => {
+	test.each(['s', '0'])('keeps context %s outside the token window editor', context => {
 		const restored = readSearchFormState(runtime, { colltype: 'proximity', patt: '[]', context });
 		expect(restored.rawOverrides).toEqual({ context: context === 's' ? 's' : 0 });
 		runtime.state.replaceState(restored);
@@ -143,7 +166,7 @@ describe('collocation controllers', () => {
 			'f.coll:context': '4:3',
 		});
 		runtime.state.replaceState(restored);
-		const submitted = submittedSearchFromResult(runtime.compile(form));
+		const submitted = runtime.compile(form);
 		runtime.state.replaceState(restoreSubmittedForm(runtime, submitted).state);
 		expect(runtime.state.rawOverrides.value).toEqual({ patt: '[]', group: 'hit:lemma:i', context: 's' });
 		for (const key of ['patt', 'group', 'context']) runtime.clearRawOverride(key);
@@ -154,14 +177,16 @@ describe('collocation controllers', () => {
 		{ before: -1, after: 5 },
 		{ before: 3.5, after: 5 },
 		{ before: Number.MAX_SAFE_INTEGER + 1, after: 5 },
-		{ before: 0, after: 0 },
-	])('prevents submission for invalid context $before:$after', window => {
+	])('omits invalid context $before:$after from the query and summary', window => {
 		keyword.mode = 'expert';
 		keyword.expert = '[word="ship"]';
 		runtime.state.state.value[field('context')] = window;
 		const result = runtime.compile(form);
 		expect(result.params.patt).toBe(keyword.expert);
 		expect(result.params).not.toHaveProperty('context');
-		expect(result.issues).toContainEqual({ severity: 'error', message: 'Invalid collocation context window.' });
+		expect(result.summaries.some(entry => entry.summaryType.includes('context'))).toBe(false);
+		expect(result.issues).toEqual([{ fieldId: field('context'), severity: 'error', message: 'queryForm.invalidDistance' }]);
+		expect(result.encoded['f.coll:context']).toBe(`${window.before}:${window.after}`);
+		expect(restoreSubmittedForm(runtime, result).state.state[field('context')]).toEqual(window);
 	});
 });

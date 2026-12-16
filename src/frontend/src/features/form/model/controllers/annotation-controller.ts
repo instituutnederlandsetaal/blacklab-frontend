@@ -6,6 +6,8 @@ import { summary } from '@/features/form/model/form-summary';
 import { selectionPersistenceCodec } from '@/features/form/model/persistence/shared-field-codecs';
 import { defineFieldController, type FieldControllerConfig } from '@/features/form/model/types/form-controllers';
 
+import { checkSelection } from './validation';
+
 import { annotation, sequence } from '@/shared/blacklab-query/nodes';
 import { bool, object, scalar } from '@/shared/persistence-codec';
 import { tokenizeString } from '@/shared/utils/string-utils';
@@ -43,9 +45,7 @@ export const annotationTextController = defineFieldController<'annotation-text',
 		if (!state.value.trim()) return;
 		const pattern = sequence(tokenizeString(state.value, true).map(term => annotation(config.annotationId, 'wildcard', term.value, state.caseSensitive ? { caseSensitive: true } : undefined)));
 		if (pattern) emit('patt', pattern);
-	},
-	summarize(config, _runtime, state, emit) {
-		if (state.value.trim()) emit({ label: toValue(config.displayName), value: state.value, group: config.groupId });
+		return { label: toValue(config.displayName), value: state.value, group: config.groupId };
 	},
 });
 
@@ -54,12 +54,10 @@ export const annotationSelectController = defineFieldController<'annotation-sele
 	createDefaultState: createDefaultSelectFieldState,
 	persistence: { key: config => config.annotationId, codec: selectionPersistenceCodec },
 	outputs: ['patt'],
-	collect(config, _runtime, state, emit) {
+	collect(config, runtime, state, emit) {
+		checkSelection(config.options, state, runtime);
 		const pattern = annotation(config.annotationId, 'literal', state);
 		if (pattern) emit('patt', pattern);
-	},
-	summarize(config, _runtime, state, emit) {
-		const entry = summary(toValue(config.displayName), state, undefined, config.groupId, config.options);
-		if (entry) emit(entry);
+		return summary(toValue(config.displayName), state, undefined, config.groupId, config.options);
 	},
 });

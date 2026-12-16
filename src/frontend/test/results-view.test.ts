@@ -112,7 +112,7 @@ async function flush() {
 
 const submitted = shallowRef<SubmittedSearch>();
 function selectSearch(params: SubmittedQuery = { patt: 'first' }, view = 'hits') {
-	submitted.value = { params, form: {} };
+	submitted.value = { params, encoded: {} };
 	results.selectView(view);
 }
 
@@ -301,7 +301,7 @@ describe('ResultsView', () => {
 		expect(api.blacklabApi.getHits).toHaveBeenCalledOnce();
 		expect(requests[0].request.cancel).not.toHaveBeenCalled();
 
-		submitted.value = { params: { patt: 'second' }, form: {} };
+		submitted.value = { params: { patt: 'second' }, encoded: {} };
 		await nextTick();
 		expect(api.blacklabApi.getHits).toHaveBeenCalledTimes(2);
 		expect(api.blacklabApi.getHits.mock.calls[1][1]).toMatchObject({ patt: 'second' });

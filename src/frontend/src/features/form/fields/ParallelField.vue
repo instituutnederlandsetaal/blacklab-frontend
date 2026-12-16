@@ -3,11 +3,6 @@
 		<div :class="field.formGroupClass">
 			<label class="control-label" :for="`${htmlId}_picker`">{{ $t('search.parallel.searchSourceVersion') }}</label>
 			<SelectPicker :options="sourceOptions" v-model="sourceModel" data-menu-width="grow" hideEmpty :disabled :data-id="`${htmlId}_picker`" />
-			<transition name="flash">
-				<span v-if="errorNoParallelSourceVersion" class="error">
-					{{ $t('search.parallel.errorNoSourceVersion') }}
-				</span>
-			</transition>
 		</div>
 
 		<section class="blf-parallel-query" v-if="sourceModel">
@@ -20,7 +15,6 @@
 				@update:model-value="setValueForChildState(sourceModel, $event)"
 			/>
 		</section>
-		<span v-else class="error">{{ $t('search.parallel.errorNoSourceVersion') }}</span>
 
 		<div :class="field.formGroupClass">
 			<label class="control-label">{{ $t('search.parallel.andCompareWithTargetVersions') }}</label>
@@ -153,31 +147,11 @@ label {
 	text-align: left;
 }
 
-.error {
-	color: red;
-	margin: 0.5em 0 0 1em;
-	font-weight: bold;
-}
-
 .blf-parallel-query {
 	h4 {
 		font-size: 1rem;
 		font-weight: 600;
 		margin: 0 0 6px;
 	}
-}
-
-@keyframes flash {
-	0%,
-	100% {
-		opacity: 1;
-	}
-	50% {
-		opacity: 0.1;
-	}
-}
-
-.flash-enter-active {
-	animation: flash 0.5s ease-in-out 2;
 }
 </style>

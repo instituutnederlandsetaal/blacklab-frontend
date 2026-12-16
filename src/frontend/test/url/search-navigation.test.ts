@@ -278,7 +278,8 @@ describe('search URLs and browser history', () => {
 
 	test('preserves a within-only collocation request without adding a five-token limit', async () => {
 		const { activeSearchParameters } = await setup(`${path}/hits?patt=[]&colltype=proximity&within=s`);
-		expect(activeSearchParameters.value).toMatchObject({ context: 0, within: 's' });
+		expect(activeSearchParameters.value).toMatchObject({ within: 's' });
+		expect(activeSearchParameters.value?.context).toBeUndefined();
 	});
 
 	test('keeps canonical collocation grouping and group identity together across pagination', async () => {
@@ -482,7 +483,7 @@ describe('search URLs and browser history', () => {
 		await sync.run(() => searchForm.reset());
 		expect(router.currentRoute.value.fullPath).toBe(`${path}?tag=demo#form`);
 		router.back();
-		await vi.waitFor(() => expect(submittedSearch.current.value?.form['f.late']).toBe('saved'));
+		await vi.waitFor(() => expect(submittedSearch.current.value?.encoded['f.late']).toBe('saved'));
 	});
 
 	test('rapid navigation and leaving search cancel stale reads', async () => {

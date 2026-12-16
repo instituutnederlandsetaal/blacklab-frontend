@@ -131,6 +131,14 @@
 		"close": "Sluiten"
 	},
 	"queryForm": {
+		"patternRequired": "Voer een patroon in om treffers te zoeken.",
+		"invalidDistance": "Voer voor beide contextafstanden gehele getallen tussen 0 en 2147483647 in.",
+		"invalidRepeat": "Kies voor token {token} gehele aantallen herhalingen vanaf nul. Het minimum mag niet groter zijn dan het maximum.",
+		"invalidLength": "Kies tussen {min} en {max} tokens.",
+		"invalidDate": "Voer een geldige datum in voor {field}.",
+		"invalidNumber": "Voer een getal in voor {field}.",
+		"reversedRange": "De ondergrens voor {field} mag niet groter zijn dan de bovengrens.",
+		"unavailable": "Deze opties zijn niet beschikbaar. Wijzig de selectie of herstel het formulier. ({values})",
 		"search": "Zoeken",
 		"explore": "Verkennen",
 		"collocations": "Collocaties",
@@ -167,7 +175,6 @@
 		"invalidContext": "Vul een geldige contextgrootte in of wis de herstelde context.",
 		"conflictingContext": "Wis de herstelde context of verwijder de afzonderlijke beperking tot een element.",
 		"unsupportedType": "U kunt alleen zoeken op nabijheid. Wis het formulier om een nieuwe zoekopdracht te starten.",
-		"contextRequired": "De context moet ten minste één token voor of na het trefwoord bevatten.",
 		"within": "Binnen element",
 		"annotation": "Collocatieannotatie",
 		"scorer": "Score",

@@ -7,6 +7,8 @@ import { summary } from '@/features/form/model/form-summary';
 import { createRangePersistenceCodec, selectionPersistenceCodec, plainTextPersistenceCodec } from '@/features/form/model/persistence/shared-field-codecs';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
 
+import { checkSelection, checkRange } from './validation';
+
 import { within, withinAttribute, withinAttributeRange } from '@/shared/blacklab-query/nodes';
 import { tokenizedStringValues } from '@/shared/utils/string-utils';
 
@@ -30,10 +32,7 @@ export const withinAttributeTextController = defineFieldController<'within-attri
 		if (!value.length) return;
 		emit('patt', within(config.elementName, withinAttribute(config.attributeName, 'wildcard', value)));
 		emit('withspans', true);
-	},
-	summarize(config, _runtime, state: TextFieldState, emit) {
-		const entry = summary(toValue(config.displayName), tokenizedStringValues(state.value, true), ['filter'], config.groupId);
-		if (entry) emit(entry);
+		return summary(toValue(config.displayName), value, ['filter'], config.groupId);
 	},
 });
 
@@ -42,21 +41,13 @@ export const withinAttributeSelectController = defineFieldController<'within-att
 	createDefaultState: createDefaultSelectFieldState,
 	persistence: { key: withinAttributePersistKey, codec: selectionPersistenceCodec },
 	outputs: ['patt', 'withspans'],
-	collect(config, _runtime, state, emit) {
+	collect(config, runtime, state, emit) {
+		checkSelection(config.options, state, runtime);
 		const value = state.filter(value => value.trim());
 		if (!value.length) return;
 		emit('patt', within(config.elementName, withinAttribute(config.attributeName, 'literal', value)));
 		emit('withspans', true);
-	},
-	summarize(config, _runtime, state, emit) {
-		const entry = summary(
-			toValue(config.displayName),
-			state.filter(value => value.trim()),
-			['filter'],
-			config.groupId,
-			config.options,
-		);
-		if (entry) emit(entry);
+		return summary(toValue(config.displayName), value, ['filter'], config.groupId, config.options);
 	},
 });
 
@@ -65,15 +56,12 @@ export const withinAttributeRangeController = defineFieldController<'within-attr
 	createDefaultState: createDefaultRangeFieldState,
 	persistence: { key: withinAttributePersistKey, codec: createRangePersistenceCodec(() => false) },
 	outputs: ['patt', 'withspans'],
-	collect(config, _runtime, state: RangeFieldState, emit) {
+	collect(config, runtime, state: RangeFieldState, emit) {
+		checkRange(config, runtime, state);
 		const bounds = { low: state.low.trim(), high: state.high.trim() };
 		if (!bounds.low && !bounds.high) return;
 		emit('patt', within(config.elementName, withinAttributeRange(config.attributeName, { low: bounds.low || '0', high: bounds.high || '9999' })));
 		emit('withspans', true);
-	},
-	summarize(config, _runtime, state: RangeFieldState, emit) {
-		const normalizedState = { ...state, low: state.low.trim(), high: state.high.trim() };
-		const entry = summary(toValue(config.displayName), normalizedState, ['filter'], config.groupId);
-		if (entry) emit(entry);
+		return summary(toValue(config.displayName), bounds, ['filter'], config.groupId);
 	},
 });

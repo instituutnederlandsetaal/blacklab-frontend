@@ -29,7 +29,7 @@ function createEntry({ url, displayValues, timestamp = Date.now() }: HistoryEntr
 	const link = readSearchLink(url, window.location.origin);
 	if (!link) return null;
 	const { submitted, view } = readSearchQuery(link.query, defaults.pageSize);
-	const { params, form } = submitted;
+	const { params, encoded: form } = submitted;
 	const { groupBy } = view;
 	return Object.freeze({
 		url: link.href,

@@ -10,7 +10,6 @@ import { parseQuery, stringifyQuery } from 'vue-router';
 import * as UIStore from '@/app/legacy-stores/ui-store';
 import { searchFormIds as ids } from '@/customization-api/shared/form/ids';
 import { FormSystem, createCollocationTarget, type CollocationPatternOptions, type CollocationPatternState, type CollocateState } from '@/features/form';
-import { submittedSearchFromResult } from '@/pages/search/model/submitted-search';
 import { writeSearchQuery, readSearchQuery } from '@/pages/search/url/search-query';
 
 import { annotation, createCorpus, createSearchFormFixture, readSearchFormState, selectRenderedForm, type SearchFormFixture } from './search-form-fixture';
@@ -88,13 +87,18 @@ describe('Collocation form', () => {
 			context: '3:4',
 			group: 'hit:lemma',
 		});
-		const query = parseQuery(stringifyQuery(writeSearchQuery({ submitted: submittedSearchFromResult(compiled), global: readSearchQuery({}, 20).global })));
+		const query = parseQuery(stringifyQuery(writeSearchQuery({ ...readSearchQuery({}, 20), submitted: compiled })));
 		expect(Object.keys(query).filter(key => key.startsWith('f.coll:'))).toEqual(['f.coll:keyword', 'f.coll:collocate']);
 		const restored = readSearchFormState(runtime, query);
 		expect(restored.rawOverrides).toEqual({});
 		expect(restored.issues).toEqual([]);
 		runtime.state.replaceState(restored);
 		expect(runtime.compile(ids.collocationsForm()).params).toEqual(compiled.params);
+
+		await keyword.get('.blf-collocation-pattern-modes button:last-child').trigger('click');
+		await collocate.get('.blf-collocation-pattern-modes button:last-child').trigger('click');
+		expect(keyword.get('textarea').element.value).toBe('[word="ship"]');
+		expect(collocate.get('textarea').element.value).toBe('[word="boat"]');
 	});
 
 	test('disables only the field owning a restored override, including embedded simple editors', async () => {

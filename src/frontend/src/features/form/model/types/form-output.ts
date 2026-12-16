@@ -15,8 +15,7 @@ type FormOutputValues = {
 	filter: LuceneNode;
 	group: readonly string[] | null;
 	sort: readonly string[] | null;
-	/** A field can signal an invalid window explicitly, preventing the default from taking its place. */
-	context: string | number | null;
+	context: string | number;
 	scorertype: BLCollocationScorer;
 };
 
@@ -41,7 +40,7 @@ const OUTPUT_VALIDATORS: Record<FormOutputName, (value: unknown) => boolean> = {
 	withspans: value => value === true,
 	colltype: isBLCollocationType,
 	scorertype: value => typeof value === 'string',
-	context: value => value === null || parseCollocationContext(value) !== null,
+	context: value => parseCollocationContext(value) !== null,
 	within: value => typeof value === 'string',
 	reltype: value => typeof value === 'string',
 };
@@ -52,9 +51,15 @@ export function isValidEmission(emission: { name: unknown; value: unknown }): em
 }
 
 export type FormIssue = {
+	/** The owning form field for user-correctable input issues. */
+	fieldId?: string;
 	severity: 'warning' | 'error';
 	message: string;
 };
+
+export function isFormError(issue: FormIssue) {
+	return issue.severity === 'error';
+}
 
 export type ResultPreset = GroupDisplayMode | null;
 

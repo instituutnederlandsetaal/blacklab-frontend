@@ -1,22 +1,14 @@
 import { shallowReadonly, shallowRef, type Ref } from 'vue';
 
-import type { CompiledFormResult, FormOverrides, FormRuntime } from '@/features/form';
+import type { CompiledParams, FormRuntime } from '@/features/form';
 import { restoreForm } from '@/features/form/model/persistence/restore';
-import type { BLCollocationQuery, BLCollocationType } from '@/types/blacklabtypes';
 
-type SharedQuery = {
-	patt?: string;
-	filter?: string;
-	searchfield?: string;
-	withspans?: boolean;
-	pattgapdata?: string;
-};
-
-export type SubmittedQuery = SharedQuery & ({ colltype?: never } | (BLCollocationQuery & { colltype: BLCollocationType; group?: string }));
+/** Direct links can also disable spans explicitly and supply gap values. */
+export type SubmittedQuery = Omit<CompiledParams, 'withspans'> & { withspans?: boolean; pattgapdata?: string };
 
 export type SubmittedSearch = {
 	readonly params: Readonly<SubmittedQuery>;
-	readonly form: Readonly<Record<string, string | null | readonly (string | null)[]>>;
+	readonly encoded: Readonly<Record<string, string | null | readonly (string | null)[]>>;
 };
 
 export type SubmittedSearchState = {
@@ -29,12 +21,12 @@ export function createSubmittedSearch(): SubmittedSearchState {
 	const current = shallowRef<SubmittedSearch>();
 	return {
 		current: shallowReadonly(current),
-		replace(snapshot: SubmittedSearch) {
-			const form = { ...snapshot.form };
-			for (const [key, value] of Object.entries(form)) {
-				if (Array.isArray(value)) form[key] = Object.freeze([...value]);
+		replace({ params, encoded }: SubmittedSearch) {
+			const fields = { ...encoded };
+			for (const [key, value] of Object.entries(fields)) {
+				if (Array.isArray(value)) fields[key] = Object.freeze([...value]);
 			}
-			current.value = Object.freeze({ ...snapshot, params: Object.freeze({ ...snapshot.params }), form: Object.freeze(form) });
+			current.value = Object.freeze({ params: Object.freeze({ ...params }), encoded: Object.freeze(fields) });
 		},
 		reset() {
 			current.value = undefined;
@@ -45,16 +37,8 @@ export function createSubmittedSearch(): SubmittedSearchState {
 /** Restore the editable form from the submitted snapshot. Result controls stay in their stores. */
 export function restoreSubmittedForm(runtime: FormRuntime, submitted: SubmittedSearch) {
 	const { withspans, pattgapdata: _gap, ...params } = submitted.params;
-	const canonical: FormOverrides = params;
+	const canonical: CompiledParams = params;
 	if (withspans) canonical.withspans = true;
 	if (runtime.definition.context.corpus.isParallelCorpus === false) delete canonical.searchfield;
-	return restoreForm(runtime.definition, submitted.form, canonical);
-}
-
-/** Collocation grouping defines the query. Ordinary grouping only presets the selected view. */
-export function submittedSearchFromResult(result: CompiledFormResult): SubmittedSearch {
-	const { sort: _sort, scorertype: _scorer, ...params } = result.params;
-	if (params.colltype) return { params, form: result.encoded };
-	const { group: _group, ...query } = params;
-	return { params: query, form: result.encoded };
+	return restoreForm(runtime.definition, submitted.encoded, canonical);
 }

@@ -1,14 +1,13 @@
 import { describe, expect, test } from 'vitest';
 
 import { defaults as preferences, initialViewState } from '@/pages/search/model/results/results-state';
-import { submittedSearchFromResult } from '@/pages/search/model/submitted-search';
 import { writeSearchQuery, readSearchQuery } from '@/pages/search/url/search-query';
 
 const defaults = { ...preferences, context: null, sampleSeed: null, sampleSize: null };
 
 describe('search URL serialization', () => {
 	test('a new-form documents submission serializes its identity and filter', () => {
-		const submitted = submittedSearchFromResult({ formId: 'explore.corpora', encoded: { 'f.form': 'explore.corpora' }, issues: [], params: { filter: 'author:Austen' }, summaries: [] });
+		const submitted = { encoded: { 'f.form': 'explore.corpora' }, params: { filter: 'author:Austen' } };
 		const result = writeSearchQuery({ submitted, global: defaults, view: initialViewState });
 		expect(result).toMatchObject({ 'f.form': 'explore.corpora', filter: 'author:Austen' });
 		expect(result).not.toHaveProperty('interface');
@@ -17,9 +16,10 @@ describe('search URL serialization', () => {
 
 	test('preserves repeated scoped form values through submission and result changes', () => {
 		const encoded = { 'f.form': 'search.extended', 'f.tabs': ['search:extended', 'filters:author'], 'f.author': ['Austen', 'Brontë'] };
-		const submitted = submittedSearchFromResult({ formId: 'search.extended', encoded, issues: [], params: { patt: '[]' }, summaries: [] });
+		const submitted = { encoded, params: { patt: '[]', group: 'hit:lemma', sort: 'field:title' } };
 		const query = writeSearchQuery({ submitted, global: defaults, view: { ...initialViewState, first: 40, sort: 'hit:word' } });
 		expect(query).toMatchObject({ ...encoded, first: 40, sort: 'hit:word' });
+		expect(query).not.toHaveProperty('group');
 	});
 
 	test('retains bare, empty, and repeated extension and form parameters after pagination', () => {

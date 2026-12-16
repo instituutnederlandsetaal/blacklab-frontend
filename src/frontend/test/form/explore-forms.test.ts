@@ -153,15 +153,17 @@ describe('Explore forms', () => {
 		);
 	});
 
-	test('drops a restored N-gram grouping annotation that is no longer configured', () => {
+	test('keeps an unavailable grouping annotation for correction and rejects its contribution', () => {
 		const runtime = fixture.createRuntime();
 		const restored = readSearchFormState(runtime, {
 			'f.form': ids.exploreForm('ngram'),
 			'f.explore-ngram-group-by': 'removed',
 		});
 
-		expect(restored.state[ids.exploreNgramGroupBy()]).toBe('word');
-		expect(restored.issues).toEqual(expect.arrayContaining([expect.objectContaining({ severity: 'error', message: expect.stringContaining(ids.exploreNgramGroupBy()) })]));
+		expect(restored.state[ids.exploreNgramGroupBy()]).toBe('removed');
+		expect(restored.issues).toEqual([]);
+		runtime.state.replaceState(restored);
+		expect(runtime.compile(ids.exploreForm('ngram'))).toMatchObject({ encoded: { 'f.explore-ngram-group-by': 'removed' }, issues: [{ severity: 'error', message: 'queryForm.unavailable' }] });
 	});
 
 	test('renders the configured N-gram sequence', () => {

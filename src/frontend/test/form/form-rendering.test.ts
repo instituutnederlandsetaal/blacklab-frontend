@@ -4,11 +4,12 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, test } from 'vitest';
 import { defineComponent, h, nextTick, ref, shallowRef, toRaw } from 'vue';
 
-import { annotationTextController, FormSystem, expertQueryController, createCollocationTarget } from '@/features/form';
+import { filterDateController, hitsSearchTarget, annotationTextController, FieldError, FormSystem, expertQueryController, createCollocationTarget } from '@/features/form';
 
 import { createSingleFormFixture, createNestedFormRuntime, type FormFixture } from './form-ui-fixtures';
 import { createTestBuilder, createTestRuntime } from './helpers';
 
+import DateField from '@/features/form/fields/generic/DateField.vue';
 import TextField from '@/features/form/fields/generic/TextField.vue';
 import RawCqlField from '@/features/form/fields/RawCqlField.vue';
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
@@ -35,6 +36,81 @@ function createSiblingFormsFixture(): FormFixture {
 }
 
 describe('form rendering and reactive bindings', () => {
+	test('blocks invalid dates on hidden tabs and submits the corrected date', async () => {
+		const builder = createTestBuilder();
+		const date = builder.newField('date', filterDateController, DateField, { metadataFieldId: 'year', displayName: 'Published', range: false });
+		const word = builder.newField('word', annotationTextController, TextField, { annotationId: 'word', displayName: 'Word' });
+		const dates = builder.newContainer('dates', ContainerRenderer, {}).addChildren(date);
+		const words = builder.newContainer('words', ContainerRenderer, {}).addChildren(word);
+		const form = builder.newForm('search', ContainerRenderer, { mode: 'tabs' }).addChildren(dates, words);
+		const runtime = createTestRuntime(builder);
+		const wrapper = mount(FormSystem, { props: { runtime } });
+		await wrapper.get('input[title=year]').setValue('2024');
+		await wrapper.get('input[title=month]').setValue('2');
+		await wrapper.get('input[title=day]').setValue('31');
+		const invalid = wrapper.get('[aria-invalid="true"]');
+		expect(invalid.get(`[id="${invalid.attributes('aria-describedby')}"]`).text()).toBe('queryForm.invalidDate');
+		runtime.state.uiState.value[form.id] = words.id;
+		await nextTick();
+		expect(wrapper.find('input[title=day]').exists()).toBe(false);
+		expect(wrapper.get('[role=tab] [role=img]').attributes('aria-label')).toBe('queryForm.invalidDate');
+		await wrapper.get('form').trigger('submit');
+		expect(wrapper.emitted('submit')).toBeUndefined();
+		expect(wrapper.get('[role=alert]').text()).toBe('queryForm.invalidDate');
+		runtime.state.uiState.value[form.id] = dates.id;
+		await nextTick();
+		await wrapper.get('input[title=day]').setValue('29');
+		expect(wrapper.find('[role=alert]').exists()).toBe(false);
+		expect(wrapper.find('[aria-invalid="true"]').exists()).toBe(false);
+		expect(wrapper.text()).not.toContain('queryForm.invalidDate');
+		await wrapper.get('form').trigger('submit');
+		expect(wrapper.emitted('submit')?.[0][0]).toMatchObject({ params: { filter: 'year:(20240229)' }, encoded: { 'f.year': '2024-2-29' } });
+	});
+
+	test('a live warning allows submission and disappears while the field is overridden', async () => {
+		const builder = createTestBuilder();
+		const controller = {
+			...annotationTextController,
+			collect(config, context, state, emit) {
+				if (state.value === '*') throw new FieldError('Ignoring wildcard', 'warning');
+				return annotationTextController.collect(config, context, state, emit);
+			},
+		} satisfies typeof annotationTextController;
+		builder.newForm('search', ContainerRenderer, {}).addChildren(builder.newField('word', controller, TextField, { annotationId: 'word', displayName: 'Word' }));
+		const runtime = createTestRuntime(builder);
+		const wrapper = mount(FormSystem, { props: { runtime } });
+		const input = wrapper.get('input[type=text]');
+		await input.setValue('*');
+		expect(wrapper.get('.has-warning [aria-live=polite]').text()).toBe('Ignoring wildcard');
+		expect(wrapper.find('[aria-invalid=true]').exists()).toBe(false);
+		await wrapper.get('form').trigger('submit');
+		expect(wrapper.emitted('submit')).toHaveLength(1);
+
+		runtime.state.rawOverrides.value.patt = '[]';
+		await nextTick();
+		expect(wrapper.find('.has-warning').exists()).toBe(false);
+		await wrapper.get('.blf-raw-override button').trigger('click');
+		expect(wrapper.get('.has-warning').text()).toContain('Ignoring wildcard');
+		await input.setValue('ship');
+		expect(wrapper.find('.has-warning').exists()).toBe(false);
+	});
+
+	test('a restored pattern satisfies the hits target until cleared', async () => {
+		const builder = createTestBuilder();
+		builder
+			.newForm('search', ContainerRenderer, { target: hitsSearchTarget })
+			.addChildren(builder.newField('word', annotationTextController, TextField, { annotationId: 'word', displayName: 'Word' }));
+		const runtime = createTestRuntime(builder);
+		runtime.state.rawOverrides.value = { patt: '[]' };
+		const wrapper = mount(FormSystem, { props: { runtime } });
+		await wrapper.get('form').trigger('submit');
+		expect(wrapper.emitted('submit')?.[0][0]).toMatchObject({ params: { patt: '[]' } });
+		await wrapper.get('.blf-raw-override button').trigger('click');
+		await wrapper.get('form').trigger('submit');
+		expect(wrapper.emitted('submit')).toHaveLength(1);
+		expect(wrapper.get('[role=alert]').text()).toBe('queryForm.patternRequired');
+	});
+
 	test('renders the definition root', () => {
 		const fixture = createSiblingFormsFixture();
 		const wrapper = mount(FormSystem, { props: fixture });

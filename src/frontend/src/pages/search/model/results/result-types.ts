@@ -3,7 +3,6 @@ import type { BLCollocationScorer, BLCollocationsParameters, BLSearchParameters 
 export type EffectiveCollocationParameters = BLCollocationsParameters & {
 	number: number;
 	colltype: 'proximity';
-	context: number | string;
 	group: string;
 	scorertype: BLCollocationScorer;
 };

@@ -82,10 +82,8 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 	const group = take('group');
 	if (params.colltype) {
 		if (group) params.group = group;
-		// The endpoint treats an omitted window as zero, including for within-only searches.
 		// Retain malformed text so a URL rewrite cannot turn a blocked request into a valid search.
 		if (context !== null) params.context = parseCollocationContext(context) ?? context;
-		else if (params.colltype === 'proximity' && params.patt) params.context = 0;
 	}
 
 	const groupBy =
@@ -123,18 +121,18 @@ export function readSearchQuery(query: Partial<LocationQuery>, pageSize: number)
 		sampleSeed: integer(takeNumber('sampleseed'), Number.MIN_SAFE_INTEGER),
 	};
 	const legacy = take('interface');
-	let form: LocationQuery = {};
+	let encoded: LocationQuery = {};
 	for (const [key, value] of Object.entries(extras)) {
 		if (key.startsWith(FORM_QUERY_PREFIX) && value !== undefined) {
-			form[key] = value;
+			encoded[key] = value;
 			delete extras[key];
 		}
 	}
-	if (legacy && !Object.keys(form).length) {
+	if (legacy && !Object.keys(encoded).length) {
 		const ui = readJson(legacy);
-		if (ui && typeof ui === 'object' && 'form' in ui) form = readV4Form(ui, params, groupBy);
+		if (ui && typeof ui === 'object' && 'form' in ui) encoded = readV4Form(ui, params, groupBy);
 	}
-	return { submitted: { params, form }, view, global, extras };
+	return { submitted: { params, encoded }, view, global, extras };
 }
 
 export function writeSearchQuery({
@@ -164,7 +162,7 @@ export function writeSearchQuery({
 	for (const [key, value] of Object.entries({ ...params, ...controls })) {
 		if (value != null && value !== '') query[key] = typeof value === 'boolean' ? String(value) : value;
 	}
-	for (const [key, value] of Object.entries(submitted?.form ?? {})) {
+	for (const [key, value] of Object.entries(submitted?.encoded ?? {})) {
 		query[key] = typeof value === 'string' || value === null ? value : [...value];
 	}
 	return query;

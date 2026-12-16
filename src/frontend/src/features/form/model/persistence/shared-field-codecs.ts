@@ -3,7 +3,6 @@ import type { RangeMode } from '@/features/form/fields/generic/range-mode';
 import type { TextFieldState } from '@/features/form/fields/generic/text-field';
 import type { FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
 
-import { findOption, type Options } from '@/shared/options';
 import { array, keyed, objectWithContext, scalar } from '@/shared/persistence-codec';
 
 export const annotationValueCodec = keyed(scalar());
@@ -16,14 +15,7 @@ export const plainTextPersistenceCodec = scalar()
 		decode: value => ({ value, caseSensitive: false }),
 	});
 
-export type OptionsContext = FieldPersistenceContext<{ options: Options }>;
-
-export const selectionPersistenceCodec = array(scalar<OptionsContext>())
-	.default([])
-	.refine((values, { config }) => {
-		const unknown = values.filter(value => !findOption(config.options, value));
-		return unknown.length ? `Cannot restore values no longer present in the current options: ${unknown.join(', ')}.` : undefined;
-	});
+export const selectionPersistenceCodec = array(scalar()).default([]);
 
 type RangeConfig = { mode?: RangeMode | null };
 

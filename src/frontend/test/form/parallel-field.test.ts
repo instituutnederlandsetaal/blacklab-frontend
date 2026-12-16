@@ -97,7 +97,7 @@ describe('parallel field persistence', () => {
 	const encode = <Kind extends string, State, Extra>(controller: FieldController<Kind, State, Extra>, state: State, config: FieldControllerProps<Extra>) =>
 		controller.persistence.codec.encode(state, { config, runtime: context });
 
-	const restore = <Kind extends string, State, Extra>(controller: FieldController<Kind, State, Extra>, payload: string | string[], config: FieldControllerProps<Extra>): State =>
+	const restore = <Kind extends string, State, Extra>(controller: FieldController<Kind, State, Extra>, payload: string, config: FieldControllerProps<Extra>): State =>
 		restoreFieldState({ ...config, controller }, payload, context) as State;
 
 	test('parallel persistence round-trips active child payloads and omits inactive fields', () => {
@@ -124,16 +124,18 @@ describe('parallel field persistence', () => {
 		expect(restore(parallelController, encoded, parallelConfig)).toMatchObject({ source, targets: [], childStates: state.childStates });
 	});
 
-	test('parallel persistence rejects unavailable targets', () => {
-		expect(() => restore(parallelController, 'contents__en:;contents__fr:', parallelConfig)).toThrow(
-			"Cannot restore parallel field 'contents__fr' because it is not present in the current field options.",
-		);
+	test.each(['contents__en:;contents__fr:', 'contents__en:;contents__nl:;a=removed'])('preserves unavailable settings in %s until corrected', payload => {
+		const state = restore(parallelController, payload, parallelConfig);
+		expect(encode(parallelController, state, parallelConfig)).toBe(payload);
+		expect(() => parallelController.collect(parallelConfig, context, state, () => {})).toThrow('queryForm.unavailable');
 	});
 
-	test('parallel persistence rejects unavailable alignment relations', () => {
-		expect(() => restore(parallelController, 'contents__en:;contents__nl:;a=removed', parallelConfig)).toThrow(
-			"Cannot restore parallel alignment 'removed' because it is not available in the current form.",
-		);
+	test('keeps targets when the source is missing instead of restoring the default source', () => {
+		const config = { ...parallelConfig, defaultSource: 'contents__en' };
+		const state = { source: null, targets: ['contents__nl'], alignBy: 'word-alignment', childStates: { contents__nl: '[]' } };
+		const restored = restore(parallelController, encode(parallelController, state, config)!, config);
+		expect(restored).toEqual(state);
+		expect(() => parallelController.collect(config, context, restored, () => {})).toThrow('search.parallel.errorNoSourceVersion');
 	});
 
 	test('preserves selected parallel targets with default child state', () => {
@@ -177,7 +179,7 @@ describe('parallel form system', () => {
 			alignBy: 'paragraph',
 			childStates: { contents__de: '', contents__en: '[lemma="house"]', contents__nl: '[lemma="huis"]' },
 		});
-		const summary = () => runtime.compileSummary(form.id).summaries.map(entry => entry.value);
+		const summary = () => runtime.draft(form.id).summaries.map(entry => entry.value);
 		expect(summary()).toEqual(['English', 'en:Dutch', 'en:Paragraph', '[lemma="house"]', '[lemma="huis"]']);
 		locale.value = 'nl';
 		await nextTick();

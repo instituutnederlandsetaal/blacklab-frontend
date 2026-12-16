@@ -151,7 +151,7 @@ function updateRepeatBound(event: Event, bound: 'minRepeats' | 'maxRepeats') {
 	const input = event.target as HTMLInputElement;
 	const properties = model.value.properties;
 	const value = input.valueAsNumber;
-	if (Number.isInteger(value) && value >= 0) {
+	if (Number.isFinite(value)) {
 		properties[bound] = value;
 	} else if (input.value === '' && !input.validity.badInput) {
 		if (bound === 'minRepeats') properties.minRepeats = 0;

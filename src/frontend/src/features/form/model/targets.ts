@@ -1,6 +1,7 @@
-import { DEFAULT_COLLOCATION_WINDOW, type CollocationParams, type CompiledParams, type FormOverrides, type FormParams, type SearchParams } from '@/features/form/model/types/blacklab-params';
-import type { FormEmission, FormIssue, FormOutputName, ResultPreset } from '@/features/form/model/types/form-output';
+import { applyQueryOverrides, type CollocationParams, type CompiledParams, type FormOverrides, type FormParams, type SearchParams } from '@/features/form/model/types/blacklab-params';
+import { isFormError, type FormEmission, type FormIssue, type FormOutputName, type ResultPreset } from '@/features/form/model/types/form-output';
 
+import { collocationRequest } from '@/shared/blacklab-query/collocation-request';
 import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
 import { serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
@@ -13,17 +14,16 @@ export type FormTarget<FieldOutputs extends readonly FormOutputName[], Params ex
 	readonly overridableParams: readonly (FieldOutputs[number] & keyof FormOverrides)[];
 	readonly targetView?: ViewName;
 	readonly defaultResultPreset?: ResultPreset;
+	readonly defaultSearchfield?: string;
 	readonly supportedEndpoints: readonly BlackLabEndpointName[];
 	/** Report issues with the draft and keep usable parameters for restoration and submission. */
-	compile(emissions: readonly FormEmission<FieldOutputs[number]>[], issues: FormIssue[]): Params;
+	compile(emissions: readonly FormEmission<FieldOutputs[number]>[], issues: FormIssue[], overrides?: FormOverrides): Params;
 };
 
 export type AnyFormTarget = FormTarget<readonly FormOutputName[], FormParams>;
 
-type DraftParams = Omit<CompiledParams, 'context'> & { context?: number | string | null };
-
-function compileEmissions<E extends FormEmission>(emissions: readonly E[], issues: FormIssue[]): Pick<DraftParams, E['name']> {
-	const params: DraftParams = {};
+export function compileEmissions<E extends FormEmission>(emissions: readonly E[], issues: FormIssue[], defaultSearchfield?: string): Pick<CompiledParams, E['name'] | 'searchfield'> {
+	const params: CompiledParams = {};
 	for (const { name, value } of emissions) {
 		if (name === 'group' || name === 'sort') {
 			params[name] = [params[name], ...(value ?? []).map(item => item.trim())].filter(Boolean).join(',') || null;
@@ -31,10 +31,6 @@ function compileEmissions<E extends FormEmission>(emissions: readonly E[], issue
 		}
 		if (name === 'withspans') {
 			params.withspans = true;
-			continue;
-		}
-		if (name === 'context' && value === null) {
-			params.context = null;
 			continue;
 		}
 		let scalar;
@@ -45,6 +41,7 @@ function compileEmissions<E extends FormEmission>(emissions: readonly E[], issue
 		if (name in params) issues.push({ severity: 'warning', message: `Ignoring repeated non-empty output '${name}'.` });
 		else Object.assign(params, { [name]: scalar });
 	}
+	if (defaultSearchfield) params.searchfield ??= defaultSearchfield;
 	return params;
 }
 
@@ -67,12 +64,12 @@ export function createSearchTarget({ targetView, supportedEndpoints, defaultSear
 	return {
 		acceptedFieldOutputs: SEARCH_FIELD_OUTPUTS,
 		overridableParams: SEARCH_OVERRIDABLE_PARAMS,
+		defaultSearchfield: searchfield,
 		targetView,
 		supportedEndpoints: supportedEndpoints ?? ['hits', 'docs', 'hits-grouped', 'docs-grouped'],
-		compile(emissions, issues) {
-			const params = compileEmissions(emissions, issues);
-			if (targetView === 'hits' && !params.patt) issues.push({ severity: 'error', message: 'A hits search requires a pattern.' });
-			if (searchfield) params.searchfield ??= searchfield;
+		compile(emissions, issues, overrides) {
+			const params = applyQueryOverrides(SEARCH_OVERRIDABLE_PARAMS, compileEmissions(emissions, issues, searchfield), overrides);
+			if (targetView === 'hits' && !params.patt?.trim() && !issues.some(isFormError)) issues.push({ severity: 'error', message: 'queryForm.patternRequired' });
 			return params;
 		},
 	};
@@ -90,17 +87,19 @@ export function createCollocationTarget(defaultAnnotation: string): FormTarget<t
 		targetView: 'hits',
 		defaultResultPreset: 'table',
 		supportedEndpoints: ['collocations'],
-		compile(emissions, issues) {
-			const { colltype = 'proximity', group, context = DEFAULT_COLLOCATION_WINDOW, within, reltype, ...shared } = compileEmissions(emissions, issues);
+		compile(emissions, issues, overrides) {
+			const compiled = compileEmissions(emissions, issues);
+			const { colltype = 'proximity', group, context, within, reltype, ...shared } = applyQueryOverrides(COLLOCATION_OVERRIDABLE_PARAMS, compiled, overrides);
 			const params: CollocationParams = { ...shared, colltype, group: group ?? defaultGroup };
 			if (colltype !== 'proximity') {
 				if (reltype) params.reltype = reltype;
-				return params;
+			} else {
+				if (reltype) issues.push({ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." });
+				if (within) params.within = within;
+				if (context !== undefined) params.context = context;
 			}
-			if (reltype) issues.push({ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." });
-			if (within) params.within = within;
-			if (context != null) params.context = context;
-			else issues.push({ severity: 'error', message: 'Invalid collocation context window.' });
+			const { error } = collocationRequest(params);
+			if (error && !issues.some(isFormError)) issues.push({ severity: 'error', message: error });
 			return params;
 		},
 	};

@@ -1,12 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
-import { createFormSubmission } from '@/features/form/model/compile/form';
-import { createDefaultFormState } from '@/features/form/model/form-state';
 import { COLLOCATION_FIELD_OUTPUTS, createCollocationTarget, createSearchTarget, docsSearchTarget, hitsSearchTarget, searchTarget } from '@/features/form/model/targets';
 import type { FieldController } from '@/features/form/model/types/form-controllers';
 import { isValidEmission, type FormEmission, type FormIssue, type FormOutputName } from '@/features/form/model/types/form-output';
 
-import { TestTextField, createTestBuilder, createTestContext, testTextController, testTextCodec, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
+import { TestTextField, createTestBuilder, createTestRuntime, testTextController, testTextCodec, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
 
 import { filter, rawCql, within } from '@/shared/blacklab-query/nodes';
 
@@ -20,8 +18,7 @@ describe('form output acceptance', () => {
 	}
 
 	function compileControllers(...controllers: TestController[]) {
-		const context = createTestContext();
-		const builder = createTestBuilder(context);
+		const builder = createTestBuilder();
 		const form = builder.newForm('search.form', ContainerRenderer, {});
 		controllers.forEach((controller, index) => {
 			form.addChildren(
@@ -31,7 +28,7 @@ describe('form output acceptance', () => {
 				}),
 			);
 		});
-		return createFormSubmission(form, createDefaultFormState(context, form), context);
+		return createTestRuntime(builder).compile(form.id);
 	}
 
 	test('validates collocation discriminators and safe context shapes at the form boundary', () => {
@@ -47,6 +44,7 @@ describe('form output acceptance', () => {
 		expect(isValidEmission({ name: 'scorertype', value: 'coll-dice' })).toBe(true);
 		expect(isValidEmission({ name: 'collpatt', value: '[lemma="ship"]' })).toBe(false);
 		expect(isValidEmission({ name: 'colltype', value: 'unknown' })).toBe(false);
+		expect(isValidEmission({ name: 'context', value: null })).toBe(false);
 		expect(isValidEmission({ name: 'context', value: -1 })).toBe(false);
 		expect(isValidEmission({ name: 'context', value: [3] })).toBe(false);
 		expect(isValidEmission({ name: 'context', value: 2_147_483_648 })).toBe(false);
@@ -90,40 +88,42 @@ describe('form output acceptance', () => {
 		expect(compiled).toMatchObject({ params: {}, issues: [] });
 	});
 
-	test('isolates every controller channel and continues with later fields', () => {
+	test('isolates controller failures while preserving later query and preset contributions', () => {
 		const first = {
 			...createController(['patt'], (_config, _runtime, _state, emit) => {
 				emit('patt', rawCql('[word="water"]'));
 				throw new Error('broken collection');
 			}),
-			summarize: (_config, _runtime, _state, emit) => {
-				emit({ label: 'Partial', value: 'summary' });
-				throw new Error('broken summary');
-			},
 			persistence: {
 				...testTextController.persistence,
 				codec: testTextCodec.refine(() => {
 					throw new Error('broken persistence');
 				}),
 			},
-			getResultPreset: () => {
-				throw new Error('broken preset');
-			},
+			getResultPreset: () => 'table',
 		} satisfies TestController;
-		const second = {
+		const last = {
 			...createController(['filter'], (_config, _runtime, _state, emit) => emit('filter', filter('author', 'literal', 'Austen')!)),
 			getResultPreset: () => 'tokens' as const,
 		} satisfies TestController;
 
-		const compiled = compileControllers(first, second);
+		const compiled = compileControllers(
+			first,
+			{
+				...testTextController,
+				getResultPreset() {
+					throw new Error('broken preset');
+				},
+			},
+			last,
+		);
 
 		expect(compiled.params).toEqual({ patt: '[word="water"]', filter: 'author:(Austen)' });
 		expect(compiled.resultPreset).toBe('tokens');
-		expect(compiled.summaries).toContainEqual({ label: 'Partial', value: 'summary', summaryType: ['patt'] });
+		expect(compiled.summaries).toEqual([]);
 		expect(compiled.issues.filter(issue => issue.severity === 'error').map(issue => issue.message)).toEqual([
 			"Controller for 'search.field.0' failed: broken collection",
-			"Controller for 'search.field.0' failed: broken summary",
-			"Controller for 'search.field.0' failed: broken preset",
+			"Controller for 'search.field.1' failed: broken preset",
 			"Could not persist 'annotation-0' for controller 'search.field.0': broken persistence",
 		]);
 	});
@@ -205,7 +205,7 @@ describe('search target compilation', () => {
 });
 
 describe('collocation target compilation', () => {
-	test('declares its exact grouped endpoint contract and applies explicit defaults', () => {
+	test('defaults the collocation type and group but leaves an omitted window to BlackLab', () => {
 		const target = createCollocationTarget(' lemma ');
 		const issues: FormIssue[] = [];
 		const params = target.compile([emission('patt', rawCql(' [word="ship"] '))], issues);
@@ -218,7 +218,6 @@ describe('collocation target compilation', () => {
 		expect(params).toEqual({
 			patt: '[word="ship"]',
 			colltype: 'proximity',
-			context: 5,
 			group: 'hit:lemma:i',
 		});
 		expect(issues).toEqual([]);
@@ -266,6 +265,12 @@ describe('collocation target compilation', () => {
 		expect(issues).toEqual([{ severity: 'warning', message: "Ignoring repeated non-empty output 'context'." }]);
 	});
 
+	test('checks the combined context and boundary after applying the restored context', () => {
+		const issues: FormIssue[] = [];
+		createCollocationTarget('word').compile([emission('patt', rawCql('[]')), emission('within', 'p'), emission('context', 3)], issues, { context: 's' });
+		expect(issues).toEqual([{ severity: 'error', message: 'collocations.conflictingContext' }]);
+	});
+
 	test('keeps endpoint within separate from a CQL within wrapper', () => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
@@ -276,12 +281,12 @@ describe('collocation target compilation', () => {
 		expect(issues).toEqual([]);
 	});
 
-	test('rejects proximity relation parameters without disabling an otherwise valid proximity query', () => {
+	test('reports a relation parameter on proximity collocations and preserves the usable parameters', () => {
 		const target = createCollocationTarget('word');
 		const issues: FormIssue[] = [];
 		const params = target.compile([emission('patt', rawCql('[word="ship"]')), emission('reltype', 'aligns')], issues);
 
-		expect(params).toMatchObject({ patt: '[word="ship"]', colltype: 'proximity', context: 5 });
+		expect(params).toMatchObject({ patt: '[word="ship"]', colltype: 'proximity' });
 		expect(params).not.toHaveProperty('reltype');
 		expect(issues).toEqual([{ severity: 'error', message: "Output 'reltype' is not valid for proximity collocations; ignoring it." }]);
 	});
@@ -292,6 +297,6 @@ describe('collocation target compilation', () => {
 		const params = target.compile([emission('patt', rawCql('[word="ship"]')), emission('colltype', colltype), emission('context', 3), emission('within', 's'), emission('reltype', 'aligns')], issues);
 
 		expect(params).toEqual({ patt: '[word="ship"]', colltype, reltype: 'aligns', group: 'hit:word:i' });
-		expect(issues).toEqual([]);
+		expect(issues).toEqual([{ severity: 'error', message: 'collocations.unsupportedType' }]);
 	});
 });

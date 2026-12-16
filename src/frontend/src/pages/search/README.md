@@ -25,7 +25,13 @@ initial load / Back / Forward / saved search ──> restore application state
 
 ## State transitions
 
-- **Submit:** capture the compiled form as a submitted query, apply its result presets, select the target view, and reset every view to the first preferred page. Later draft edits do not affect that snapshot.
+Each controller’s `collect` method emits query values and returns any summaries. The form runtime caches these values, summaries and issues together. Editing a field or changing a dependency such as a translated label invalidates that field’s cache. Tab badges, inline feedback and submission reuse it. The live filter overview reads fields that declare `filter` or `searchfield` and uses the effective values for totals.
+
+Controllers check their own inputs during collection. Throwing a `FieldError` omits the input and identifies the field for inline feedback, including the owning field of an embedded editor. Errors block submission. A `FieldError` with severity `warning` lets the user continue. Disabled fields retain their drafts and feedback until the override is cleared. The form target checks the combined parameters with applicable overrides. Result presets and persistence run when creating a submission.
+
+Field codecs preserve structurally valid active drafts, including invalid values. A failed submission leaves the previous URL, results and history intact. A child field identifier must still resolve to a controller to decode its payload.
+
+- **Submit:** snapshot the compiled parameters and encoded fields, apply the result presets, select the target view, and reset every view to the first preferred page. Later edits leave that snapshot intact. Requests and URLs use the current view controls for grouping, sorting, and scoring where the view owns them.
 - **Result control or tab change:** update the relevant store immediately. Switching views retains each view's selection. Requests derive from the selected view, and search navigation updates the URL afterward.
 - **Initial load, browser navigation, or saved-search loading:** decode query and result settings synchronously, reset all views to defaults, then hydrate only the matched view. Restore the editable form asynchronously without replacing result controls. The form accepts edits once its configured scripts and draft restoration have settled.
 - **Reset:** clear the submitted query and selected view and reset the form and result views.
@@ -38,9 +44,9 @@ Eligibility belongs to the view. Every registered view stays selectable. A collo
 
 For regular searches the view owns grouping and snippet context. For collocations, `group` defines the collocate and `context` defines the search window. Both belong to the submitted query and its history identity, including when opening a `viewgroup`. The form may preset `scorertype` and `sort`. The hits view owns those controls even when a link opens the inactive documents tab.
 
-Restoration selects a form by `colltype` and opens `patt` and `collpatt` in its Expert editors unless the link includes editor state. It compiles the fields once and compares the outputs with the submitted query. Differences such as compound groups disable the corresponding fields and override their outputs until cleared. Submission saves any editor state the final query cannot reproduce, so clearing an override after reloading reveals the same draft.
+Restoration selects a form by `colltype` and opens `patt` and `collpatt` in its Expert editors unless the link includes editor state. It compiles the fields once, keeps their summaries for history and compares the target’s overridable parameters with the submitted query. Differences such as compound groups disable the corresponding fields and override their outputs until cleared. Submission saves any editor state the final query cannot reproduce, so clearing an override after reloading reveals the same draft.
 
-The search session checks the effective query before replacing the current results. New searches default to a five-token window. For imported proximity queries, an omitted window has BlackLab's zero-context semantics, so a `within` restriction can cover the entire element.
+The search session checks the effective query before replacing the current results. The context editor starts at five tokens on each side. With both distances at zero or no usable window, the form omits `context` and leaves the default to BlackLab. Links without a window reopen with both distances at zero.
 
 ## Pagination
 

@@ -1,6 +1,6 @@
 <template>
 	<section class="blf-summary-view">
-		<div v-for="(entry, index) in summaries" :key="index">
+		<div v-for="(entry, index) in overview.summaries" :key="index">
 			{{ entry.label }}<small v-if="entry.group"> ({{ entry.group }})</small>: <i>{{ entry.value }}</i>
 		</div>
 		<div class="sub-corpus-size">
@@ -41,12 +41,11 @@ import Spinner from '@/shared/ui/Spinner.vue';
 const props = defineProps<SummaryViewConfig>();
 const parentForm = useParentForm();
 const runtime = useFormSystemRuntime();
-const compiled = computed(() => runtime.value.compileSummary(parentForm.value));
-const summaries = computed(() => compiled.value.summaries.filter(entry => entry.summaryType.includes('filter')));
+const overview = computed(() => runtime.value.filterOverview(parentForm.value));
 const totalsController = props.createTotals();
 const totals = computed(() => toValue(totalsController.state));
-const filter = computed(() => compiled.value.params.filter);
-const searchfield = computed(() => compiled.value.params.searchfield);
+const filter = computed(() => overview.value.params.filter);
+const searchfield = computed(() => overview.value.params.searchfield);
 
 watch([filter, searchfield], ([nextFilter, nextSearchfield]) => totalsController.update({ filter: nextFilter, searchfield: nextSearchfield }), { immediate: true });
 if (totalsController.dispose) onScopeDispose(() => totalsController.dispose?.());

@@ -8,6 +8,7 @@ import {
 import type { ParallelFieldState } from '@/features/form/fields/parallel-field';
 import {
 	defineFieldController,
+	FieldError,
 	encodeFieldState,
 	gatherPattern,
 	restoreFieldState,
@@ -17,23 +18,11 @@ import {
 } from '@/features/form/model/types/form-controllers';
 import type { SummaryInput } from '@/features/form/model/types/form-output';
 
-import { parallelQuery, parallelQueryTarget, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
+import { checkSelection } from './validation';
+
+import { parallelQuery, parallelQueryTarget } from '@/shared/blacklab-query/nodes';
 import { findOption, optionLabel } from '@/shared/options';
 import { array, keyed, scalar } from '@/shared/persistence-codec';
-
-/** Apply the child template's default state before gathering a parallel branch. */
-function getParallelChildPattern(config: FieldControllerProps<ParallelFieldConfig>, runtime: FormRuntimeContext, state: unknown): CqlPatternNode | null {
-	return gatherPattern(config.childFieldTemplate, state ?? createDefaultParallelChildState(config, runtime), runtime);
-}
-
-function summarizeParallelChild(config: FieldControllerProps<ParallelFieldConfig>, runtime: FormRuntimeContext, state: unknown, emit: (summary: SummaryInput) => void): void {
-	config.childFieldTemplate.controller.summarize?.(config.childFieldTemplate, runtime, state ?? createDefaultParallelChildState(config, runtime), summary =>
-		emit({
-			...summary,
-			summaryType: summary.summaryType ?? config.childFieldTemplate.controller.outputs,
-		}),
-	);
-}
 
 export function restoreCanonicalPatternInParallelField(
 	config: FieldControllerProps<ParallelFieldConfig>,
@@ -58,8 +47,9 @@ const parallelPersistenceCodec = array(scalar<FieldPersistenceContext<ParallelFi
 	.transform<ParallelFieldState>({
 		encode(state, context) {
 			const { config, runtime } = context;
-			if (!state.source) return [];
 			const branches = [state.source, ...state.targets].map(key => {
+				// An empty source slot keeps targets in their own positions.
+				if (key === null) return ':';
 				const child = state.childStates[key] ?? createDefaultParallelChildState(config, runtime);
 				const value = encodeFieldState(config.childFieldTemplate, child, runtime) ?? '';
 				return branchCodec.encode({ key, value }, context)!;
@@ -71,19 +61,16 @@ const parallelPersistenceCodec = array(scalar<FieldPersistenceContext<ParallelFi
 			const { config, runtime } = context;
 			if (!entries.length) return createDefaultParallelFieldState(config, runtime);
 			const alignment = entries.at(-1)?.startsWith('a=') ? entries.pop()!.slice(2) : null;
-			if (alignment != null && alignment !== config.defaultAlignBy && !findOption(config.alignByOptions ?? [], alignment)) {
-				throw new Error(`Cannot restore parallel alignment '${alignment}' because it is not available in the current form.`);
-			}
+			const missingSource = entries[0] === ':';
+			if (missingSource) entries.shift();
 			const children = new Map<string, unknown>();
 			for (const entry of entries) {
 				const { key, value } = branchCodec.decode(entry, context);
-				if (!config.fieldOptions.some(field => field.id === key))
-					throw new Error(`Cannot restore parallel ${children.size ? 'field' : 'source'} '${key}' because it is not present in the current field options.`);
 				if (children.has(key)) throw new Error(`Cannot restore duplicate parallel field '${key}'.`);
 				children.set(key, value ? restoreFieldState(config.childFieldTemplate, value, runtime) : createDefaultParallelChildState(config, runtime));
 			}
-			const [source, ...targets] = children.keys();
-			if (!source) throw new Error('Missing parallel source.');
+			const targets = [...children.keys()];
+			const source = missingSource ? null : (targets.shift() ?? null);
 			return { source, targets, alignBy: targets.length ? alignment : createDefaultParallelFieldState(config, runtime).alignBy, childStates: Object.fromEntries(children) };
 		},
 	});
@@ -94,43 +81,38 @@ export const parallelController = defineFieldController<'parallel', ParallelFiel
 	persistence: { key: () => 'parallel', codec: parallelPersistenceCodec },
 	outputs: ['searchfield', 'patt'],
 	collect(config, runtime, state, emit) {
-		if (state.source) emit('searchfield', state.source);
-		if (!state.source) return;
-		const sourcePattern = getParallelChildPattern(config, runtime, state.childStates[state.source]);
-		const targets = state.targets.map(fieldId => ({ fieldId, pattern: getParallelChildPattern(config, runtime, state.childStates[fieldId]) }));
-		if (targets.length) {
+		if (!state.source) throw new FieldError(runtime.translate.$t('search.parallel.errorNoSourceVersion'));
+		const branches = [state.source, ...state.targets];
+		checkSelection(
+			config.fieldOptions.map(field => field.id),
+			branches,
+			runtime,
+		);
+		if (state.targets.length && state.alignBy && state.alignBy !== config.defaultAlignBy) checkSelection(config.alignByOptions ?? [], state.alignBy, runtime);
+		const label = (id: string) => parallelAnnotatedFieldLabel(config.fieldOptions.find(field => field.id === id) ?? { id });
+		const summaries: SummaryInput[] = [{ label: runtime.translate.$t('search.parallel.searchSourceVersion'), value: label(state.source) }];
+		if (state.targets.length) {
+			summaries.push({ label: runtime.translate.$t('search.parallel.andCompareWithTargetVersions'), value: state.targets.map(label).join(', ') });
+			if (state.alignBy) {
+				const alignBy = findOption(config.alignByOptions ?? [], state.alignBy) ?? state.alignBy;
+				summaries.push({ label: runtime.translate.$t('search.parallel.alignBy'), value: optionLabel(alignBy) });
+			}
+		}
+
+		const [source, ...targets] = branches.map(id => ({
+			id,
+			pattern: gatherPattern(config.childFieldTemplate, state.childStates[id] ?? createDefaultParallelChildState(config, runtime), runtime, summaries),
+		}));
+		emit('searchfield', source.id);
+		if (targets.length)
 			emit(
 				'patt',
 				parallelQuery(
-					sourcePattern,
-					targets.map(({ fieldId, pattern }) => parallelQueryTarget(fieldId, state.alignBy, pattern)),
+					source.pattern,
+					targets.map(({ id, pattern }) => parallelQueryTarget(id, state.alignBy, pattern)),
 				),
 			);
-		} else if (sourcePattern) emit('patt', sourcePattern);
-	},
-	summarize(config, runtime, state, emit) {
-		if (state.source)
-			emit({
-				label: runtime.translate.$t(`search.parallel.searchSourceVersion`),
-				value: parallelAnnotatedFieldLabel(config.fieldOptions.find(field => field.id === state.source) ?? { id: state.source }),
-				summaryType: ['searchfield', 'patt'],
-			});
-		if (state.targets.length)
-			emit({
-				label: runtime.translate.$t(`search.parallel.andCompareWithTargetVersions`),
-				value: state.targets.map(target => parallelAnnotatedFieldLabel(config.fieldOptions.find(field => field.id === target) ?? { id: target })).join(', '),
-				summaryType: ['searchfield', 'patt'],
-			});
-		if (state.targets.length && state.alignBy) {
-			const alignBy = findOption(config.alignByOptions ?? [], state.alignBy) ?? state.alignBy;
-			emit({
-				label: runtime.translate.$t(`search.parallel.alignBy`),
-				value: optionLabel(alignBy),
-				summaryType: ['searchfield', 'patt'],
-			});
-		}
-
-		if (state.source) summarizeParallelChild(config, runtime, state.childStates[state.source], emit);
-		for (const fieldId of state.targets) summarizeParallelChild(config, runtime, state.childStates[fieldId], emit);
+		else if (source.pattern) emit('patt', source.pattern);
+		return summaries;
 	},
 });

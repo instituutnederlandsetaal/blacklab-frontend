@@ -75,12 +75,12 @@ describe('field input values', () => {
 		}
 		await wrapper.get('button[value="permissive"]').trigger('click');
 		expect(wrapper.emitted('update:modelValue')).toEqual([
-			[{ ...modelValue, startDate: { ...modelValue.startDate, y: 2020 } }],
-			[{ ...modelValue, startDate: { ...modelValue.startDate, m: 6 } }],
-			[{ ...modelValue, startDate: { ...modelValue.startDate, d: 7 } }],
-			[{ ...modelValue, endDate: { ...modelValue.endDate, y: 2021 } }],
-			[{ ...modelValue, endDate: { ...modelValue.endDate, m: 8 } }],
-			[{ ...modelValue, endDate: { ...modelValue.endDate, d: 9 } }],
+			[{ ...modelValue, startDate: { ...modelValue.startDate, y: '2020' } }],
+			[{ ...modelValue, startDate: { ...modelValue.startDate, m: '6' } }],
+			[{ ...modelValue, startDate: { ...modelValue.startDate, d: '7' } }],
+			[{ ...modelValue, endDate: { ...modelValue.endDate, y: '2021' } }],
+			[{ ...modelValue, endDate: { ...modelValue.endDate, m: '8' } }],
+			[{ ...modelValue, endDate: { ...modelValue.endDate, d: '9' } }],
 			[{ ...modelValue, mode: 'permissive' }],
 		]);
 	});

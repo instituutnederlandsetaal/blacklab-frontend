@@ -11,8 +11,7 @@ import { searchFormIds } from '@/customization-api/shared/form/ids';
 import type { CompiledFormResult } from '@/features/form';
 import { createSearchFormSession } from '@/pages/search/model/form/search-form-session';
 import { ResultsState, resultsStateKey } from '@/pages/search/model/results/results-state';
-import { submittedSearchFromResult } from '@/pages/search/model/submitted-search';
-import { createSubmittedSearch } from '@/pages/search/model/submitted-search';
+import { createSubmittedSearch, restoreSubmittedForm } from '@/pages/search/model/submitted-search';
 
 import { createCorpus, createSearchFormFixture, selectRenderedForm } from './search-form-fixture';
 
@@ -40,28 +39,72 @@ function mountSearchForm({ corpus = createCorpus(), api = createMockApi(), befor
 		binding.stop();
 		fixture.scope.stop();
 	});
-	return { wrapper, runtime: system.runtime.value!, submitted: submitted.current, results, customizationsReady, submission: submitted, submissionError: binding.submissionError };
+	return { wrapper, runtime: system.runtime.value!, submitted: submitted.current, results, customizationsReady, submission: submitted };
 }
 
 describe('search form submission', () => {
-	test('reports an invalid collocation submission until a valid search replaces it', async () => {
-		const { runtime, wrapper, submitted, submissionError } = mountSearchForm();
+	test('reports collocation target errors until the draft is corrected', async () => {
+		const { runtime, wrapper, submitted } = mountSearchForm();
 		runtime.state.uiState.value[searchFormIds.root()] = searchFormIds.collocationsSection();
 		await nextTick();
 		const form = wrapper.get('form');
+		const distance = form.get('.blf-collocation-section input[type=number]');
+		await distance.setValue('-1');
 		await form.trigger('submit');
-		expect(submissionError.value).toBe('collocations.keywordRequired');
+		expect(form.get('[role=alert]').text()).toBe('queryForm.invalidDistance');
+		await distance.setValue('2');
+		expect(form.get('[role=alert]').text()).toBe('collocations.keywordRequired');
 
 		await form.get('.blf-collocation-simple-control input[type="text"]').setValue('ship');
+		expect(form.find('[role=alert]').exists()).toBe(false);
 		runtime.state.rawOverrides.value = { context: '1:2:3' };
 		await form.trigger('submit');
-		expect(submissionError.value).toBe('collocations.invalidContext');
+		expect(form.get('[role=alert]').text()).toBe('collocations.invalidContext');
 		expect(submitted.value).toBeUndefined();
 
 		await wrapper.get('.blf-raw-override button').trigger('click');
 		await form.trigger('submit');
-		expect(submissionError.value).toBeUndefined();
+		expect(form.find('[role=alert]').exists()).toBe(false);
 		expect(submitted.value?.params.patt).toBe('[word="ship"]');
+	});
+
+	test('keeps the current results page until the invalid window is corrected', async () => {
+		const { runtime, wrapper, submitted, results } = mountSearchForm();
+		runtime.state.uiState.value[searchFormIds.root()] = searchFormIds.collocationsSection();
+		await nextTick();
+		const form = wrapper.get('form');
+		await form.get('.blf-collocation-simple-control input[type="text"]').setValue('ship');
+		await form.trigger('submit');
+		const previous = submitted.value;
+		results.view('hits').setRange({ first: 40, number: 20 });
+		const input = form.get('.blf-collocation-section input[type=number]');
+		await input.setValue('-1');
+		await form.trigger('submit');
+		expect(form.get('[role=alert]').text()).toBe('queryForm.invalidDistance');
+		expect(submitted.value).toBe(previous);
+		expect(results.view('hits').state.first).toBe(40);
+		await input.setValue('2');
+		expect(form.find('[role=alert]').exists()).toBe(false);
+		await form.trigger('submit');
+		expect(submitted.value?.params.context).toBe('2:5');
+	});
+
+	test('submits a zero window without context and keeps it omitted when reopened', async () => {
+		const { runtime, wrapper, submitted, results } = mountSearchForm();
+		runtime.state.uiState.value[searchFormIds.root()] = searchFormIds.collocationsSection();
+		await nextTick();
+		const form = wrapper.get('form');
+		await form.get('.blf-collocation-simple-control input[type="text"]').setValue('ship');
+		for (const input of form.findAll('.blf-collocation-section input[type=number]')) await input.setValue('0');
+		await form.trigger('submit');
+		expect(results.parameters.value).toMatchObject({ patt: '[word="ship"]', colltype: 'proximity' });
+		expect(results.parameters.value).not.toHaveProperty('context');
+		expect(submitted.value?.params).not.toHaveProperty('context');
+		const restored = restoreSubmittedForm(runtime, submitted.value!);
+		expect(restored.state.state[searchFormIds.collocationsField('context')]).toEqual({ before: 0, after: 0 });
+		expect(restored.state.rawOverrides).toEqual({});
+		runtime.state.replaceState(restored.state);
+		expect(runtime.compile(searchFormIds.collocationsForm()).params).not.toHaveProperty('context');
 	});
 
 	test('allows the user to cancel Explore on a large subcorpus', async () => {
@@ -79,7 +122,7 @@ describe('search form submission', () => {
 		await nextTick();
 		confirm.mockReturnValue(true);
 		await wrapper.get('form').trigger('submit');
-		expect(submitted.value?.form['f.form']).toBe(searchFormIds.exploreForm('corpora'));
+		expect(submitted.value?.encoded['f.form']).toBe(searchFormIds.exploreForm('corpora'));
 		// Keep the last known size available while the new filter is being debounced.
 		confirm.mockClear();
 		await wrapper.get('form').trigger('submit');
@@ -116,7 +159,7 @@ describe('search form submission', () => {
 		const beforeStateLoaded = vi.fn(() => gate.promise);
 		const { wrapper, customizationsReady, submission } = mountSearchForm({ beforeStateLoaded });
 		const formRoot = wrapper.get('.blf-form-system');
-		const loadWord = (word: string) => submission.replace({ form: { 'f.form': searchFormIds.searchForm('simple'), 'f.word': word }, params: {} });
+		const loadWord = (word: string) => submission.replace({ encoded: { 'f.form': searchFormIds.searchForm('simple'), 'f.word': word }, params: {} });
 		customizationsReady.value = false;
 		loadWord('first');
 		await flushPromises();
@@ -142,7 +185,7 @@ describe('search form submission', () => {
 		await wrapper.get('form').trigger('submit');
 		expect(results.selectedViewName).toBe('hits');
 		expect(submitted.value?.params.patt).toBe('[word="water"]');
-		expect(submitted.value?.form['f.form']).toBe(searchFormIds.searchForm('simple'));
+		expect(submitted.value?.encoded['f.form']).toBe(searchFormIds.searchForm('simple'));
 		const snapshot = structuredClone(submitted.value);
 		await input.setValue('ship');
 		expect(submitted.value).toEqual(snapshot);
@@ -158,14 +201,14 @@ test('submitted search snapshots copy parameters and repeated form values', () =
 	const result: CompiledFormResult = {
 		formId: 'search.simple',
 		encoded: { 'f.form': 'search.simple', 'f.tags': ['first', 'second'] },
-		params: { patt: '[word="submitted"]' },
+		params: { patt: '[word="submitted"]', group: 'hit:lemma', sort: 'field:title' },
 		issues: [],
 		summaries: [],
 	};
 	const submitted = createSubmittedSearch();
-	submitted.replace(submittedSearchFromResult(result));
+	submitted.replace(result);
 	result.params.patt = '[word="edited"]';
 	(result.encoded['f.tags'] as string[]).push('third');
 	result.encoded['f.form'] = 'edited';
-	expect(submitted.current.value).toEqual({ params: { patt: '[word="submitted"]' }, form: { 'f.form': 'search.simple', 'f.tags': ['first', 'second'] } });
+	expect(submitted.current.value).toEqual({ params: { patt: '[word="submitted"]', group: 'hit:lemma', sort: 'field:title' }, encoded: { 'f.form': 'search.simple', 'f.tags': ['first', 'second'] } });
 });

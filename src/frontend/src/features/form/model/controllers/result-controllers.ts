@@ -3,6 +3,8 @@ import { defineFieldController, type FieldControllerFor } from '@/features/form/
 import type { FormOutputName } from '@/features/form/model/types/form-output';
 import { groupDisplayModes } from '@/types/group-display-mode';
 
+import { checkSelection } from './validation';
+
 import { scalar } from '@/shared/persistence-codec';
 
 export type ResultControllerConfig = {
@@ -16,7 +18,10 @@ function createOutputController<Kind extends string>(kind: Kind, output: Extract
 		outputs: [output],
 		createDefaultState: config => config.defaultValue ?? '',
 		persistence: { key: config => config.persistKey, codec: scalar() },
-		collect: (_config, _runtime, state, emit) => emit(output, state ? [state] : null),
+		collect(config, runtime, state, emit) {
+			checkSelection(config.options, state, runtime);
+			emit(output, state ? [state] : null);
+		},
 	});
 }
 
@@ -31,6 +36,8 @@ export const resultGroupDisplayModeController = defineFieldController<'result-gr
 		key: config => config.persistKey,
 		codec: scalar(),
 	},
-	collect() {},
+	collect(config, runtime, state) {
+		checkSelection(config.options, state, runtime);
+	},
 	getResultPreset: (_config, _runtime, state) => groupDisplayModes.find(mode => mode === state) ?? null,
 });

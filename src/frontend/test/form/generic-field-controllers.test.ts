@@ -13,7 +13,7 @@ import { type FormFieldNode } from '@/features/form/model/types/form-shape';
 import { createTestContext } from './helpers';
 
 import { compileCql, compileFilter } from '@/shared/blacklab-query/compile';
-import { booleanNode, filterRange, type CqlPatternNode, type LuceneNode } from '@/shared/blacklab-query/nodes';
+import type { CqlPatternNode, LuceneNode } from '@/shared/blacklab-query/nodes';
 import { escapeAutocompletionForFilter } from '@/shared/utils/string-utils';
 
 import SelectField from '@/features/form/fields/generic/SelectField.vue';
@@ -69,7 +69,6 @@ describe('field query emissions', () => {
 				mode: 'permissive',
 			},
 		);
-		expect(node).toEqual(booleanNode('or', [filterRange('start', '20200101', '20211231')!, filterRange('end', '20200101', '20211231')!]));
 		expect(node && compileFilter(node)).toBe('(start:[20200101 TO 20211231] OR end:[20200101 TO 20211231])');
 	});
 
@@ -115,6 +114,13 @@ describe('field query emissions', () => {
 		expect(pattern && compileCql(pattern)).toBe(expected);
 	});
 
+	test('rejects reversed numeric bounds in metadata and within attributes', () => {
+		const config = { kind: 'field' as const, id: 'year', displayName: 'Year' };
+		const state = { low: '2024', high: '1900', mode: 'strict' as const };
+		expect(() => collect(filterRangeController, { ...config, metadataFieldId: 'year' }, state)).toThrow('queryForm.reversedRange');
+		expect(() => collect(withinAttributeRangeController, { ...config, elementName: 'p', attributeName: 'year' }, state)).toThrow('queryForm.reversedRange');
+	});
+
 	test('text fields preserve escaped wildcards and backslashes', () => {
 		const pattern = patt(annotationTextController, annotationConfig('lemma'), {
 			caseSensitive: true,
@@ -134,7 +140,7 @@ describe('field query emissions', () => {
 
 describe('result control emissions', () => {
 	function collectController(controller: typeof resultGroupByController | typeof resultSortController, state: string): FormEmission[] {
-		const field = { kind: 'field', id: 'field', displayName: 'Field', options: [], persistKey: 'field', controller, component: SelectField } as unknown as FormFieldNode;
+		const field = { kind: 'field', id: 'field', displayName: 'Field', options: ['field:date', 'field:title'], persistKey: 'field', controller, component: SelectField } as unknown as FormFieldNode;
 		const emissions: FormEmission[] = [];
 		controller.collect(field as never, createTestContext(), state, (name, value) => emissions.push({ name, value } as FormEmission));
 		return emissions;

@@ -1,22 +1,19 @@
 import { createMockTranslate } from '@test/mocks/i18n';
 import { describe, expect, test } from 'vitest';
+import { reactive } from 'vue';
 
-import { compileFormNode } from '@/features/form/model/compile/form';
-import { hasEmissions } from '@/features/form/model/compile/gather';
 import { annotationTextController, type AnnotationTextFieldConfig } from '@/features/form/model/controllers/annotation-controller';
 import { resultGroupDisplayModeController, resultSortController } from '@/features/form/model/controllers/result-controllers';
-import { createFormFieldNode } from '@/features/form/model/form-node';
 import { createDefaultFormState } from '@/features/form/model/form-state';
 import type { FieldController, FieldControllerProps, FormRuntimeContext } from '@/features/form/model/types/form-controllers';
 import type { FormEmission } from '@/features/form/model/types/form-output';
 
-import { TestTextField, createTestBuilder, createTestContext, createTestRuntime, testTextController, testTextCodec, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
+import { TestTextField, createTestBuilder, createTestRuntime, testTextController, testTextCodec, type TestTextFieldConfig, type TestTextFieldState } from './helpers';
 
 import { combineCqlPatterns, compileCql } from '@/shared/blacklab-query/compile';
 import { annotation, filter, type CqlPatternNode, type QueryCombineMode } from '@/shared/blacklab-query/nodes';
 
 import SelectField from '@/features/form/fields/generic/SelectField.vue';
-import TextField from '@/features/form/fields/generic/TextField.vue';
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
 
 describe('graph query composition', () => {
@@ -69,17 +66,6 @@ describe('graph query composition', () => {
 		const runtime = createCompositionFixture(combine);
 
 		expect(runtime.compile('search.form').params.patt).toBe(expectedPatt);
-	});
-
-	test.each([
-		['query without a summary', { ...annotationTextController, summarize: undefined }, 'water', true],
-		['empty query', annotationTextController, '', false],
-		['summary only', { ...annotationTextController, collect() {} }, 'water', false],
-		['result preset only', { ...annotationTextController, collect() {}, summarize: undefined, getResultPreset: () => 'table' as const }, 'water', false],
-	] as const)('hasEmissions checks %s', (_name, controller, value, expected) => {
-		const field = createFormFieldNode('word', controller, TextField, { annotationId: 'word', displayName: 'Word' });
-
-		expect(hasEmissions(field, { value, caseSensitive: false }, createTestContext())).toBe(expected);
 	});
 
 	test('parents assign independent active-child contributions to a shared child', () => {
@@ -176,11 +162,9 @@ describe('compiled form snapshots', () => {
 				const pattern = annotation(config.annotationId, 'wildcard', state.value);
 				if (pattern) emit('patt', pattern);
 				emit('group', state.groupBy);
+				if (state.value) return { label: 'Word', value: state.value, summaryType: state.summaryTypes };
 			},
 			getResultPreset: (_config, _context, state) => state.groupDisplayMode,
-			summarize(_config, _context, state, emit) {
-				if (state.value) emit({ label: 'Word', value: state.value, summaryType: state.summaryTypes });
-			},
 		};
 		const field = builder.newField('search.simple.word', snapshotController, TestTextField, {
 			annotationId: 'word',
@@ -193,7 +177,7 @@ describe('compiled form snapshots', () => {
 		form.addChildren(tabs);
 
 		const runtime = createTestRuntime(builder);
-		const callerOwnedState: SnapshotState = { value: 'water', groupBy: ['water'], groupDisplayMode: 'table', summaryTypes: ['patt'] };
+		const callerOwnedState = reactive<SnapshotState>({ value: 'water', groupBy: ['water'], groupDisplayMode: 'table', summaryTypes: ['patt'] });
 		runtime.state.state.value[field.id] = callerOwnedState;
 
 		const submitted = runtime.compile(form.id);
@@ -264,54 +248,25 @@ describe('compiled result presets', () => {
 		});
 	});
 
-	test('includes a field-provided table-mode preset in compiled output', () => {
-		const builder = createTestBuilder();
-		const resultPresetController: FieldController<'result-preset-text', TestTextFieldState, TestTextFieldConfig> = {
-			...testTextController,
-			kind: 'result-preset-text',
-			collect: testTextController.collect,
-			getResultPreset: () => 'table',
-		};
-		const field = builder.newField('explore.corpora.options', resultPresetController, TestTextField, {
-			annotationId: 'word',
-			displayName: 'Options',
-		});
-		const form = builder.newForm('explore.corpora', ContainerRenderer, {}).addChildren(field);
-		const state = createDefaultFormState(builder.context, builder.getRoot());
-		state.state[field.id] = { value: 'field:date' };
-
-		const compiled = compileFormNode(form, state, builder.context);
-
-		expect(compiled.resultPreset).toBe('table');
-	});
-
-	test('group-display-mode controller contributes only groupDisplayMode', () => {
-		const builder = createTestBuilder();
-		const field = builder.newField('display', resultGroupDisplayModeController, SelectField, { displayName: 'Display', options: [], persistKey: 'display' });
-		const form = builder.newForm('form', ContainerRenderer, {}).addChildren(field);
-		const state = createDefaultFormState(builder.context, form);
-		state.state[field.id] = 'tokens';
-
-		expect(compileFormNode(form, state, builder.context)).toMatchObject({ params: {}, resultPreset: 'tokens' });
-	});
-
-	test('keeps the first frontend-result contribution through nested containers', () => {
+	test('uses the first nested display mode without adding query parameters', () => {
 		const builder = createTestBuilder();
 		const first = builder.newField('display.first', resultGroupDisplayModeController, SelectField, {
 			displayName: 'First',
-			options: [],
+			options: ['tokens', 'table'],
 			persistKey: 'display-first',
 		});
 		const second = builder.newField('display.second', resultGroupDisplayModeController, SelectField, {
 			displayName: 'Second',
-			options: [],
+			options: ['tokens', 'table'],
 			persistKey: 'display-second',
 		});
 		const form = builder.newForm('explore.form', ContainerRenderer, {}).addChildren(builder.newContainer('display.container', ContainerRenderer, {}).addChildren(first, second));
-		const state = createDefaultFormState(builder.context, form);
-		state.state[first.id] = 'tokens';
-		state.state[second.id] = 'table';
+		const runtime = createTestRuntime(builder);
+		runtime.state.state.value[first.id] = 'tokens';
+		runtime.state.state.value[second.id] = 'table';
 
-		expect(compileFormNode(form, state, builder.context).resultPreset).toBe('tokens');
+		const submitted = runtime.compile(form.id);
+		expect(submitted.params).toEqual({});
+		expect(submitted.resultPreset).toBe('tokens');
 	});
 });

@@ -22,8 +22,6 @@ type ParallelFieldExtraProps = {
 
 	/** Complete child field definition rendered once for each active version. */
 	childFieldTemplate: FormFieldNode;
-
-	errorNoParallelSourceVersion?: boolean;
 };
 export type ParallelFieldDefinition = FieldDefinition<ParallelFieldState, ParallelFieldExtraProps>;
 

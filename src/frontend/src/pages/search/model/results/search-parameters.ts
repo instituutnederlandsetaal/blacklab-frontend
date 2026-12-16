@@ -4,8 +4,7 @@ import type { ResultSettings, ResultViewState, SharedResultSettings } from '@/pa
 import type { SubmittedSearch } from '@/pages/search/model/submitted-search';
 import type { Corpus } from '@/types/apptypes';
 
-import { collocationRequest } from './collocation-request';
-
+import { collocationRequest } from '@/shared/blacklab-query/collocation-request';
 import { serializeHitGrouping } from '@/shared/blacklab-query/hit-grouping';
 
 export function samplingParameters({ sampleMode, sampleSize, sampleSeed }: SharedResultSettings) {

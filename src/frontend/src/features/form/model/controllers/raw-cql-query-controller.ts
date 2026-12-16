@@ -18,11 +18,10 @@ export const expertQueryController = defineFieldController<'raw-cql-query', RawC
 	createDefaultState: () => '',
 	persistence: { key: () => 'query', codec: expertQueryPersistenceCodec },
 	outputs: ['patt'],
-	collect(_config, _runtime, state, emit) {
+	collect(_config, runtime, state, emit) {
 		const pattern = expertQueryToPattern(state);
-		if (pattern) emit('patt', pattern);
-	},
-	summarize(_config, runtime, state, emit) {
-		if (state.trim()) emit({ label: runtime.translate.$t(`search.expert.corpusQueryLanguage`), value: state });
+		if (!pattern) return;
+		emit('patt', pattern);
+		return { label: runtime.translate.$t(`search.expert.corpusQueryLanguage`), value: state };
 	},
 });

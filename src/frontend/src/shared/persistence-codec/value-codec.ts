@@ -262,7 +262,7 @@ export function number<Context = unknown>(): PersistenceCodec<number, Context> {
 			return String(value);
 		},
 		decode: payload => {
-			if (payload == null || !/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(payload)) codecError(`Expected a number, received '${payload ?? ''}'.`);
+			if (payload == null || !/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(payload)) codecError(`Expected a number, received '${payload ?? ''}'.`);
 			const value = Number(payload);
 			if (!Number.isFinite(value)) codecError(`Expected a finite number, received '${payload}'.`);
 			return value;

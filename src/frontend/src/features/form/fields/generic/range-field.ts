@@ -21,6 +21,10 @@ type RangeFieldExtraProps = {
 };
 export type RangeFieldDefinition = NamedFieldDefinition<RangeFieldState, RangeFieldExtraProps, 'lowPlaceholder' | 'highPlaceholder'>;
 
+export function rangeInputType(config: Pick<RangeFieldExtraProps, 'inputType' | 'lowField' | 'highField' | 'showMode'>) {
+	return config.inputType ?? (config.showMode || (config.lowField && config.highField) ? 'number' : 'text');
+}
+
 export const createDefaultRangeFieldState = (): RangeFieldState => ({
 	low: '',
 	high: '',

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { frequencyAnnotationController } from '@/features/form/model/controllers/explore-frequency-controller';
 import { ngramGroupAnnotationController } from '@/features/form/model/controllers/explore-ngram-group-controller';
 import type { AnyFieldController } from '@/features/form/model/types/form-controllers';
-import type { FormEmission, SummaryInput } from '@/features/form/model/types/form-output';
+import type { FormEmission } from '@/features/form/model/types/form-output';
 
 import { createTestContext } from './helpers';
 
@@ -22,16 +22,10 @@ const config = {
 	persistKey: 'annotation',
 } as const;
 
-function collect(controller: AnyFieldController, state: string): FormEmission[] {
+function collect(controller: AnyFieldController, state: string) {
 	const emissions: FormEmission[] = [];
-	controller.collect(config as never, runtime, state, (name, value) => emissions.push({ name, value } as FormEmission));
-	return emissions;
-}
-
-function summarize(controller: AnyFieldController, state: string): SummaryInput[] {
-	const summaries: SummaryInput[] = [];
-	controller.summarize?.(config as never, runtime, state, summary => summaries.push(summary));
-	return summaries;
+	const summary = controller.collect(config as never, runtime, state, (name, value) => emissions.push({ name, value } as FormEmission));
+	return { emissions, summary };
 }
 
 describe('Explore annotation controllers', () => {
@@ -48,31 +42,24 @@ describe('Explore annotation controllers', () => {
 		expect(controller.createDefaultState({ ...config, defaultAnnotationId: null, options: [] } as never, runtime)).toBe('');
 	});
 
-	test('emits the frequency pattern before its exact hit grouping', () => {
-		expect(collect(frequencyAnnotationController, 'lemma')).toEqual([
-			{ name: 'patt', value: { type: 'cql-any-token' } },
-			{ name: 'group', value: ['hit:lemma'] },
-		]);
-		expect(collect(frequencyAnnotationController, '')).toEqual([]);
+	test('frequency emits a pattern and groups the summary with the localized label', () => {
+		expect(collect(frequencyAnnotationController, 'lemma')).toEqual({
+			emissions: [
+				{ name: 'patt', value: { type: 'cql-any-token' } },
+				{ name: 'group', value: ['hit:lemma'] },
+			],
+			summary: { label: 'Annotation', summaryType: ['patt'], group: 'Explore', value: 'Localized lemma' },
+		});
 	});
 
-	test('emits only the exact hit grouping for N-grams', () => {
-		expect(collect(ngramGroupAnnotationController, 'word')).toEqual([{ name: 'group', value: ['hit:word'] }]);
-		expect(collect(ngramGroupAnnotationController, '')).toEqual([]);
+	test('N-grams emit only grouping and fall back to the option label', () => {
+		expect(collect(ngramGroupAnnotationController, 'word')).toEqual({
+			emissions: [{ name: 'group', value: ['hit:word'] }],
+			summary: { label: 'Annotation', summaryType: ['patt'], value: 'Word option' },
+		});
 	});
 
-	test('keeps frequency-only summary grouping and resolves annotation labels before option labels', () => {
-		expect(summarize(frequencyAnnotationController, 'lemma')).toEqual([{ label: 'Annotation', summaryType: ['patt'], group: 'Explore', value: 'Localized lemma' }]);
-		expect(summarize(ngramGroupAnnotationController, 'word')).toEqual([{ label: 'Annotation', summaryType: ['patt'], value: 'Word option' }]);
-		expect(summarize(frequencyAnnotationController, '')).toEqual([]);
-		expect(summarize(ngramGroupAnnotationController, '')).toEqual([]);
-	});
-
-	test('retains distinct stale persistence diagnostics', () => {
-		const context = { config: config as never, runtime };
-		expect(() => frequencyAnnotationController.persistence.codec.decode('removed', context)).toThrow("Cannot restore frequency annotation 'removed' because it is not present in the current options.");
-		expect(() => ngramGroupAnnotationController.persistence.codec.decode('removed', context)).toThrow(
-			"Cannot restore n-gram grouping annotation 'removed' because it is not present in the current options.",
-		);
+	test.each([frequencyAnnotationController, ngramGroupAnnotationController])('omits empty selections', controller => {
+		expect(collect(controller, '')).toEqual({ emissions: [], summary: undefined });
 	});
 });

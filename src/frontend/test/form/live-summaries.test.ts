@@ -1,12 +1,12 @@
 import { describe, expect, test, vi } from 'vitest';
 import { computed, ref } from 'vue';
 
-import { type ContainerNode } from '@/features/form/model/types/form-shape';
+import { filterTextController } from '@/features/form/model/controllers/metadata-filter-controller';
+import { FieldError } from '@/features/form/model/types/form-controllers';
 
 import { TestTextField, createTestBuilder, createTestRuntime, testTextController } from './helpers';
 
-import { filter } from '@/shared/blacklab-query/nodes';
-
+import TextField from '@/features/form/fields/generic/TextField.vue';
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
 
 describe('live summary compilation', () => {
@@ -14,16 +14,15 @@ describe('live summary compilation', () => {
 		const builder = createTestBuilder();
 		const explicitController = {
 			...testTextController,
-			summarize: (_config, _runtime, _state, emit) => {
-				emit({ label: 'Explicit', value: 'value', summaryType: ['filter'] });
-				emit({ label: 'Explicitly frontend only', value: 'value', summaryType: [] });
-			},
+			collect: () => [
+				{ label: 'Explicit', value: 'value', summaryType: ['filter'] },
+				{ label: 'Explicitly frontend only', value: 'value', summaryType: [] },
+			],
 		} satisfies typeof testTextController;
 		const noOutputController = {
 			...testTextController,
 			outputs: [],
-			collect() {},
-			summarize: (_config, _runtime, _state, emit) => emit({ label: 'Frontend only', value: 'value' }),
+			collect: () => ({ label: 'Frontend only', value: 'value' }),
 		} satisfies typeof testTextController;
 		const explicit = builder.newField('summary.explicit', explicitController, TestTextField, { annotationId: 'explicit', displayName: 'Explicit' });
 		const inherited = builder.newField('summary.inherited', testTextController, TestTextField, { annotationId: 'inherited', displayName: 'Inherited' });
@@ -32,7 +31,7 @@ describe('live summary compilation', () => {
 		const runtime = createTestRuntime(builder);
 		runtime.state.state.value[inherited.id] = { value: 'value' };
 
-		expect(runtime.compile(form.id).summaries).toEqual([
+		expect(runtime.draft(form.id).summaries).toEqual([
 			{ label: 'Explicit', value: 'value', summaryType: ['filter'] },
 			{ label: 'Explicitly frontend only', value: 'value', summaryType: [] },
 			{ label: 'Inherited', value: 'value', summaryType: ['patt'] },
@@ -40,51 +39,63 @@ describe('live summary compilation', () => {
 		]);
 	});
 
-	test('summary compilation preserves shared-node contributions without persisting or choosing result presets', () => {
-		const collect = vi.fn(testTextController.collect);
-		const key = vi.fn(testTextController.persistence.key);
+	test('reuses field values across forms and defers persistence and presets until submission', () => {
+		const collect = vi.fn(filterTextController.collect);
+		const key = vi.fn(filterTextController.persistence.key);
 		const getResultPreset = vi.fn(() => 'table' as const);
-		const firstProducer = (emit: Parameters<NonNullable<ContainerNode['activeChildOutputProducers']>[string]>[0]) => emit('filter', filter('category', 'literal', 'newspaper')!);
-		const secondProducer = (emit: Parameters<NonNullable<ContainerNode['activeChildOutputProducers']>[string]>[0]) => emit('filter', filter('category', 'literal', 'book')!);
+		const controller = { ...filterTextController, collect, persistence: { ...filterTextController.persistence, key }, getResultPreset };
 		const builder = createTestBuilder();
-		const sharedField = builder.newField(
-			'shared.word',
-			{
-				...testTextController,
-				collect,
-				persistence: { ...testTextController.persistence, key },
-				getResultPreset,
-			},
-			TestTextField,
-			{ annotationId: 'word', displayName: 'Word' },
-		);
-		const first = builder.newContainer('first.tabs', ContainerRenderer, {});
-		const second = builder.newContainer('second.tabs', ContainerRenderer, {});
-		first.prependChild(sharedField, { outputWhenActive: firstProducer });
-		second.prependChild(sharedField, { outputWhenActive: secondProducer });
-		const sequence = builder.newContainer('search.sequence', ContainerRenderer, { combine: 'sequence' }).addChildren(first, second);
-		const form = builder.newForm('search.form', ContainerRenderer, {}).addChildren(sequence);
+		const author = builder.newField('author', controller, TextField, { metadataFieldId: 'author', displayName: 'Author' });
+		const simple = builder.newForm('simple', ContainerRenderer, {}).addChildren(author);
+		const extended = builder.newForm('extended', ContainerRenderer, {}).addChildren(author);
 		const runtime = createTestRuntime(builder);
-		runtime.state.state.value[sharedField.id] = { value: 'water' };
+		runtime.state.state.value[author.id] = { value: 'Austen' };
 
-		const summary = runtime.compileSummary(form.id);
-
-		expect(summary).toEqual({
-			params: { patt: '[word="water"] [word="water"]', filter: '(category:(newspaper) AND category:(book))' },
-			summaries: [{ label: 'Word', value: 'water', summaryType: ['patt'] }],
-		});
-		expect(collect).toHaveBeenCalledOnce();
+		expect(runtime.cachedFieldValues(author).emissions).toHaveLength(1);
+		const overview = runtime.filterOverview(simple.id);
+		expect(overview.params.filter).toBe('author:(Austen)');
+		overview.summaries[0].label = 'Changed by caller';
+		const draft = runtime.draft(extended.id);
+		expect(draft.summaries).toEqual([{ label: 'Author', value: 'Austen', summaryType: ['filter'] }]);
 		expect(key).not.toHaveBeenCalled();
 		expect(getResultPreset).not.toHaveBeenCalled();
 
-		const compiled = runtime.compile(form.id);
-		expect(summary).toEqual({ params: compiled.params, summaries: compiled.summaries });
-
-		runtime.state.rawOverrides.value.patt = '[word="override"]';
-		expect(runtime.compileSummary(form.id).params.patt).toBe('[word="override"]');
+		expect(runtime.createSubmission(draft)).toMatchObject({ params: { filter: 'author:(Austen)' }, encoded: { 'f.author': 'Austen' }, resultPreset: 'table' });
+		expect(collect).toHaveBeenCalledOnce();
 	});
 
-	test('presentation tab changes do not recompile summaries, while query-producing tabs update without recollecting fields', () => {
+	test('a shared field reports a warning once and contributes its preset only after correction', () => {
+		const builder = createTestBuilder();
+		const controller = {
+			...testTextController,
+			collect(config, context, state, emit) {
+				if (!state.value) throw new FieldError('Empty word', 'warning');
+				return testTextController.collect(config, context, state, emit);
+			},
+			getResultPreset: () => 'table',
+		} satisfies typeof testTextController;
+		const word = builder.newField('word', controller, TestTextField, { annotationId: 'word', displayName: 'Word' });
+		const nested = builder.newContainer('nested', ContainerRenderer, {}).addChildren(word);
+		const sequence = builder.newContainer('sequence', ContainerRenderer, { combine: 'sequence' }).addChildren(word, nested);
+		const form = builder.newForm('form', ContainerRenderer, {}).addChildren(sequence);
+		const runtime = createTestRuntime(builder);
+		const snapshot = runtime.compile(form.id);
+		const warning = { fieldId: word.id, severity: 'warning', message: 'Empty word' };
+		expect(snapshot.issues).toEqual([warning]);
+		expect(snapshot.resultPreset).toBeUndefined();
+
+		snapshot.issues[0].message = 'Changed by caller';
+		expect(runtime.cachedFieldValues(word).issues).toEqual([warning]);
+		runtime.state.state.value[word.id] = { value: 'water' };
+		expect(runtime.compile(form.id)).toMatchObject({
+			issues: [],
+			resultPreset: 'table',
+			params: { patt: '[word="water"] [word="water"]' },
+			summaries: [{ label: 'Word', value: 'water' }],
+		});
+	});
+
+	test('only query-producing tabs invalidate the draft and they reuse field values', () => {
 		const collect = vi.fn(testTextController.collect);
 		const builder = createTestBuilder();
 		const field = builder.newField('word', { ...testTextController, collect }, TestTextField, { annotationId: 'word', displayName: 'Word' });
@@ -95,16 +106,15 @@ describe('live summary compilation', () => {
 		queryTabs.prependChild(layout, { outputWhenActive: emit => emit('searchfield', 'contents') });
 		const form = builder.newForm('form', ContainerRenderer, {}).addChildren(queryTabs);
 		const runtime = createTestRuntime(builder);
-		const summary = computed(() => runtime.compileSummary(form.id));
-		expect(summary.value.params.searchfield).toBe('contents');
-		expect(collect).toHaveBeenCalledOnce();
+		const draft = computed(() => runtime.draft(form.id));
+		const initial = draft.value;
+		expect(initial.params.searchfield).toBe('contents');
 
 		runtime.state.uiState.value[layout.id] = alternate.id;
-		expect(summary.value.params.searchfield).toBe('contents');
-		expect(collect).toHaveBeenCalledOnce();
+		expect(draft.value).toBe(initial);
 
 		runtime.state.uiState.value[queryTabs.id] = 'other';
-		expect(summary.value.params.searchfield).toBe('other');
+		expect(draft.value.params.searchfield).toBe('other');
 		expect(collect).toHaveBeenCalledOnce();
 	});
 
@@ -121,35 +131,35 @@ describe('live summary compilation', () => {
 		const runtime = createTestRuntime(builder);
 		runtime.state.state.value.word = { value: 'water' };
 		runtime.state.state.value.lemma = { value: 'fire' };
-		const summary = computed(() => runtime.compileSummary(form.id));
-		expect(summary.value.params.patt).toBe('[word="water" & lemma="fire"]');
+		const draft = computed(() => runtime.draft(form.id));
+		expect(draft.value.params.patt).toBe('[word="water" & lemma="fire"]');
 		expect(collect).toHaveBeenCalledTimes(2);
 		collect.mockClear();
 
 		(runtime.state.state.value.word as { value: string }).value = 'ice';
-		expect(summary.value.params.patt).toBe('[word="ice" & lemma="fire"]');
+		expect(draft.value.params.patt).toBe('[word="ice" & lemma="fire"]');
 		expect(collect).toHaveBeenCalledOnce();
 		collect.mockClear();
 
 		runtime.state.state.value.lemma = { value: 'steam' };
-		expect(summary.value.params.patt).toBe('[word="ice" & lemma="steam"]');
+		expect(draft.value.params.patt).toBe('[word="ice" & lemma="steam"]');
 		expect(collect).toHaveBeenCalledOnce();
 		collect.mockClear();
 
 		label.value = 'Woord';
-		expect(summary.value.summaries[0].label).toBe('Woord');
+		expect(draft.value.summaries[0].label).toBe('Woord');
 		expect(collect).toHaveBeenCalledOnce();
 		collect.mockClear();
 
-		summary.value.summaries[0].label = 'Changed by caller';
-		summary.value.summaries[0].summaryType = ['filter'];
+		draft.value.summaries[0].label = 'Changed by caller';
+		draft.value.summaries[0].summaryType = ['filter'];
 		runtime.state.rawOverrides.value.patt = '[word="override"]';
-		expect(summary.value.params.patt).toBe('[word="override"]');
-		expect(summary.value.summaries[0]).toMatchObject({ label: 'Woord', summaryType: ['patt'] });
+		expect(draft.value.params.patt).toBe('[word="override"]');
+		expect(draft.value.summaries[0]).toMatchObject({ label: 'Woord', summaryType: ['patt'] });
 		expect(collect).not.toHaveBeenCalled();
 
 		runtime.reset();
-		expect(summary.value.summaries).toEqual([]);
+		expect(draft.value.summaries).toEqual([]);
 		expect(collect).toHaveBeenCalledTimes(2);
 	});
 });

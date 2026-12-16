@@ -1,7 +1,9 @@
 import { toValue } from 'vue';
 
-import type { AnnotationPosFieldDefinition, AnnotationPosFieldState } from '@/features/form/fields/annotation-pos-field';
+import { findTagsetValue, getVisibleSubAnnotationValues, type AnnotationPosFieldDefinition, type AnnotationPosFieldState } from '@/features/form/fields/annotation-pos-field';
 import { defineFieldController } from '@/features/form/model/types/form-controllers';
+
+import { checkSelection } from './validation';
 
 import { compileCql } from '@/shared/blacklab-query/compile';
 import { annotation, booleanNode, type CqlPatternNode } from '@/shared/blacklab-query/nodes';
@@ -25,14 +27,16 @@ export const annotationPosController = defineFieldController<'annotation-pos', A
 	createDefaultState: () => ({}),
 	persistence: { key: config => config.annotationId, codec: persistenceCodec },
 	outputs: ['patt'],
-	collect(config, _runtime, state, emit) {
+	collect(config, runtime, state, emit) {
+		const { annotationId, tagset } = config;
+		const [pos] = state[annotationId] ?? [];
+		const selected = findTagsetValue(tagset, pos);
+		for (const [id, values] of Object.entries(state)) {
+			if (id === annotationId) checkSelection([...Object.keys(tagset.values), ...Object.values(tagset.values)], values, runtime);
+			else checkSelection(selected?.subAnnotationIds.includes(id) ? getVisibleSubAnnotationValues(tagset, pos, id) : [], values, runtime);
+		}
 		const pattern = statePattern(state);
 		if (pattern) emit('patt', pattern);
-	},
-	summarize(config, _runtime, state, emit) {
-		const [annotationValue] = state[config.annotationId] ?? [];
-		if (!annotationValue) return;
-		const pattern = statePattern(state);
-		emit({ label: toValue(config.displayName) ?? config.annotationId, value: (pattern && compileCql(pattern)) || annotationValue, group: config.groupId });
+		if (pos) return { label: toValue(config.displayName) ?? annotationId, value: (pattern && compileCql(pattern)) || pos, group: config.groupId };
 	},
 });

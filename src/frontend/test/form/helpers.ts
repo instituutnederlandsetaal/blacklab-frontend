@@ -75,9 +75,7 @@ export const testTextController = defineFieldController<'test-text', TestTextFie
 	collect(config, _runtime, state, emit) {
 		const pattern = annotation(config.annotationId, 'wildcard', state.value);
 		if (pattern) emit('patt', pattern);
-	},
-	summarize(config, _runtime, state, emit) {
-		if (state.value) emit({ label: toValue(config.displayName), value: state.value });
+		if (state.value) return { label: toValue(config.displayName), value: state.value };
 	},
 });
 

@@ -1,7 +1,9 @@
 import { toValue } from 'vue';
 
 import type { SingleSelectFieldDefinition } from '@/features/form/fields/generic/select-field';
-import { defineFieldController, type FieldControllerConfig, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
+import { defineFieldController, type FieldControllerConfig } from '@/features/form/model/types/form-controllers';
+
+import { checkSelection } from './validation';
 
 import { findOption, optionLabel, optionValues } from '@/shared/options';
 import { scalar } from '@/shared/persistence-codec';
@@ -19,24 +21,17 @@ function defaultState(config: ParallelSourceFieldConfig): string {
 	return source ?? '';
 }
 
-const persistenceCodec = scalar<FieldPersistenceContext<ParallelSourceFieldConfig>>()
-	.default('')
-	.refine((value, { config }) => {
-		return !value || findOption(config.options, value) ? undefined : `Cannot restore parallel source '${value}' because it is not present in the current options.`;
-	});
-
 /** Source-version selector for Explore forms; it contributes no CQL pattern. */
 export const parallelSourceController = defineFieldController<'parallel-source', SingleSelectFieldDefinition, ParallelSourceControllerConfig>({
 	kind: 'parallel-source',
 	createDefaultState: defaultState,
-	persistence: { key: config => config.persistKey, codec: persistenceCodec },
+	persistence: { key: config => config.persistKey, codec: scalar().default('') },
 	outputs: ['searchfield'],
-	collect(_config, _runtime, state, emit) {
-		if (state) emit('searchfield', state);
-	},
-	summarize(config, _runtime, state, emit) {
+	collect(config, runtime, state, emit) {
+		checkSelection(config.options, state, runtime);
 		if (!state) return;
+		emit('searchfield', state);
 		const option = findOption(config.options, state);
-		emit({ label: toValue(config.displayName), value: optionLabel(option ?? state) });
+		return { label: toValue(config.displayName), value: optionLabel(option ?? state) };
 	},
 });

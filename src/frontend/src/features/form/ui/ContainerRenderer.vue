@@ -1,5 +1,5 @@
 <template>
-	<component :is="isForm ? 'form' : 'div'" :class="containerClasses" :style="props.style" @submit.stop.prevent="submit" @reset.stop.prevent="reset">
+	<component :is="isForm ? 'form' : 'div'" :class="containerClasses" :style="props.style" :novalidate="isForm || undefined" @submit.stop.prevent="submit" @reset.stop.prevent="reset">
 		<Tabs
 			v-if="isTabbed"
 			v-model="activeChildId"
@@ -9,12 +9,17 @@
 			:class="['blf-form-container-tabs', `tabs-${tabTone ?? 'plain'}`, tabsClass]"
 			:style="tabsStyle"
 		>
-			<template v-if="showTabBadges" #label="{ tab }">
+			<template #label="{ tab, i }">
 				{{ tab.label }}
-				<template v-if="activeQueryContributionCounts[tab.value]?.value">
-					&nbsp;
-					<span class="badge">{{ activeQueryContributionCounts[tab.value]?.value }}</span>
-				</template>
+				<span v-if="children[i].status?.count" class="badge blf-tab-indicator">{{ children[i].status?.count }}</span>
+				<span
+					v-if="children[i].status?.issue"
+					class="fa fa-exclamation-triangle blf-tab-indicator"
+					:class="children[i].status?.issue?.severity === 'error' ? 'text-danger' : 'text-warning'"
+					role="img"
+					:aria-label="children[i].status?.issue?.message"
+					:title="children[i].status?.issue?.message"
+				></span>
 			</template>
 		</Tabs>
 
@@ -31,6 +36,9 @@
 			</Component>
 		</div>
 
+		<div v-if="errors.length" role="alert" class="alert alert-danger">
+			<p v-for="(issue, index) in errors" :key="index">{{ runtime.definition.context.translate.$td(issue.message, issue.message) }}</p>
+		</div>
 		<div v-if="isForm" class="blf-form-actions btn-toolbar">
 			<button class="btn btn-primary btn-lg" type="submit">{{ $t(`queryForm.search`) }}</button>
 			<button class="btn btn-default btn-lg" type="reset">{{ $t(`queryForm.reset`) }}</button>
@@ -40,14 +48,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, toRef, toValue } from 'vue';
+import { computed, shallowRef, toRef, toValue } from 'vue';
 
-import { hasEmissions } from '@/features/form/model/compile';
 import { provideParentForm, useFormSystemRuntime } from '@/features/form/model/form-runtime-injection';
-import { getAllNodes } from '@/features/form/model/form-utils';
 import { createTabs, tabId } from '@/features/form/ui/tab-utils';
 
-import type { CompiledFormResult, ImplicitContainerComponentProps } from '../model/types';
+import type { CompiledFormResult, FormIssue, ImplicitContainerComponentProps } from '../model/types';
+import { isFormError } from '../model/types/form-output';
 
 import Tabs from '@/shared/ui/Tabs.vue';
 
@@ -64,7 +71,6 @@ const emit = defineEmits<{
 const runtime = useFormSystemRuntime();
 const isForm = computed(() => props.kind === 'form');
 const isTabbed = computed(() => props.mode === 'tabs');
-const showTabBadges = computed(() => isTabbed.value && toValue(props.tabBadges));
 const activeChildId = computed({
 	get: () => runtime.value.state.uiState.value[props.id] ?? props.children[0]?.props.id ?? null,
 	set: (value: string) => {
@@ -76,30 +82,30 @@ const renderedChildren = computed(() => (isTabbed.value ? (activeChild.value ? [
 
 const tabs = computed(() => createTabs(props.id, props.children));
 
-const activeQueryContributionCounts = computed(() => {
-	if (!showTabBadges.value) return {};
-	const session = runtime.value;
-	return Object.fromEntries(
-		props.children.map(child => {
-			const node = session.definition.getNode(child.props.id);
-			const contributions = node ? getAllNodes(node, 'field').map(field => computed(() => hasEmissions(field, session.state.state.value[field.id], session.definition.context))) : [];
-			return [child.props.id, computed(() => contributions.filter(contribution => contribution.value).length)];
-		}),
-	);
-});
-
 const containerClasses = computed(() => ['blf-form-container', isForm.value ? 'blf-form' : null, props.frame === 'panel' ? 'panel panel-default' : null, props.class]);
 
 if (props.kind === 'form') {
 	provideParentForm(toRef(props, 'id'));
 }
 
-function submit() {
-	if (props.kind === 'form') emit('submit', runtime.value.compile(props.id));
+const draft = computed(() => runtime.value.draft(props.id));
+// Draft errors track edits. Persistence errors can only be checked on the next submission.
+const failure = shallowRef<'draft' | FormIssue[]>([]);
+const errors = computed(() => (failure.value === 'draft' ? draft.value.issues.filter(isFormError) : failure.value));
+
+function submit(event: SubmitEvent) {
+	if (!isForm.value) return;
+	failure.value = 'draft';
+	// The browser alone can detect unfinished numeric input before it becomes a model value.
+	if (errors.value.length || !(event.currentTarget as HTMLFormElement).reportValidity()) return;
+	const snapshot = runtime.value.createSubmission(draft.value);
+	failure.value = snapshot.issues.filter(isFormError);
+	if (!failure.value.length) emit('submit', snapshot);
 }
 
 function reset() {
-	if (props.kind !== 'form') return;
+	if (!isForm.value) return;
+	failure.value = [];
 	runtime.value.reset();
 	emit('reset');
 }
@@ -115,6 +121,10 @@ function reset() {
 	padding: 15px;
 }
 
+.blf-tab-indicator {
+	margin-inline-start: 0.5em;
+}
+
 .blf-form-actions {
 	border-top: 1px solid #eee;
 	margin-top: 20px;
@@ -127,7 +137,7 @@ function reset() {
 	align-content: start;
 }
 
-.blf-form-content.list > .blf-field {
+.blf-form-content.list > .blf-field-renderer > .blf-field:last-of-type {
 	margin-bottom: 0;
 }
 

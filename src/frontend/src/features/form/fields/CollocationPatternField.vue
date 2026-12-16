@@ -73,10 +73,11 @@ import { computed, ref } from 'vue';
 
 import { queryBuilderStateToPattern } from '@/features/cql-query-builder/model';
 import { simplePatternField, type CollocationPatternComponentProps, type CollocationPatternMode, type CollocationPatternState } from '@/features/form/fields/collocation-pattern-field';
-import { collocationPatternToCql } from '@/features/form/model/controllers/collocation-pattern-controllers';
 import { useFormSystemRuntime } from '@/features/form/model/form-runtime-injection';
 
 import { useFieldPresentation } from './field-presentation';
+
+import { compileCql } from '@/shared/blacklab-query/compile';
 
 import QueryBuilderField from '@/features/form/fields/QueryBuilderField.vue';
 import RawCqlField from '@/features/form/fields/RawCqlField.vue';
@@ -88,7 +89,11 @@ const state = defineModel<CollocationPatternState>({ required: true });
 
 const field = useFieldPresentation(props, { rootClass: 'blf-collocation-pattern-editor', formGroup: false });
 const runtime = useFormSystemRuntime();
-const activeCql = computed(() => collocationPatternToCql(props, runtime.value.definition.context, state.value));
+const activeCql = computed(() => {
+	const { emissions } = runtime.value.cachedFieldValues(props);
+	const pattern = emissions.find(entry => entry.name === 'patt' || entry.name === 'collpatt')?.value;
+	return pattern ? (compileCql(pattern) ?? '') : '';
+});
 const modes: { value: CollocationPatternMode; labelKey: string }[] = [
 	{ value: 'simple', labelKey: 'collocations.modes.simple' },
 	{ value: 'advanced', labelKey: 'collocations.modes.advanced' },

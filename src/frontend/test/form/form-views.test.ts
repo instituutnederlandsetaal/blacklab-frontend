@@ -2,30 +2,43 @@
 
 import { mount } from '@vue/test-utils';
 import { describe, expect, test, vi } from 'vitest';
-import { defineComponent, h, nextTick, ref, shallowRef } from 'vue';
+import { computed, defineComponent, h, nextTick, ref, shallowRef } from 'vue';
 
-import { type FormRuntime, type SummaryTotalsState } from '@/features/form';
+import { createSearchTarget, filterTextController, parallelSourceController, type SummaryTotalsState } from '@/features/form';
 import { provideFormSystemRuntime, provideParentForm } from '@/features/form/model/form-runtime-injection';
-import { type CompiledFormSummary } from '@/features/form/model/types/form-result';
 
+import { createTestBuilder, createTestRuntime, TestTextField, testTextController } from './helpers';
+
+import { filter } from '@/shared/blacklab-query/nodes';
+
+import SelectField from '@/features/form/fields/generic/SelectField.vue';
+import TextField from '@/features/form/fields/generic/TextField.vue';
+import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
 import HeadingView from '@/features/form/views/HeadingView.vue';
 import SummaryView from '@/features/form/views/SummaryView.vue';
 
 function mountSummary() {
-	const compiled = ref<CompiledFormSummary>({ params: {}, summaries: [] });
+	const builder = createTestBuilder();
+	const author = builder.newField('author', { ...filterTextController, outputs: ['filter', 'patt'] }, TextField, { metadataFieldId: 'author', displayName: 'Author', groupId: 'Bibliographic' });
+	const source = builder.newField('source', parallelSourceController, SelectField, {
+		displayName: 'Source',
+		persistKey: 'source',
+		options: ['contents__en', 'contents__nl'],
+		defaultSource: 'contents__en',
+	});
+	builder.newForm('search', ContainerRenderer, {}).addChildren(author, source);
+	const runtime = createTestRuntime(builder);
 	const totals = ref<SummaryTotalsState>({ status: 'loading' });
 	const update = vi.fn();
 	const dispose = vi.fn();
-	// SummaryView consumes only this injected projection; compilation has its own contract tests.
-	const runtime = { compileSummary: () => compiled.value } satisfies Pick<FormRuntime, 'compileSummary'>;
 	const Host = defineComponent({
 		setup() {
-			provideFormSystemRuntime(shallowRef(runtime as unknown as FormRuntime));
+			provideFormSystemRuntime(shallowRef(runtime));
 			provideParentForm(ref('search'));
 			return () => h(SummaryView, { createTotals: () => ({ state: totals, update, dispose }) });
 		},
 	});
-	return { compiled, totals, update, dispose, wrapper: mount(Host) };
+	return { runtime, totals, update, dispose, wrapper: mount(Host) };
 }
 
 describe('heading view', () => {
@@ -47,32 +60,58 @@ describe('heading view', () => {
 	});
 });
 
+test('filter overview tracks filter and source changes independently of pattern edits', () => {
+	const builder = createTestBuilder();
+	const target = createSearchTarget({ targetView: 'hits', defaultSearchfield: 'contents' });
+	const word = builder.newField('word', testTextController, TestTextField, { annotationId: 'word', displayName: 'Word' });
+	const author = builder.newField('author', filterTextController, TextField, { metadataFieldId: 'author', displayName: 'Author' });
+	const tabs = builder.newContainer('tabs', ContainerRenderer, { combine: 'or' }).addChildren(author);
+	tabs.prependChild(word, {
+		outputWhenActive: emit => {
+			emit('filter', filter('kind', 'literal', 'book')!);
+			emit('searchfield', 'contents__en');
+		},
+	});
+	builder.newForm('search', ContainerRenderer, { target }).addChildren(tabs);
+	const runtime = createTestRuntime(builder);
+	const overview = computed(() => runtime.filterOverview('search'));
+	const initial = overview.value;
+	expect(initial.params).toEqual({ filter: 'kind:(book)', searchfield: 'contents__en' });
+
+	runtime.state.state.value.word = { value: 'ship' };
+	runtime.state.rawOverrides.value.patt = '[]';
+	expect(overview.value).toBe(initial);
+
+	runtime.state.state.value.author = { value: 'Austen' };
+	expect(overview.value.params.filter).toBe('(author:(Austen) OR kind:(book))');
+	runtime.state.uiState.value.tabs = author.id;
+	expect(overview.value.params).toEqual({ filter: 'author:(Austen)', searchfield: 'contents' });
+	runtime.state.rawOverrides.value = { filter: 'kind:(novel)', searchfield: 'contents__nl' };
+	expect(overview.value.params).toEqual({ filter: 'kind:(novel)', searchfield: 'contents__nl' });
+	expect(overview.value.summaries).toEqual([]);
+	runtime.clearRawOverride('filter');
+	expect(overview.value.summaries).toMatchObject([{ value: 'Austen' }]);
+});
+
 describe('summary view component contract', () => {
 	test('renders only summaries affecting the filter parameter', async () => {
-		const { compiled, wrapper } = mountSummary();
-		compiled.value.summaries = [
-			{ label: 'Frontend only', summaryType: [], value: 'frontend' },
-			{ label: 'Pattern only', summaryType: ['patt'], value: 'pattern' },
-			{ label: 'Author', summaryType: ['filter'], value: 'Austen', group: 'Bibliographic' },
-			{ label: 'Multi-type', summaryType: ['patt', 'filter'], value: 'shared' },
-		];
+		const { runtime, wrapper } = mountSummary();
+		runtime.state.state.value.author = { value: 'Austen' };
 		await nextTick();
 		expect(wrapper.text()).toContain('Author (Bibliographic): Austen');
-		expect(wrapper.text()).toContain('Multi-type: shared');
-		expect(wrapper.text()).not.toContain('Frontend only');
-		expect(wrapper.text()).not.toContain('Pattern only');
+		expect(wrapper.text()).not.toContain('Source');
 	});
 
 	test('passes filter and searchfield changes to its totals controller and disposes it on unmount', async () => {
-		const { compiled, update, dispose, wrapper } = mountSummary();
-		expect(update).toHaveBeenLastCalledWith({ filter: undefined, searchfield: undefined });
-		compiled.value.params = { filter: 'author:(Austen)', searchfield: 'contents__en' };
+		const { runtime, update, dispose, wrapper } = mountSummary();
+		expect(update).toHaveBeenLastCalledWith({ filter: undefined, searchfield: 'contents__en' });
+		runtime.state.state.value.author = { value: 'Austen' };
 		await nextTick();
 		expect(update).toHaveBeenLastCalledWith({ filter: 'author:(Austen)', searchfield: 'contents__en' });
-		compiled.value.params.searchfield = 'contents__nl';
+		runtime.state.state.value.source = 'contents__nl';
 		await nextTick();
 		expect(update).toHaveBeenLastCalledWith({ filter: 'author:(Austen)', searchfield: 'contents__nl' });
-		compiled.value.params.filter = undefined;
+		runtime.state.state.value.author = { value: '' };
 		await nextTick();
 		expect(update).toHaveBeenLastCalledWith({ filter: undefined, searchfield: 'contents__nl' });
 		wrapper.unmount();

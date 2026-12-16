@@ -145,6 +145,18 @@ describe('compiled-form result handoff', () => {
 		});
 	});
 
+	test('clears only the result presets explicitly set to null', () => {
+		const view = results.view('hits');
+		view.setGroupBy(['field:author']);
+		view.state.sort = 'field:title';
+		searchFromSubmit(snapshot({ patt: '[]', group: null, sort: undefined }));
+		expect(view.state).toMatchObject({ groupBy: [], sort: 'field:title' });
+		view.setGroupBy(['hit:lemma']);
+		view.state.sort = 'field:title';
+		searchFromSubmit(snapshot({ patt: '[]', group: undefined, sort: null }));
+		expect(view.state).toMatchObject({ groupBy: ['hit:lemma'], sort: null });
+	});
+
 	test.each([true, undefined] as const)('uses compiled withspans=%s for the result request', withspans => {
 		searchFromSubmit(snapshot({ patt: '[word="water"]', withspans }));
 		expect(results.parameters.value?.withspans).toBe(withspans);
@@ -229,14 +241,21 @@ describe('compiled-form result handoff', () => {
 		expect(results.parameters.value?.sort).toBeUndefined();
 	});
 
-	test.each([{ context: undefined }, { context: '-1' }, { context: 's', within: 'p' }])('keeps the previous search and page when a collocation window cannot run', invalid => {
-		searchFromSubmit(snapshot({ filter: 'author:Austen' }, { issues: [{ severity: 'error', message: 'A field could not be persisted.' }] }));
+	test.each([{ context: '-1' }, { context: 's', within: 'p' }])('keeps the previous search and page when a collocation window cannot run', invalid => {
+		searchFromSubmit(snapshot({ filter: 'author:Austen' }, { issues: [{ severity: 'warning', message: 'Ignoring a duplicate output.' }] }));
 		results.view('docs').setRange({ first: 40, number: 20 });
 
 		searchFromSubmit(snapshot(collocationParams(invalid)));
 
 		expect(results.selectedViewName).toBe('docs');
 		expect(results.parameters.value).toMatchObject({ filter: 'author:Austen', first: 40 });
+	});
+
+	test('rejects a programmatic submission with field errors before changing the view', () => {
+		searchFromSubmit(snapshot({ patt: '[]' }, { issues: [{ severity: 'error', message: 'queryForm.invalidRepeat' }] }));
+		expect(binding.submissionError.value).toBe('queryForm.invalidRepeat');
+		expect(results.selectedViewName).toBeNull();
+		expect(submittedSearch.current.value).toBeUndefined();
 	});
 
 	test('rejects collocations without an executable pattern or outside the proximity gate', () => {

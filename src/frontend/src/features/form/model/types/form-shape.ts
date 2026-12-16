@@ -2,13 +2,11 @@ import type { StyleValue } from 'vue';
 
 import type { AnyFormTarget } from '@/features/form/model/targets';
 import type { FieldController } from '@/features/form/model/types/form-controllers';
-import type { FormOutputProducer } from '@/features/form/model/types/form-output';
+import type { FormIssue, FormOutputProducer } from '@/features/form/model/types/form-output';
 import type { ContainerBehavior, ContainerPresentation, FieldPresentation, FormNodeKind, FormValue, NodeAppearance } from '@/features/form/model/types/form-primitives';
 import type { AnyVueComponent } from '@/types/helpers';
 
 import type { QueryCombineMode } from '@/shared/blacklab-query/nodes';
-
-export type { QueryCombineMode } from '@/shared/blacklab-query/nodes';
 
 export type { FieldPresentation, FormNodeKind, FormValue } from '@/features/form/model/types/form-primitives';
 
@@ -51,7 +49,7 @@ export type ImplicitContainerComponentProps = Omit<BaseNode & ContainerBehavior 
 	/** Vue may normalize an inline CSS string while forwarding component props. */
 	style?: StyleValue;
 	kind: BaseContainerNode['kind'] | BaseFormNode['kind'];
-	children: Array<{ is: AnyVueComponent; props: any }>;
+	children: Array<{ is: AnyVueComponent; props: any; readonly status?: { count: number; issue?: FormIssue } }>;
 	hideTitle?: boolean;
 };
 
@@ -78,7 +76,7 @@ export type RealViewNode<Extra, C extends AnyVueComponent> = BaseViewNode & Extr
 
 export type AnyBaseFormNode = BaseContainerNode | BaseFormNode | BaseFieldNode | BaseViewNode;
 export type AnyRealFormNode = RealContainerNode<unknown, any> | RealFormNode<unknown, any> | RealFieldNode<unknown, any> | RealViewNode<unknown, any>;
-export type ContainerNode = RealContainerNode<unknown, any>;
+type ContainerNode = RealContainerNode<unknown, any>;
 export type FormBoundaryNode = RealFormNode<unknown, any>;
 export type FormContainerLikeNode = ContainerNode | FormBoundaryNode;
 

@@ -324,11 +324,15 @@ describe('Search form lifecycle', () => {
 		});
 		replacementRuntime.state.replaceState(restored);
 
-		expect(restored.issues).toEqual(expect.arrayContaining([expect.objectContaining({ severity: 'error', message: expect.stringContaining(ids.queryField('advanced')) })]));
+		expect(restored.issues).toEqual([]);
 		expect(restored.rawOverrides).toEqual({ patt: committedUrlState.params.patt });
 		expect(replacementRuntime.state.state.value[ids.metadataFilter('author')]).toEqual({ value: 'Austen', caseSensitive: false });
-		expect(replacementRuntime.compile(ids.searchForm('advanced')).params).toMatchObject({
-			filter: committedUrlState.params.filter,
+		expect(replacementRuntime.compile(ids.searchForm('advanced'))).toMatchObject({
+			params: { filter: committedUrlState.params.filter },
+			encoded: { 'f.query': committedUrlState.encoded['f.query'] },
+			issues: [],
 		});
+		replacementRuntime.clearRawOverride('patt');
+		expect(replacementRuntime.draft(ids.searchForm('advanced')).issues).toEqual([{ fieldId: ids.queryField('advanced'), severity: 'error', message: 'queryForm.unavailable' }]);
 	});
 });

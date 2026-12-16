@@ -178,7 +178,7 @@ describe('field controller persistence', () => {
 	const encode = <Kind extends string, State, Extra>(controller: FieldController<Kind, State, Extra>, state: State, config: FieldControllerProps<Extra>) =>
 		controller.persistence.codec.encode(state, { config, runtime: context });
 
-	const restore = <Kind extends string, State, Extra>(controller: FieldController<Kind, State, Extra>, payload: string | string[], config: FieldControllerProps<Extra>): State =>
+	const restore = <Kind extends string, State, Extra>(controller: FieldController<Kind, State, Extra>, payload: string, config: FieldControllerProps<Extra>): State =>
 		restoreFieldState({ ...config, controller }, payload, context) as State;
 
 	test('filter-select persistence restores one selected option', () => {
@@ -204,12 +204,11 @@ describe('field controller persistence', () => {
 		expect(restore(filterRadioController, 'one', selectConfig)).toBe('one');
 	});
 
-	test('filter-select persistence rejects unavailable options', () => {
-		expect(() => restore(filterSelectController, 'one,removed', selectConfig)).toThrow('Cannot restore values no longer present in the current options: removed.');
-	});
-
-	test('filter-radio persistence rejects repeated query values', () => {
-		expect(() => restore(filterRadioController, ['one', 'two'], selectConfig)).toThrow('Cannot restore field persistence from multiple URL values.');
+	test('filter-select persistence keeps unavailable options for correction', () => {
+		const values = restore(filterSelectController, 'one,removed', selectConfig);
+		expect(values).toEqual(['one', 'removed']);
+		expect(encode(filterSelectController, values, selectConfig)).toBe('one,removed');
+		expect(() => filterSelectController.collect(selectConfig, context, values, () => {})).toThrow('queryForm.unavailable');
 	});
 
 	test('range persistence decodes compact bounds', () => {
@@ -241,8 +240,16 @@ describe('field controller persistence', () => {
 		expect(restore(filterDateController, '2020--10', config)).toEqual({ startDate: state.startDate, endDate: { y: '', m: '', d: '' }, mode: 'strict' });
 		expect(encode(filterDateController, { ...state, startDate: { y: '', m: '', d: '' } }, config)).toBeNull();
 	});
+
+	const dateConfig = { kind: 'field' as const, id: 'date', displayName: 'Date', metadataFieldId: 'date', range: true };
+
+	test('date ranges preserve invalid and incomplete bounds for correction', () => {
+		const state = { startDate: { y: '-1', m: '15', d: '' }, endDate: { y: '', m: '2', d: '1' }, mode: 'strict' as const };
+		const encoded = encode(filterDateController, state, dateConfig)!;
+		expect(restore(filterDateController, encoded, dateConfig)).toEqual(state);
+	});
+
 	test('date persistence decodes compact structured state', () => {
-		const dateConfig = { kind: 'field' as const, id: 'date', displayName: 'Date', metadataFieldId: 'date', range: true };
 		expect(restore(filterDateController, '2020-01-02:2021-03-04;m=p', dateConfig)).toEqual({
 			startDate: { y: '2020', m: '01', d: '02' },
 			endDate: { y: '2021', m: '03', d: '04' },
@@ -250,14 +257,12 @@ describe('field controller persistence', () => {
 		});
 	});
 
-	test('date persistence rejects unsupported modes', () => {
-		const dateConfig = { kind: 'field' as const, id: 'date', displayName: 'Date', metadataFieldId: 'date', range: true };
-		expect(() => restore(filterDateController, '2020:;m=unknown', dateConfig)).toThrow("Cannot decode unmapped value 'unknown'.");
-	});
-
-	test('date persistence rejects malformed dates', () => {
-		const dateConfig = { kind: 'field' as const, id: 'date', displayName: 'Date', metadataFieldId: 'date', range: true };
-		expect(() => restore(filterDateController, '2020-01-02-extra:', dateConfig)).toThrow("Cannot restore date value '2020-01-02-extra' with more than three components.");
+	test.each([
+		['2020:;m=unknown', "Cannot decode unmapped value 'unknown'."],
+		['2020-01-02-extra:', "Cannot restore date value '2020-01-02-extra' with more than three components."],
+		['2020:;m=s;unexpected=value', "Unsupported object key 'unexpected'."],
+	])('date persistence rejects malformed payload %s', (payload, error) => {
+		expect(() => restore(filterDateController, payload, dateConfig)).toThrow(error);
 	});
 
 	test('part-of-speech persistence round-trips subannotation selections', () => {
@@ -275,22 +280,11 @@ describe('field controller persistence', () => {
 		expect(restore(withinController, 's;type=quote', withinConfig)).toEqual({ element: 's', attributes: { type: 'quote' } });
 	});
 
-	test('within persistence rejects unavailable elements', () => {
-		const withinConfig = {
-			kind: 'field' as const,
-			id: 'within',
-			options: [{ value: 's', label: 'Sentence', attributes: [{ value: 'type', label: 'Type' }] }],
-		};
-		expect(() => restore(withinController, 'removed', withinConfig)).toThrow("Cannot restore within element 'removed' because it is not available in the current form.");
-	});
-
-	test('within persistence rejects unavailable attributes', () => {
-		const withinConfig = {
-			kind: 'field' as const,
-			id: 'within',
-			options: [{ value: 's', label: 'Sentence', attributes: [{ value: 'type', label: 'Type' }] }],
-		};
-		expect(() => restore(withinController, 's;removed=value', withinConfig)).toThrow("Cannot restore within attribute 'removed' because it is not available for element 's'.");
+	test.each(['removed', 's;removed=value'])('preserves %s with unavailable within options', payload => {
+		const config = { kind: 'field' as const, id: 'within', options: [{ value: 's', attributes: [{ value: 'type' }] }] };
+		const state = restore(withinController, payload, config);
+		expect(encode(withinController, state, config)).toBe(payload);
+		expect(() => withinController.collect(config, context, state, () => {})).toThrow('queryForm.unavailable');
 	});
 
 	test('keeps only populated builder tokens and attributes, preserving escaped values and order', () => {
@@ -346,30 +340,17 @@ describe('field controller persistence', () => {
 		expect(encoded.includes('x=*')).toBe(max === null);
 	});
 
-	test('query-builder restoration rejects annotations removed from the current form', () => {
-		const encoded = encode(queryBuilderController, queryBuilderState, queryBuilderConfig);
-		const currentConfig = {
-			...queryBuilderConfig,
-			options: { ...queryBuilderConfig.options, defaultAnnotationId: 'lemma', annotationOptions: [{ value: 'lemma', label: 'Lemma' }] },
-		};
-		expect(() => restore(queryBuilderController, encoded!, currentConfig)).toThrow("Cannot restore querybuilder annotation 'word' because it is not available in the current form.");
-	});
-
 	test.each([
-		{ persistedMaximum: '-1', expected: 'Querybuilder repeat maximum must be a non-negative integer.' },
-		{ persistedMaximum: '1.5', expected: 'Querybuilder repeat maximum must be a non-negative integer.' },
-		{ persistedMaximum: '0', expected: 'Querybuilder repeat minimum cannot exceed its maximum.' },
-	])('query-builder restoration rejects repeat maximum $persistedMaximum', ({ persistedMaximum, expected }) => {
-		const encoded = encode(queryBuilderController, queryBuilderState, queryBuilderConfig)!;
-
-		expect(() => restore(queryBuilderController, encoded.replace('x=3', `x=${persistedMaximum}`), queryBuilderConfig)).toThrow(expected);
-	});
-
-	test.each([
-		{ min: -1, max: 2, bound: 'minimum' },
-		{ min: 0, max: -1, bound: 'maximum' },
-	])('query-builder persistence rejects a negative runtime $bound', ({ min, max, bound }) => {
-		expect(() => encode(queryBuilderController, repeatState(min, max), queryBuilderConfig)).toThrow(`Querybuilder repeat ${bound} must be a non-negative integer.`);
+		[-1, 2],
+		[0, -1],
+		[0, 1.5],
+		[4, 2],
+	])('preserves invalid repeat bounds %i to %s for correction', (min, max) => {
+		const state = repeatState(min, max);
+		const encoded = encode(queryBuilderController, state, queryBuilderConfig)!;
+		const restored = restore(queryBuilderController, encoded, queryBuilderConfig);
+		expect(restored.tokens[0].properties).toMatchObject({ minRepeats: min, maxRepeats: max });
+		expect(() => compileQueryBuilderState(restored)).toThrow('queryForm.invalidRepeat');
 	});
 
 	test('query-builder persistence omits its default state', () => {
@@ -410,17 +391,5 @@ describe('field controller persistence', () => {
 		const restored = restore(parallelController, encoded!, config) as { childStates: Record<string, CqlQueryBuilderData> };
 		expect(stripQueryBuilderIds(restored.childStates.contents__en)).toEqual(stripQueryBuilderIds(queryBuilderState));
 		expect(stripQueryBuilderIds(restored.childStates.contents__nl)).toEqual(stripQueryBuilderIds(defaultTargetState));
-	});
-
-	test('date persistence rejects unsupported structured keys', () => {
-		const dateConfig = {
-			kind: 'field' as const,
-			id: 'date',
-			displayName: 'Date',
-			metadataFieldId: 'date',
-			range: true,
-		};
-
-		expect(() => restore(filterDateController, '2020:;m=s;unexpected=value', dateConfig)).toThrow("Unsupported object key 'unexpected'.");
 	});
 });

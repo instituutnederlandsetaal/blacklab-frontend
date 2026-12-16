@@ -1,12 +1,12 @@
 import { computed, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
 
 import type { CompiledFormResult, FormRuntime } from '@/features/form';
+import { isFormError } from '@/features/form/model/types/form-output';
 import { initialViewState, type ResultsState } from '@/pages/search/model/results/results-state';
 import { createSearchSummary } from '@/pages/search/model/search-summary';
-import { restoreSubmittedForm, submittedSearchFromResult, type SubmittedSearchState } from '@/pages/search/model/submitted-search';
+import { restoreSubmittedForm, type SubmittedSearchState } from '@/pages/search/model/submitted-search';
 
-import { collocationRequest } from '../results/collocation-request';
-
+import { collocationRequest } from '@/shared/blacklab-query/collocation-request';
 import { debugLog } from '@/shared/debug/debug';
 
 export type SearchFormActions = {
@@ -35,7 +35,8 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 
 	function submit(snapshot: CompiledFormResult) {
 		const { params, targetView, resultPreset } = snapshot;
-		submissionError.value = params.colltype && collocationRequest(params).error;
+		// The legacy API also accepts snapshots constructed outside the form runtime.
+		submissionError.value = snapshot.issues.find(isFormError)?.message ?? (params.colltype && collocationRequest(params).error);
 		if (submissionError.value) return snapshot;
 		const name = params.colltype !== undefined ? 'hits' : (targetView ?? (params.patt ? 'hits' : 'docs'));
 		results.resetRanges();
@@ -44,16 +45,16 @@ export function createSearchFormSession({ customizationsReady, beforeStateLoaded
 		if (params.colltype !== undefined) {
 			view.setGroupBy([]);
 			view.setCollocationScorer(params.scorertype ?? initialViewState.collocationScorer);
-			view.state.sort = params.sort ?? 'score';
+			view.state.sort = params.sort === undefined ? 'score' : params.sort;
 		} else {
 			if (submitted.current.value?.params.colltype) results.view('hits').state.sort = null;
 			// groupBy clears sort, so save the current sort when the form omitted it.
-			const sort = Object.hasOwn(params, 'sort') ? (params.sort ?? null) : view.state.sort;
-			if (Object.hasOwn(params, 'group')) view.setGroupBy(params.group ? params.group.split(',') : []);
+			const { group, sort = view.state.sort } = params;
+			if (group !== undefined) view.setGroupBy(group ? group.split(',') : []);
 			view.state.sort = sort;
 		}
 		if (resultPreset !== undefined) view.state.groupDisplayMode = resultPreset;
-		submitted.replace(submittedSearchFromResult(snapshot));
+		submitted.replace(snapshot);
 		// This snapshot came from the live draft. Keep its unsaved fields and tab selections.
 		appliedSource.value = draftSource.value;
 		return snapshot;

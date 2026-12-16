@@ -85,10 +85,10 @@ const endMonthLength = computed(() => DateUtils.dateValueToString({ ...props.mod
 function dateModel(boundary: 'startDate' | 'endDate', part: keyof DateFieldState['startDate']) {
 	return computed({
 		get: () => props.modelValue[boundary][part],
-		set: (value: string) =>
+		set: (value: string | number) =>
 			emit('update:modelValue', {
 				...props.modelValue,
-				[boundary]: { ...props.modelValue[boundary], [part]: value },
+				[boundary]: { ...props.modelValue[boundary], [part]: String(value) },
 			}),
 	});
 }

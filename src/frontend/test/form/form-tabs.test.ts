@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, test } from 'vitest';
 import { nextTick } from 'vue';
 
-import { FormSystem, annotationTextController, filterTextController } from '@/features/form';
+import { FormSystem, annotationTextController, filterTextController, resultGroupDisplayModeController } from '@/features/form';
 import { tabId } from '@/features/form/ui/tab-utils';
 
 import { type FormFixture } from './form-ui-fixtures';
@@ -12,6 +12,7 @@ import { createTestBuilder, createTestRuntime } from './helpers';
 
 import type { Tab } from '@/shared/ui/Tabs.types';
 
+import SelectField from '@/features/form/fields/generic/SelectField.vue';
 import TextField from '@/features/form/fields/generic/TextField.vue';
 import ContainerRenderer from '@/features/form/ui/ContainerRenderer.vue';
 import Tabs from '@/shared/ui/Tabs.vue';
@@ -78,26 +79,16 @@ function createTabbedFormFixture(): FormFixture {
 
 function createFilterTabsFixture(): FormFixture {
 	const builder = createTestBuilder();
-	builder.newForm('search.extended', ContainerRenderer, { title: 'Extended' }).addChildren(
-		builder.newContainer('shared.filters.wrapper', ContainerRenderer, {}).addChildren(
-			builder
-				.newContainer('shared.filters', ContainerRenderer, {
-					mode: 'tabs',
-					tabBadges: true,
-				})
-				.addChildren(
-					builder.newContainer('shared.filters.bibliographic', ContainerRenderer, { title: 'Bibliographic' }).addChildren(
-						builder.newContainer('shared.filters.bibliographic.fields', ContainerRenderer, {}).addChildren(
-							builder.newField('shared.filters.bibliographic.author', filterTextController, TextField, {
-								displayName: 'Author',
-								groupId: 'bibliographic',
-								metadataFieldId: 'author',
-							}),
-						),
-					),
-				),
-		),
-	);
+	const author = builder.newField('author', filterTextController, TextField, { displayName: 'Author', metadataFieldId: 'author' });
+	const displayController = {
+		...resultGroupDisplayModeController,
+		collect: (_config, _runtime, state) => ({ label: 'Display', value: state }),
+	} satisfies typeof resultGroupDisplayModeController;
+	const display = builder.newField('display', displayController, SelectField, { displayName: 'Display', persistKey: 'display', options: ['table', 'tokens'], defaultValue: 'table' });
+	const fields = builder.newContainer('fields', ContainerRenderer, {}).addChildren(author, display);
+	const bibliographic = builder.newContainer('bibliographic', ContainerRenderer, { title: 'Bibliographic' }).addChildren(fields);
+	const filters = builder.newContainer('filters', ContainerRenderer, { mode: 'tabs', tabBadges: true }).addChildren(bibliographic);
+	builder.newForm('search.extended', ContainerRenderer, {}).addChildren(filters);
 
 	return {
 		runtime: createTestRuntime(builder),
@@ -169,7 +160,7 @@ describe('form tab navigation', () => {
 		expect(wrapper.find('.blf-container-title').exists()).toBe(false);
 	});
 
-	test('tab badges count descendant controllers with query contributions through layout wrappers', async () => {
+	test('tab badges count query contributions and ignore summaries and display presets', async () => {
 		const fixture = createFilterTabsFixture();
 		const wrapper = mount(FormSystem, {
 			props: fixture,
@@ -178,9 +169,11 @@ describe('form tab navigation', () => {
 		const tabs = wrapper.getComponent(Tabs);
 		expect(tabs.find('.badge').exists()).toBe(false);
 
-		await wrapper.get('input[type="text"]').setValue('Austen');
-		await nextTick();
+		await wrapper.get('input[placeholder="Author"]').setValue('Austen');
 
 		expect(tabs.get('.badge').text()).toBe('1');
+		fixture.runtime.state.rawOverrides.value.filter = 'kind:(novel)';
+		await nextTick();
+		expect(tabs.find('.badge').exists()).toBe(false);
 	});
 });

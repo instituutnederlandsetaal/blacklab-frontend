@@ -3,30 +3,29 @@ import { toValue } from 'vue';
 import { createDefaultCqlQueryBuilderData, isCqlAttributeData, tokenToPatternParts, queryBuilderStateToPattern } from '@/features/cql-query-builder/model';
 import type { CqlAttributeData, CqlAttributeGroupData, CqlGroupEntry } from '@/features/cql-query-builder/model';
 import type { QueryBuilderFieldConfig, QueryBuilderFieldDefinition, QueryBuilderFieldState } from '@/features/form/fields/query-builder-field';
-import { defineFieldController, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
+import { defineFieldController, FieldError, type FormRuntimeContext, type FieldPersistenceContext } from '@/features/form/model/types/form-controllers';
+
+import { checkSelection } from './validation';
 
 import { compileCql } from '@/shared/blacklab-query/compile';
-import { findOption } from '@/shared/options';
 import { array, bool, keyed, number, object, PersistenceCodec, scalar } from '@/shared/persistence-codec';
 
-function findUnavailableAnnotation(group: CqlAttributeGroupData, config: QueryBuilderFieldConfig): string | null {
+function checkAnnotations(group: CqlAttributeGroupData, config: QueryBuilderFieldConfig, runtime: FormRuntimeContext) {
 	for (const entry of group.entries) {
-		if (isCqlAttributeData(entry)) {
-			if (entry.values.some(Boolean) && !findOption(config.options.annotationOptions, entry.annotationId)) return entry.annotationId;
-		} else {
-			const unavailable = findUnavailableAnnotation(entry, config);
-			if (unavailable) return unavailable;
-		}
+		if (!isCqlAttributeData(entry)) checkAnnotations(entry, config, runtime);
+		else if (entry.values.some(Boolean)) checkSelection(config.options.annotationOptions, entry.annotationId, runtime);
 	}
-	return null;
 }
 
-function validateRepeatBounds(token: QueryBuilderFieldState['tokens'][number]): string | undefined {
-	const { minRepeats, maxRepeats } = token.properties;
-	if (!Number.isInteger(minRepeats) || minRepeats < 0) return 'Querybuilder repeat minimum must be a non-negative integer.';
-	if (maxRepeats === null) return;
-	if (!Number.isInteger(maxRepeats) || maxRepeats < 0) return 'Querybuilder repeat maximum must be a non-negative integer.';
-	if (minRepeats > maxRepeats) return 'Querybuilder repeat minimum cannot exceed its maximum.';
+export function collectBuilderPattern(config: QueryBuilderFieldConfig, runtime: FormRuntimeContext, state: QueryBuilderFieldState) {
+	for (const [index, token] of state.tokens.entries()) {
+		const { minRepeats, maxRepeats } = token.properties;
+		if (!Number.isInteger(minRepeats) || minRepeats < 0 || (maxRepeats !== null && (!Number.isInteger(maxRepeats) || maxRepeats < minRepeats))) {
+			throw new FieldError(runtime.translate.$t('queryForm.invalidRepeat', { token: index + 1 }));
+		}
+		checkAnnotations(token.rootAttributeGroup, config, runtime);
+	}
+	return queryBuilderStateToPattern(state);
 }
 
 let nextRestoredId = 0;
@@ -110,14 +109,6 @@ export const queryBuilderPersistenceCodec = array<QueryBuilderFieldState['tokens
 	.transform<QueryBuilderFieldState>({
 		encode: state => state.tokens.filter(token => tokenToPatternParts(token).length),
 		decode: (tokens, { config }) => (tokens.length ? { tokens } : createDefaultCqlQueryBuilderData(config.options.defaultAnnotationId)),
-	})
-	.refine((state, { config }) => {
-		for (const token of state.tokens) {
-			const invalidRepeat = validateRepeatBounds(token);
-			if (invalidRepeat) return invalidRepeat;
-			const unavailable = findUnavailableAnnotation(token.rootAttributeGroup, config);
-			if (unavailable) return `Cannot restore querybuilder annotation '${unavailable}' because it is not available in the current form.`;
-		}
 	});
 
 export const queryBuilderController = defineFieldController<'cql-query-builder', QueryBuilderFieldDefinition>({
@@ -125,13 +116,10 @@ export const queryBuilderController = defineFieldController<'cql-query-builder',
 	createDefaultState: config => createDefaultCqlQueryBuilderData(config.options.defaultAnnotationId),
 	persistence: { key: () => 'query', codec: queryBuilderPersistenceCodec },
 	outputs: ['patt'],
-	collect(_config, _runtime, state, emit) {
-		const pattern = queryBuilderStateToPattern(state);
+	collect(config, runtime, state, emit) {
+		const pattern = collectBuilderPattern(config, runtime, state);
 		if (pattern) emit('patt', pattern);
-	},
-	summarize(config, runtime, state, emit) {
-		const pattern = queryBuilderStateToPattern(state);
 		const cql = pattern && compileCql(pattern);
-		if (cql) emit({ label: toValue(config.displayName) ?? runtime.translate.$t('search.advanced.queryBuilder'), value: cql });
+		if (cql) return { label: toValue(config.displayName) ?? runtime.translate.$t('search.advanced.queryBuilder'), value: cql };
 	},
 });
